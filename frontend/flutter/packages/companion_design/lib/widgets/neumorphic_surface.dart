@@ -7,6 +7,7 @@ import '../tokens/appearance_tokens.dart';
 import '../tokens/color_tokens.dart';
 import '../tokens/layout_tokens.dart';
 import '../tokens/motion_tokens.dart';
+import 'companion_mica_scope.dart';
 
 /// Distinct semantic neumorphic and glass surface types matching the web specification.
 enum NeumorphicSurfaceType {
@@ -112,6 +113,7 @@ class NeumorphicSurface extends StatelessWidget {
     this.width,
     this.height,
     this.lowImpactYield = false,
+    this.useLiveBackdropFilter = false,
   });
 
   final NeumorphicSurfaceType surfaceType;
@@ -129,6 +131,7 @@ class NeumorphicSurface extends StatelessWidget {
   final double? width;
   final double? height;
   final bool lowImpactYield;
+  final bool useLiveBackdropFilter;
 
   @override
   Widget build(BuildContext context) {
@@ -279,23 +282,37 @@ class NeumorphicSurface extends StatelessWidget {
     );
 
     if (effectiveBlur > 0) {
-      final blurFilter = ImageFilter.blur(
-        sigmaX: effectiveBlur,
-        sigmaY: effectiveBlur,
-      );
-      final filter = effectiveSaturation != 100.0
-          ? ImageFilter.compose(
-              outer: CompanionColorFilters.saturationFilter(effectiveSaturation),
-              inner: blurFilter,
-            )
-          : blurFilter;
-      content = ClipRRect(
-        borderRadius: effectiveRadius,
-        child: BackdropFilter(
+      final mica = !useLiveBackdropFilter
+          ? CompanionMicaScope.maybeOf(context)
+          : null;
+      final Widget glassLayer;
+      if (mica != null && !mica.lowImpactYield && mica.blurredImage != null) {
+        glassLayer = CompanionMicaBackdrop(data: mica, child: content);
+      } else {
+        final blurFilter = ImageFilter.blur(
+          sigmaX: effectiveBlur,
+          sigmaY: effectiveBlur,
+          tileMode: TileMode.clamp,
+        );
+        final filter = effectiveSaturation != 100.0
+            ? ImageFilter.compose(
+                outer: CompanionColorFilters.saturationFilter(
+                  effectiveSaturation,
+                ),
+                inner: blurFilter,
+              )
+            : blurFilter;
+        glassLayer = BackdropFilter(
           filter: filter,
           child: content,
-        ),
-      );
+        );
+      }
+      content = effectiveRadius == BorderRadius.zero
+          ? ClipRect(child: glassLayer)
+          : ClipRRect(
+              borderRadius: effectiveRadius,
+              child: glassLayer,
+            );
     }
 
     if (effectiveOuterShadows.isNotEmpty) {

@@ -56,7 +56,7 @@ class DesktopTopHeader extends StatelessWidget {
     final railAnimDuration = lowImpactYield
         ? Duration.zero
         : CompanionMotion.resolve(
-            CompanionMotion.slow,
+            CompanionMotion.normal,
             preference: controller.animationPreference,
             disableAnimations: disableAnimations,
           );
@@ -92,7 +92,7 @@ class DesktopTopHeader extends StatelessWidget {
                 TweenAnimationBuilder<double>(
                   tween: Tween<double>(end: isCollapsed ? 0.0 : 1.0),
                   duration: railAnimDuration,
-                  curve: CompanionMotion.standard,
+                  curve: CompanionMotion.easeOut,
                   builder: (context, expandProgress, _) {
                     final leftWidth = lerpDouble(72.0, 240.0, expandProgress)!;
                     final outerPadX = lerpDouble(

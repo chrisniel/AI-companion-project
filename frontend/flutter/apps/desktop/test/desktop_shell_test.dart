@@ -873,6 +873,37 @@ void main() {
         expect(tester.getTopLeft(find.text('Settings')).dy, initialSettingsTop);
       },
     );
+
+    testWidgets(
+      'DesktopShell mounts CompanionMicaScope and uses zero live BackdropFilter widgets across Chat and Settings',
+      (tester) async {
+        setupDesktopViewport(tester);
+
+        final settingsController = DesktopSettingsController();
+        addTearDown(settingsController.dispose);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: CompanionTheme.dark(),
+            home: DesktopShell(
+              controller: settingsController,
+              enableSchedulePolling: false,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(CompanionMicaScope), findsOneWidget);
+        expect(find.byType(CompanionMicaBackdrop), findsWidgets);
+        expect(find.byType(BackdropFilter), findsNothing);
+
+        await tester.tap(find.text('Settings'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(CompanionMicaScope), findsWidgets);
+        expect(find.byType(BackdropFilter), findsNothing);
+      },
+    );
   });
 }
 

@@ -7,6 +7,7 @@ import '../tokens/appearance_tokens.dart';
 import '../tokens/color_tokens.dart';
 import '../tokens/layout_tokens.dart';
 import '../tokens/motion_tokens.dart';
+import 'companion_mica_scope.dart';
 
 /// Reusable SoftGlass panel applying backdrop blur, saturation boost, and physical styling.
 class SoftGlassPanel extends StatelessWidget {
@@ -26,6 +27,7 @@ class SoftGlassPanel extends StatelessWidget {
     this.height,
     this.elevated = false,
     this.lowImpactYield = false,
+    this.useLiveBackdropFilter = false,
   });
 
   final Widget? child;
@@ -42,6 +44,7 @@ class SoftGlassPanel extends StatelessWidget {
   final double? height;
   final bool elevated;
   final bool lowImpactYield;
+  final bool useLiveBackdropFilter;
 
   @override
   Widget build(BuildContext context) {
@@ -100,26 +103,37 @@ class SoftGlassPanel extends StatelessWidget {
     );
 
     if (effectiveBlur > 0) {
-      final blurFilter = ImageFilter.blur(
-        sigmaX: effectiveBlur,
-        sigmaY: effectiveBlur,
-      );
-      final imageFilter = effectiveSaturation != 100.0
-          ? ImageFilter.compose(
-              outer: CompanionColorFilters.saturationFilter(effectiveSaturation),
-              inner: blurFilter,
-            )
-          : blurFilter;
+      final mica = !useLiveBackdropFilter
+          ? CompanionMicaScope.maybeOf(context)
+          : null;
+      final Widget glassLayer;
+      if (mica != null && !mica.lowImpactYield && mica.blurredImage != null) {
+        glassLayer = CompanionMicaBackdrop(data: mica, child: content);
+      } else {
+        final blurFilter = ImageFilter.blur(
+          sigmaX: effectiveBlur,
+          sigmaY: effectiveBlur,
+          tileMode: TileMode.clamp,
+        );
+        final imageFilter = effectiveSaturation != 100.0
+            ? ImageFilter.compose(
+                outer: CompanionColorFilters.saturationFilter(
+                  effectiveSaturation,
+                ),
+                inner: blurFilter,
+              )
+            : blurFilter;
 
-      final backdrop = BackdropFilter(
-        filter: imageFilter,
-        child: content,
-      );
+        glassLayer = BackdropFilter(
+          filter: imageFilter,
+          child: content,
+        );
+      }
       content = effectiveRadius == BorderRadius.zero
-          ? ClipRect(child: backdrop)
+          ? ClipRect(child: glassLayer)
           : ClipRRect(
               borderRadius: effectiveRadius,
-              child: backdrop,
+              child: glassLayer,
             );
     }
 

@@ -51,7 +51,7 @@ class DesktopNavigationRail extends StatelessWidget {
     final railAnimDuration = lowImpactYield
         ? Duration.zero
         : CompanionMotion.resolve(
-            CompanionMotion.slow,
+            CompanionMotion.normal,
             preference: controller.animationPreference,
             disableAnimations: disableAnimations,
           );
@@ -64,7 +64,7 @@ class DesktopNavigationRail extends StatelessWidget {
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(end: isCollapsed ? 0.0 : 1.0),
       duration: railAnimDuration,
-      curve: CompanionMotion.standard,
+      curve: CompanionMotion.easeOut,
       builder: (context, expandProgress, _) {
         final railWidth = lerpDouble(72.0, 240.0, expandProgress)!;
         final headerShowLabels = expandProgress >= 0.35;

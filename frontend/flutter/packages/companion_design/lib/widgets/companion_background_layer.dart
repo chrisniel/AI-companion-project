@@ -1,4 +1,4 @@
-import 'dart:ui';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
@@ -6,6 +6,234 @@ import '../theme/companion_theme_extension.dart';
 import '../tokens/appearance_tokens.dart';
 import '../tokens/color_tokens.dart';
 import '../tokens/motion_tokens.dart';
+
+/// Paints the atmospheric wallpaper canvas (built-in mesh, procedural sample,
+/// resolved custom image, gradient, or solid wash) plus optical brightness/saturation,
+/// optional wallpaper blur, contrast scrim, and optional outer glass blur/saturation.
+///
+/// Strictly free of `dart:io`; callers inject decoded custom [ui.Image] instances.
+void paintCompanionWallpaperCanvas(
+  Canvas canvas,
+  Size size, {
+  required CompanionBackgroundSettings settings,
+  required bool isDark,
+  ui.Image? resolvedCustomImage,
+  bool lowImpactYield = false,
+  double extraGlassBlur = 0.0,
+  double extraGlassSaturation = 100.0,
+  double blurScale = 1.0,
+}) {
+  if (size.isEmpty) return;
+  final rect = Offset.zero & size;
+
+  final bool applyOuterGlass =
+      extraGlassBlur > 0 || (extraGlassSaturation - 100.0).abs() >= 0.5;
+  if (applyOuterGlass) {
+    final scaledGlassSigma = (extraGlassBlur * blurScale).clamp(0.0, 40.0);
+    final glassBlurFilter = scaledGlassSigma > 0
+        ? ui.ImageFilter.blur(
+            sigmaX: scaledGlassSigma,
+            sigmaY: scaledGlassSigma,
+            tileMode: ui.TileMode.clamp,
+          )
+        : null;
+    final ui.ImageFilter glassFilter;
+    if (glassBlurFilter != null &&
+        (extraGlassSaturation - 100.0).abs() >= 0.5) {
+      glassFilter = ui.ImageFilter.compose(
+        outer: CompanionColorFilters.saturationFilter(extraGlassSaturation),
+        inner: glassBlurFilter,
+      );
+    } else if (glassBlurFilter != null) {
+      glassFilter = glassBlurFilter;
+    } else {
+      glassFilter = CompanionColorFilters.saturationFilter(
+        extraGlassSaturation,
+      );
+    }
+    canvas.saveLayer(rect, Paint()..imageFilter = glassFilter);
+  }
+
+  final double wallpaperBlur = lowImpactYield ? 0.0 : settings.blur.toDouble();
+  final bool hasColorAdjust =
+      settings.brightness != 100 || settings.saturation != 100;
+  final bool hasWallpaperBlur = wallpaperBlur > 0;
+
+  if (hasColorAdjust || hasWallpaperBlur) {
+    final wallpaperPaint = Paint();
+    if (hasColorAdjust) {
+      wallpaperPaint.colorFilter = CompanionColorFilters.brightnessAndSaturation(
+        brightnessPercent: settings.brightness.toDouble(),
+        saturationPercent: settings.saturation.toDouble(),
+      );
+    }
+    if (hasWallpaperBlur) {
+      final sigma = (wallpaperBlur * blurScale).clamp(0.0, 40.0);
+      wallpaperPaint.imageFilter = ui.ImageFilter.blur(
+        sigmaX: sigma,
+        sigmaY: sigma,
+        tileMode: ui.TileMode.clamp,
+      );
+    }
+    canvas.saveLayer(rect, wallpaperPaint);
+    if (hasWallpaperBlur) {
+      canvas.save();
+      canvas.translate(size.width * 0.5, size.height * 0.5);
+      canvas.scale(1.04);
+      canvas.translate(-size.width * 0.5, -size.height * 0.5);
+      _paintWallpaperBase(
+        canvas,
+        size,
+        settings: settings,
+        isDark: isDark,
+        resolvedCustomImage: resolvedCustomImage,
+      );
+      canvas.restore();
+    } else {
+      _paintWallpaperBase(
+        canvas,
+        size,
+        settings: settings,
+        isDark: isDark,
+        resolvedCustomImage: resolvedCustomImage,
+      );
+    }
+    canvas.restore();
+  } else {
+    _paintWallpaperBase(
+      canvas,
+      size,
+      settings: settings,
+      isDark: isDark,
+      resolvedCustomImage: resolvedCustomImage,
+    );
+  }
+
+  final scrimColor =
+      isDark ? CompanionColors.darkAppBg : const Color(0xFFEAF0F8);
+  final scrimOpacity = (settings.overlayOpacity / 100.0).clamp(0.0, 0.8);
+  if (scrimOpacity > 0) {
+    canvas.drawRect(
+      rect,
+      Paint()..color = scrimColor.withValues(alpha: scrimOpacity),
+    );
+  }
+
+  if (applyOuterGlass) {
+    canvas.restore();
+  }
+}
+
+void _paintWallpaperBase(
+  Canvas canvas,
+  Size size, {
+  required CompanionBackgroundSettings settings,
+  required bool isDark,
+  ui.Image? resolvedCustomImage,
+}) {
+  final rect = Offset.zero & size;
+  switch (settings.type) {
+    case BackgroundType.builtin:
+      _paintMeshPreset(canvas, size, settings.activeBuiltinFor(isDark: isDark));
+      return;
+
+    case BackgroundType.custom:
+      if (resolvedCustomImage != null) {
+        paintImage(
+          canvas: canvas,
+          rect: rect,
+          image: resolvedCustomImage,
+          fit: settings.customFit.boxFit,
+          alignment: settings.customPosition.alignment,
+          repeat: settings.customFit == BackgroundFit.contain
+              ? ImageRepeat.repeat
+              : ImageRepeat.noRepeat,
+          filterQuality: FilterQuality.medium,
+        );
+        return;
+      }
+      if (settings.customSampleId != null) {
+        SampleWallpaperPainter(settings.customSampleId!).paint(canvas, size);
+        return;
+      }
+      _paintMeshPreset(canvas, size, settings.activeBuiltinFor(isDark: isDark));
+      return;
+
+    case BackgroundType.gradient:
+      final colors = settings.hasTertiaryGradient
+          ? [
+              settings.gradientPrimary,
+              settings.gradientSecondary,
+              settings.gradientTertiary,
+            ]
+          : [settings.gradientPrimary, settings.gradientSecondary];
+
+      final Gradient gradient = switch (settings.gradientDirection) {
+        GradientDirection.radial => RadialGradient(
+            center: Alignment.center,
+            radius: 0.9,
+            colors: colors,
+          ),
+        GradientDirection.toBottomRight => LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: colors,
+          ),
+        GradientDirection.toRight => LinearGradient(
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+            colors: colors,
+          ),
+        GradientDirection.toBottom => LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: colors,
+          ),
+        GradientDirection.toTopRight => LinearGradient(
+            begin: Alignment.bottomLeft,
+            end: Alignment.topRight,
+            colors: colors,
+          ),
+      };
+      canvas.drawRect(rect, Paint()..shader = gradient.createShader(rect));
+      return;
+
+    case BackgroundType.solid:
+      canvas.drawRect(rect, Paint()..color = settings.solidColor);
+      return;
+  }
+}
+
+void _paintMeshPreset(
+  Canvas canvas,
+  Size size,
+  BuiltinBackgroundPreset preset,
+) {
+  if (size.isEmpty) return;
+  final rect = Offset.zero & size;
+
+  final basePaint = Paint()
+    ..shader = LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: preset.baseGradient,
+    ).createShader(rect);
+  canvas.drawRect(rect, basePaint);
+
+  for (final orb in preset.orbs) {
+    final center = orb.alignment.withinRect(rect);
+    final radius = size.longestSide * orb.radiusFraction;
+    final orbPaint = Paint()
+      ..shader = RadialGradient(
+        colors: [
+          orb.color,
+          orb.color.withValues(alpha: 0.0),
+        ],
+        stops: const [0.0, 1.0],
+      ).createShader(Rect.fromCircle(center: center, radius: radius));
+    canvas.drawRect(rect, orbPaint);
+  }
+}
 
 /// Platform-neutral atmospheric wallpaper engine aligned with Web `GlobalBackground.tsx`.
 ///
@@ -57,9 +285,10 @@ class CompanionBackgroundLayer extends StatelessWidget {
       wallpaper = Transform.scale(
         scale: 1.04,
         child: ImageFiltered(
-          imageFilter: ImageFilter.blur(
+          imageFilter: ui.ImageFilter.blur(
             sigmaX: effectiveBlur,
             sigmaY: effectiveBlur,
+            tileMode: ui.TileMode.clamp,
           ),
           child: wallpaper,
         ),
@@ -183,32 +412,7 @@ class _MeshPresetPainter extends CustomPainter {
   const _MeshPresetPainter(this.preset);
 
   @override
-  void paint(Canvas canvas, Size size) {
-    if (size.isEmpty) return;
-    final rect = Offset.zero & size;
-
-    final basePaint = Paint()
-      ..shader = LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: preset.baseGradient,
-      ).createShader(rect);
-    canvas.drawRect(rect, basePaint);
-
-    for (final orb in preset.orbs) {
-      final center = orb.alignment.withinRect(rect);
-      final radius = size.longestSide * orb.radiusFraction;
-      final orbPaint = Paint()
-        ..shader = RadialGradient(
-          colors: [
-            orb.color,
-            orb.color.withValues(alpha: 0.0),
-          ],
-          stops: const [0.0, 1.0],
-        ).createShader(Rect.fromCircle(center: center, radius: radius));
-      canvas.drawRect(rect, orbPaint);
-    }
-  }
+  void paint(Canvas canvas, Size size) => _paintMeshPreset(canvas, size, preset);
 
   @override
   bool shouldRepaint(_MeshPresetPainter oldDelegate) {

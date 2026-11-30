@@ -8,8 +8,8 @@ Template Version: Docs_ProjectWorkflowStarterKit_v2.0
 - **Target Files:**
   - `frontend/flutter/pubspec.lock` (`[MODIFY]` via `flutter pub get`)
   - `frontend/flutter/packages/companion_design/pubspec.yaml` (`[MODIFY]` — add `lucide_icons_flutter: ^4.0.5`)
-  - `frontend/flutter/packages/companion_design/lib/` (`tokens/`, `theme/`, `widgets/`, `companion_design.dart`)
-  - `frontend/flutter/packages/companion_design/test/`
+  - `frontend/flutter/packages/companion_design/lib/` (`tokens/`, `theme/`, `widgets/` including `companion_mica_scope.dart` [ADD], `companion_design.dart`)
+  - `frontend/flutter/packages/companion_design/test/` (including `companion_mica_scope_test.dart` [ADD])
   - `frontend/flutter/apps/desktop/windows/runner/windows_shell_channel.cpp` (`[MODIFY]` — add `filterPreset == "images"` branch on existing `ai_companion/windows_shell` channel)
   - `frontend/flutter/apps/desktop/lib/` (`platform/windows_shell_adapter.dart`, `platform/desktop_client_settings.dart`, `controllers/desktop_settings_controller.dart`, `main.dart`, `shell/desktop_shell.dart`, `shell/desktop_navigation_rail.dart`, `shell/desktop_top_header.dart` [ADD], `screens/settings_screen.dart`, `features/settings/settings_section.dart`, `features/settings/sections/settings_appearance_section.dart`, `features/settings/sections/live_appearance_preview.dart` [ADD], `harness/visual_evidence_runner.dart`, `harness/preview_ui_harness.dart` [ADD])
   - `frontend/flutter/apps/desktop/test/` (`desktop_shell_test.dart`, `desktop_settings_test.dart`, `desktop_settings_revamp_test.dart`, `desktop_shortcuts_test.dart`, `desktop_layout_responsive_test.dart`, `desktop_m2_models_storage_autostart_test.dart`, `desktop_m5_resource_governance_test.dart`, `desktop_appearance_parity_test.dart` [ADD], `widget_test.dart`)
@@ -188,6 +188,12 @@ Template Version: Docs_ProjectWorkflowStarterKit_v2.0
    - **Slice 1E (`SettingsAppearanceSection`, `LiveAppearancePreview`, `--preview-ui` & Visual Snapshots):**
      - Write/update widget tests (RED) for all 8 Appearance sections, `LiveAppearancePreview`, `SettingsScreen` `shellAdapter` pass-through + `1280px` centering, search keywords, `desktop_settings_test.dart:62` `ensureVisible`, and `--preview-ui` in-memory harness.
      - Implement `LiveAppearancePreview`, rebuilt `SettingsAppearanceSection`, `PreviewUiHarness`, and `main.dart` pre-`runApp()` hydration (GREEN -> REFACTOR).
+   - **Slice 1F — Cached Mica Glass Engine & GPU/Layout Optimization (Phase 4 QA Remediation — Option A):**
+     - Extract `paintCompanionWallpaperCanvas(...)` in `companion_background_layer.dart` for reuse by both live backdrop painting and offscreen cache baking (strictly `dart:io`-free).
+     - Add `companion_mica_scope.dart` (`CompanionMicaScope`, `CompanionMicaData`, `CompanionMicaBackdrop`): synchronously bakes ONE downsampled (`<= 420px` longest side, quantized at `8px` viewport buckets) pre-blurred & pre-saturated `ui.Image` via `ui.PictureRecorder` + `picture.toImageSync(...)` only when wallpaper, blur, saturation, brightness, `lowImpactYield`, or quantized window bounds change, disposing superseded images safely.
+     - Wire `CompanionMicaBackdrop` into `SoftGlassPanel` and `NeumorphicSurface` (`useLiveBackdropFilter = false` by default, keeping explicit `useLiveBackdropFilter: true` overlays and standalone non-scoped unit tests working via `BackdropFilter` with `TileMode.clamp`), eliminating stacked full-resolution per-frame `BackdropFilter` `saveLayer` passes inside `DesktopShell` and `LiveAppearancePreview`.
+     - Remove resizing `RepaintBoundary` wrappers on `DesktopNavigationRail` and the workspace `Stack`, freeze inactive `Offstage` tab relayout via `_FreezeLayoutWhenHidden`, and tighten rail transitions to `CompanionMotion.normal` (`200ms`) + `CompanionMotion.easeOut`.
+     - Add `companion_mica_scope_test.dart` and `DesktopShell` zero-live-`BackdropFilter` assertions; verify `dart analyze .`, all suites, Windows debug build, and re-captured visual evidence PNGs.
 2. **Integration & Wiring:**
    - Run `flutter build windows --debug`, verify `ai_companion_desktop.exe --capture-visual-evidence`, and inspect Light/Dark screenshots visually before Phase 3.
 3. **Phase 3 Documentation & Packaging:**
@@ -220,7 +226,7 @@ Template Version: Docs_ProjectWorkflowStarterKit_v2.0
 ## 6. Risks, Dependencies, Assumptions & Safeguards
 
 - **Risks & Mitigations:**
-  - *Vega 8 iGPU `BackdropFilter` & image decode cost:* Cap blur (`4–32px`), bypass `BackdropFilter` when blur <= 0 or `lowImpactVisualYield == true`, resize custom wallpapers via `ResizeImage(..., width: 1920)`, and avoid nested blur layers.
+  - *Vega 8 iGPU `BackdropFilter` & image decode cost:* Eliminate stacked full-resolution live `BackdropFilter` passes across workspaces using `CompanionMicaScope` (one downsampled `<= 420px` cached blurred `ui.Image` drawn via `drawImageRect` in `CompanionMicaBackdrop`), keep `useLiveBackdropFilter: true` strictly for small floating popups/drawers, freeze inactive `Offstage` tab layout during rail resize (`_FreezeLayoutWhenHidden`), cap blur (`4–32px`), bypass glass effects when blur <= 0 or `lowImpactVisualYield == true`, and resize custom wallpapers via `ResizeImage(..., width: 1920)`.
   - *Windows UNC/SMB path leak from `client_settings.json`:* Validate `customImagePath` strictly (reject `\\`/`//`/relative paths, enforce image extensions & `<= 20 MiB` limit).
   - *`pumpAndSettle()` hangs & test timer leaks:* Ban infinite repeating animations, start debounce timers only when `clientSettings != null`, cancel in `dispose()`, and guard disk I/O under `FLUTTER_TEST`.
   - *Top Header crowding at `1024×640 @ 1.3x` & test contract regressions:* Enforce responsive pill collapse while preserving `shell_top_utility_strip`, `shell_kill_switch_button`, `shell_notification_bell_button`, `shell_mic_privacy_indicator`, `shell_mic_muted_indicator`, `rail_power_menu_button`, `'AI Companion'`, `'Collapse Navigation'`/`'Expand Navigation'`, and `'Appearance & Theme'`/`'Color Mode'`/`'Accent Color Preset'`.

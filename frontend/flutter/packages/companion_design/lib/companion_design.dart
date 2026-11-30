@@ -14,6 +14,7 @@ export 'widgets/companion_badge.dart';
 export 'widgets/companion_button.dart';
 export 'widgets/companion_card.dart';
 export 'widgets/companion_empty_state.dart';
+export 'widgets/companion_mica_scope.dart';
 export 'widgets/companion_search_field.dart';
 export 'widgets/companion_section_header.dart';
 export 'widgets/companion_slider.dart';

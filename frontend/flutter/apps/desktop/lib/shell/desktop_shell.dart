@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:companion_api/companion_api.dart';
 import 'package:companion_design/companion_design.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import '../controllers/desktop_settings_controller.dart';
@@ -825,6 +826,9 @@ class _DesktopShellState extends State<DesktopShell> {
           _resourcePolicyNotifier,
         ]);
 
+        final customWallpaperProvider =
+            widget.controller.resolveCustomWallpaperImageProvider();
+
         return Theme(
           data: shellTheme,
           child: Focus(
@@ -832,51 +836,54 @@ class _DesktopShellState extends State<DesktopShell> {
             child: Scaffold(
               backgroundColor: effectiveExt?.appBg ??
                   (isDark ? CompanionColors.darkAppBg : CompanionColors.lightAppBg),
-              body: Stack(
-                children: [
-                  // Atmospheric Wallpaper Canvas behind all SoftGlass surfaces
-                  Positioned.fill(
-                    child: CompanionBackgroundLayer(
-                      settings: widget.controller.backgroundSettings,
-                      customImageProvider:
-                          widget.controller.resolveCustomWallpaperImageProvider(),
-                      lowImpactYield: lowImpactYield,
+              body: CompanionMicaScope(
+                settings: widget.controller.backgroundSettings,
+                customImageProvider: customWallpaperProvider,
+                lowImpactYield: lowImpactYield,
+                child: Stack(
+                  children: [
+                    // Atmospheric Wallpaper Canvas behind all SoftGlass surfaces
+                    Positioned.fill(
+                      child: CompanionBackgroundLayer(
+                        settings: widget.controller.backgroundSettings,
+                        customImageProvider: customWallpaperProvider,
+                        lowImpactYield: lowImpactYield,
+                      ),
                     ),
-                  ),
 
-                  // Main Layout: Full-width 56px Glass Top Header + (Rail | Workspace)
-                  SafeArea(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        RepaintBoundary(
-                          child: ListenableBuilder(
-                            listenable: headerMerge,
-                            builder: (context, _) {
-                              return DesktopTopHeader(
-                                controller: widget.controller,
-                                chatController: widget.chatController,
-                                profileController: widget.profileController,
-                                scheduleController: _scheduleController,
-                                toolPolicyController: _toolPolicyController,
-                                voiceController: _voiceController,
-                                resourcePolicy: _resourcePolicyNotifier.value,
-                                onResourceModeSelected:
-                                    _handleTrayResourceModeSelected,
-                                onToggleNotificationDrawer: () => setState(
-                                  () => _isBacklogDrawerOpen =
-                                      !_isBacklogDrawerOpen,
-                                ),
-                                activeProfileName: _resolveActiveProfileName(),
-                              );
-                            },
+                    // Main Layout: Full-width 56px Glass Top Header + (Rail | Workspace)
+                    SafeArea(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          RepaintBoundary(
+                            child: ListenableBuilder(
+                              listenable: headerMerge,
+                              builder: (context, _) {
+                                return DesktopTopHeader(
+                                  controller: widget.controller,
+                                  chatController: widget.chatController,
+                                  profileController: widget.profileController,
+                                  scheduleController: _scheduleController,
+                                  toolPolicyController: _toolPolicyController,
+                                  voiceController: _voiceController,
+                                  resourcePolicy: _resourcePolicyNotifier.value,
+                                  onResourceModeSelected:
+                                      _handleTrayResourceModeSelected,
+                                  onToggleNotificationDrawer: () => setState(
+                                    () => _isBacklogDrawerOpen =
+                                        !_isBacklogDrawerOpen,
+                                  ),
+                                  activeProfileName:
+                                      _resolveActiveProfileName(),
+                                );
+                              },
+                            ),
                           ),
-                        ),
-                        Expanded(
-                          child: Row(
-                            children: [
-                              RepaintBoundary(
-                                child: DesktopNavigationRail(
+                          Expanded(
+                            child: Row(
+                              children: [
+                                DesktopNavigationRail(
                                   controller: widget.controller,
                                   coordinator: widget.coordinator,
                                   profileController: widget.profileController,
@@ -893,23 +900,25 @@ class _DesktopShellState extends State<DesktopShell> {
                                     SettingsSectionId.general,
                                   ),
                                 ),
-                              ),
-                              Expanded(
-                                child: RepaintBoundary(
+                                Expanded(
                                   child: Stack(
                                     fit: StackFit.expand,
                                     children: [
-                                    for (final destination
-                                        in _visitedDestinations)
-                                      Offstage(
-                                        offstage: currentDest != destination,
-                                        child: TickerMode(
-                                          enabled: currentDest == destination,
-                                          child: _buildActiveScreen(
-                                            destination,
+                                      for (final destination
+                                          in _visitedDestinations)
+                                        Offstage(
+                                          offstage: currentDest != destination,
+                                          child: TickerMode(
+                                            enabled: currentDest == destination,
+                                            child: _FreezeLayoutWhenHidden(
+                                              hidden:
+                                                  currentDest != destination,
+                                              child: _buildActiveScreen(
+                                                destination,
+                                              ),
+                                            ),
                                           ),
                                         ),
-                                      ),
                                     if (_scheduleController != null)
                                       Positioned.fill(
                                         child: ListenableBuilder(
@@ -1006,7 +1015,6 @@ class _DesktopShellState extends State<DesktopShell> {
                                     ],
                                   ],
                                 ),
-                                ),
                               ),
                             ],
                           ),
@@ -1015,6 +1023,7 @@ class _DesktopShellState extends State<DesktopShell> {
                     ),
                   ),
                 ],
+              ),
               ),
             ),
           ),
@@ -1396,5 +1405,55 @@ class _DesktopShellState extends State<DesktopShell> {
         ),
       ),
     );
+  }
+}
+
+class _FreezeLayoutWhenHidden extends SingleChildRenderObjectWidget {
+  const _FreezeLayoutWhenHidden({
+    required this.hidden,
+    required super.child,
+  });
+
+  final bool hidden;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderFreezeLayoutWhenHidden(hidden);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    covariant _RenderFreezeLayoutWhenHidden renderObject,
+  ) {
+    renderObject.hidden = hidden;
+  }
+}
+
+class _RenderFreezeLayoutWhenHidden extends RenderProxyBox {
+  _RenderFreezeLayoutWhenHidden(this._hidden);
+
+  bool _hidden;
+  bool get hidden => _hidden;
+  set hidden(bool value) {
+    if (_hidden == value) return;
+    _hidden = value;
+    if (!_hidden) {
+      markNeedsLayout();
+    }
+  }
+
+  @override
+  void performLayout() {
+    final c = child;
+    if (c == null) {
+      size = constraints.smallest;
+      return;
+    }
+    if (_hidden && c.hasSize) {
+      size = constraints.constrain(c.size);
+      return;
+    }
+    c.layout(constraints, parentUsesSize: true);
+    size = c.size;
   }
 }

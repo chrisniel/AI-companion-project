@@ -125,27 +125,32 @@ class _LiveAppearancePreviewState extends State<LiveAppearancePreview> {
                   color: ext?.borderSubtle ?? CompanionColors.lightBorderSubtle,
                 ),
               ),
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: CompanionBackgroundLayer(
-                      settings: bg,
-                      customImageProvider: widget.controller
-                          .resolveCustomWallpaperImageProvider(),
-                      lowImpactYield: widget.controller.lowImpactVisualYield,
+              child: CompanionMicaScope(
+                settings: bg,
+                customImageProvider:
+                    widget.controller.resolveCustomWallpaperImageProvider(),
+                lowImpactYield: widget.controller.lowImpactVisualYield,
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: CompanionBackgroundLayer(
+                        settings: bg,
+                        customImageProvider: widget.controller
+                            .resolveCustomWallpaperImageProvider(),
+                        lowImpactYield: widget.controller.lowImpactVisualYield,
+                      ),
                     ),
-                  ),
-                  Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(CompanionSpacing.lg),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 540),
-                        child: SoftGlassPanel(
-                          elevated: true,
-                          lowImpactYield:
-                              widget.controller.lowImpactVisualYield,
-                          padding: const EdgeInsets.all(CompanionSpacing.lg),
-                          child: Column(
+                    Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(CompanionSpacing.lg),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 540),
+                          child: SoftGlassPanel(
+                            elevated: true,
+                            lowImpactYield:
+                                widget.controller.lowImpactVisualYield,
+                            padding: const EdgeInsets.all(CompanionSpacing.lg),
+                            child: Column(
                             mainAxisSize: MainAxisSize.min,
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
@@ -450,6 +455,7 @@ class _LiveAppearancePreviewState extends State<LiveAppearancePreview> {
                     ),
                   ),
                 ],
+              ),
               ),
             ),
           ),
