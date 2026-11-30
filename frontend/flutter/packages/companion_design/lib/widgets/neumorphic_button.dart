@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../theme/companion_theme_extension.dart';
+import '../tokens/appearance_tokens.dart';
 import '../tokens/color_tokens.dart';
 import '../tokens/layout_tokens.dart';
+import '../tokens/motion_tokens.dart';
 import '../tokens/typography.dart';
 import 'neumorphic_surface.dart';
 
@@ -13,8 +16,7 @@ enum NeumorphicButtonSize {
   lg,
 }
 
-/// A tactile neumorphic button supporting physical raised normal, hover elevation,
-/// recessed/pressed response, and active selection state.
+/// Tactile neumorphic button supporting raised, hover, pressed, selected, and keyboard focus states.
 class NeumorphicButton extends StatefulWidget {
   const NeumorphicButton({
     super.key,
@@ -50,6 +52,7 @@ class NeumorphicButton extends StatefulWidget {
 class _NeumorphicButtonState extends State<NeumorphicButton> {
   bool _isHovered = false;
   bool _isPressed = false;
+  bool _isFocused = false;
 
   bool get _isEnabled => widget.onPressed != null;
 
@@ -57,6 +60,13 @@ class _NeumorphicButtonState extends State<NeumorphicButton> {
   Widget build(BuildContext context) {
     final ext = Theme.of(context).extension<CompanionThemeExtension>();
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final disableAnimations = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final intensity = ext?.effectIntensity ?? EffectIntensity.normal;
+    final duration = CompanionMotion.resolve(
+      CompanionMotion.fast,
+      preference: ext?.animationPreference ?? AnimationPreference.fluid,
+      disableAnimations: disableAnimations,
+    );
 
     final effectiveRadius = widget.borderRadius ??
         switch (widget.size) {
@@ -90,7 +100,6 @@ class _NeumorphicButtonState extends State<NeumorphicButton> {
     final isSelected = widget.selected;
     final isDepressed = isSelected || (_isPressed && _isEnabled);
 
-    // Determine surface type & shadows
     NeumorphicSurfaceType surfaceType;
     List<BoxShadow>? outerShadows;
     List<CompanionInnerShadow>? innerShadows;
@@ -105,28 +114,36 @@ class _NeumorphicButtonState extends State<NeumorphicButton> {
       innerShadows = isDark
           ? CompanionInnerShadows.darkPressed
           : CompanionInnerShadows.lightPressed;
-      if (isSelected && widget.accentOnSelected) {
+      if (_isFocused || (isSelected && widget.accentOnSelected)) {
         borderColor = ext?.accent ?? CompanionColors.lightAccent;
       }
     } else if (_isHovered) {
       surfaceType = NeumorphicSurfaceType.raised;
-      outerShadows = isDark
-          ? CompanionShadows.darkRaisedHover
-          : CompanionShadows.lightRaisedHover;
+      outerShadows = CompanionShadows.resolveRaised(
+        isDark: isDark,
+        intensity: intensity,
+        hovered: true,
+      );
+      if (_isFocused) {
+        borderColor = ext?.accent ?? CompanionColors.lightAccent;
+      }
     } else {
       surfaceType = NeumorphicSurfaceType.raised;
-      outerShadows = isDark
-          ? CompanionShadows.darkRaised
-          : CompanionShadows.lightRaised;
+      outerShadows = CompanionShadows.resolveRaised(
+        isDark: isDark,
+        intensity: intensity,
+      );
+      if (_isFocused) {
+        borderColor = ext?.accent ?? CompanionColors.lightAccent;
+      }
     }
 
-    // Determine text and icon color
     Color contentColor;
     if (!_isEnabled) {
       contentColor = ext?.textMuted ?? CompanionColors.lightTextMuted;
     } else if (isSelected && widget.accentOnSelected) {
       contentColor = ext?.accent ?? CompanionColors.lightAccent;
-    } else if (_isHovered) {
+    } else if (_isHovered || _isFocused) {
       contentColor = ext?.textPrimary ?? CompanionColors.lightTextPrimary;
     } else {
       contentColor = ext?.textSecondary ?? CompanionColors.lightTextSecondary;
@@ -161,44 +178,66 @@ class _NeumorphicButtonState extends State<NeumorphicButton> {
       ],
     );
 
-    Widget button = MouseRegion(
-      cursor: _isEnabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
-      onEnter: (_) {
-        if (_isEnabled) setState(() => _isHovered = true);
-      },
-      onExit: (_) {
-        if (_isEnabled) {
+    Widget button = FocusableActionDetector(
+      enabled: _isEnabled,
+      mouseCursor:
+          _isEnabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
+      onShowHoverHighlight: (hovered) {
+        if (_isEnabled && _isHovered != hovered) {
           setState(() {
-            _isHovered = false;
-            _isPressed = false;
+            _isHovered = hovered;
+            if (!hovered) _isPressed = false;
           });
         }
       },
-      child: Listener(
-        onPointerDown: (_) {
-          if (_isEnabled) setState(() => _isPressed = true);
-        },
-        onPointerUp: (_) {
-          if (_isEnabled) setState(() => _isPressed = false);
-        },
-        onPointerCancel: (_) {
-          if (_isEnabled) setState(() => _isPressed = false);
-        },
-        child: GestureDetector(
-          onTap: widget.onPressed,
-          child: AnimatedOpacity(
-            duration: const Duration(milliseconds: 150),
-            opacity: _isEnabled ? 1.0 : 0.45,
-            child: NeumorphicSurface(
-              surfaceType: surfaceType,
-              width: widget.width,
-              height: widget.height,
-              borderRadius: effectiveRadius,
-              padding: effectivePadding,
-              borderColor: borderColor,
-              outerShadows: outerShadows,
-              innerShadows: innerShadows,
-              child: content,
+      onShowFocusHighlight: (focused) {
+        if (_isFocused != focused) {
+          setState(() => _isFocused = focused);
+        }
+      },
+      shortcuts: const {
+        SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
+        SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
+      },
+      actions: {
+        ActivateIntent: CallbackAction<ActivateIntent>(
+          onInvoke: (_) {
+            widget.onPressed?.call();
+            return null;
+          },
+        ),
+      },
+      child: Semantics(
+        button: true,
+        enabled: _isEnabled,
+        selected: isSelected,
+        child: Listener(
+          onPointerDown: (_) {
+            if (_isEnabled) setState(() => _isPressed = true);
+          },
+          onPointerUp: (_) {
+            if (_isEnabled) setState(() => _isPressed = false);
+          },
+          onPointerCancel: (_) {
+            if (_isEnabled) setState(() => _isPressed = false);
+          },
+          child: GestureDetector(
+            onTap: widget.onPressed,
+            child: AnimatedOpacity(
+              duration: duration,
+              opacity: _isEnabled ? 1.0 : 0.45,
+              child: NeumorphicSurface(
+                surfaceType: surfaceType,
+                width: widget.width,
+                height: widget.height,
+                borderRadius: effectiveRadius,
+                padding: effectivePadding,
+                borderWidth: _isFocused ? 2.0 : 1.0,
+                borderColor: borderColor,
+                outerShadows: outerShadows,
+                innerShadows: innerShadows,
+                child: content,
+              ),
             ),
           ),
         ),

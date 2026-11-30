@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'appearance_tokens.dart';
+
 /// Standard spacing scale matching design system rhythm.
 abstract final class CompanionSpacing {
   static const double none = 0.0;
@@ -9,6 +11,22 @@ abstract final class CompanionSpacing {
   static const double lg = 16.0;
   static const double xl = 24.0;
   static const double xxl = 32.0;
+
+  static double scaled(double value, InterfaceDensity density) {
+    return value * density.paddingScale;
+  }
+
+  static EdgeInsets symmetric({
+    double horizontal = 0.0,
+    double vertical = 0.0,
+    InterfaceDensity density = InterfaceDensity.comfortable,
+  }) {
+    final s = density.paddingScale;
+    return EdgeInsets.symmetric(
+      horizontal: horizontal * s,
+      vertical: vertical * s,
+    );
+  }
 }
 
 /// Standard corner radiuses for surfaces, cards, buttons, and chips.
@@ -185,6 +203,130 @@ abstract final class CompanionShadows {
 
   // Preserved alias for backwards compatibility
   static const List<BoxShadow> darkElevated = darkGlassElevated;
+
+  /// Resolves raised surface shadows scaled to the active [EffectIntensity].
+  static List<BoxShadow> resolveRaised({
+    required bool isDark,
+    EffectIntensity intensity = EffectIntensity.normal,
+    bool hovered = false,
+  }) {
+    if (intensity == EffectIntensity.reduced) {
+      return hovered
+          ? const [
+              BoxShadow(
+                color: Color.fromRGBO(0, 0, 0, 0.08),
+                blurRadius: 5,
+                offset: Offset(0, 2),
+              ),
+            ]
+          : const [
+              BoxShadow(
+                color: Color.fromRGBO(0, 0, 0, 0.05),
+                blurRadius: 3,
+                offset: Offset(0, 1),
+              ),
+            ];
+    }
+    if (intensity == EffectIntensity.enhanced && isDark) {
+      return hovered
+          ? darkRaisedHover
+          : const [
+              BoxShadow(
+                color: Color.fromRGBO(0, 0, 0, 0.60),
+                blurRadius: 36,
+                offset: Offset(10, 18),
+              ),
+              BoxShadow(
+                color: Color.fromRGBO(255, 255, 255, 0.06),
+                blurRadius: 20,
+                offset: Offset(-4, -4),
+              ),
+            ];
+    }
+    return isDark
+        ? (hovered ? darkRaisedHover : darkRaised)
+        : (hovered ? lightRaisedHover : lightRaised);
+  }
+
+  /// Resolves glass panel shadows scaled to the active [EffectIntensity].
+  static List<BoxShadow> resolveGlass({
+    required bool isDark,
+    EffectIntensity intensity = EffectIntensity.normal,
+    bool elevated = false,
+  }) {
+    if (intensity == EffectIntensity.reduced) {
+      return elevated
+          ? const [
+              BoxShadow(
+                color: Color.fromRGBO(0, 0, 0, 0.06),
+                blurRadius: 8,
+                offset: Offset(0, 2),
+              ),
+            ]
+          : const [
+              BoxShadow(
+                color: Color.fromRGBO(0, 0, 0, 0.04),
+                blurRadius: 4,
+                offset: Offset(0, 1),
+              ),
+            ];
+    }
+    if (intensity == EffectIntensity.enhanced) {
+      if (isDark) {
+        return elevated
+            ? const [
+                BoxShadow(
+                  color: Color.fromRGBO(0, 0, 0, 0.75),
+                  blurRadius: 70,
+                  offset: Offset(0, 28),
+                ),
+              ]
+            : const [
+                BoxShadow(
+                  color: Color.fromRGBO(0, 0, 0, 0.60),
+                  blurRadius: 48,
+                  offset: Offset(0, 18),
+                ),
+              ];
+      }
+      return elevated
+          ? const [
+              BoxShadow(
+                color: Color.fromRGBO(135, 160, 198, 0.38),
+                blurRadius: 70,
+                offset: Offset(0, 28),
+              ),
+            ]
+          : const [
+              BoxShadow(
+                color: Color.fromRGBO(140, 165, 200, 0.32),
+                blurRadius: 48,
+                offset: Offset(0, 18),
+              ),
+            ];
+    }
+    return isDark
+        ? (elevated ? darkGlassElevated : darkGlass)
+        : (elevated ? lightGlassElevated : lightGlass);
+  }
+
+  /// Accent glow shadow matching `.glow-accent` and `.glow-accent-sm`.
+  static List<BoxShadow> glowAccent(
+    Color glowColor, {
+    bool small = false,
+    EffectIntensity intensity = EffectIntensity.normal,
+  }) {
+    if (intensity == EffectIntensity.reduced || glowColor.a == 0.0) {
+      return const [];
+    }
+    return [
+      BoxShadow(
+        color: glowColor,
+        blurRadius: small ? 10 : 20,
+        spreadRadius: small ? -1 : -2,
+      ),
+    ];
+  }
 }
 
 /// Inset shadow specification strictly reproducing CSS `box-shadow: inset ...` behavior.

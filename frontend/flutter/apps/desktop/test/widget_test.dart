@@ -25,7 +25,7 @@ void main() {
     expect(find.text('Chat'), findsWidgets);
     expect(find.text('Voice'), findsNothing);
     expect(find.text('Settings'), findsOneWidget);
-    expect(find.text('Runtime: Standalone (Unconnected)'), findsWidgets);
+    expect(find.text('Runtime Offline'), findsWidgets);
   });
 
   testWidgets('routes lifecycle actions through DesktopNavigationRail power menu and General Settings shows tray status', (tester) async {

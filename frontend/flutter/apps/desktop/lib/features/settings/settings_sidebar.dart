@@ -76,8 +76,7 @@ class SettingsSidebar extends StatelessWidget {
                   ? _buildEmptySearchExpanded(ext)
                   : ListView.separated(
                       itemCount: filtered.length,
-                      separatorBuilder: (_, __) =>
-                          const SizedBox(height: CompanionSpacing.xs),
+                      separatorBuilder: (_, __) => const SizedBox(height: 3),
                       itemBuilder: (_, index) =>
                           _buildSidebarTile(filtered[index], ext, isDark),
                     ),
@@ -149,7 +148,7 @@ class SettingsSidebar extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(
           horizontal: CompanionSpacing.sm,
-          vertical: 9,
+          vertical: 7,
         ),
         decoration: BoxDecoration(
           color: isSelected

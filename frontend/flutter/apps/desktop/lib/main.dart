@@ -11,36 +11,51 @@ import 'package:tray_manager/tray_manager.dart';
 import 'controllers/desktop_settings_controller.dart';
 import 'coordinator/desktop_runtime_coordinator.dart';
 import 'features/chat/desktop_chat_controller.dart';
+import 'features/profiles/desktop_profile_controller.dart';
+import 'features/studio/desktop_studio_controller.dart';
+import 'harness/preview_ui_harness.dart';
 import 'harness/visual_evidence_runner.dart';
 import 'lifecycle/desktop_lifecycle_coordinator.dart';
 import 'lifecycle/live_desktop_adapters.dart';
 import 'platform/desktop_client_settings.dart';
-import 'platform/windows_dpapi_credential_store.dart';
 import 'platform/host_admin_secret_store.dart';
-import 'features/profiles/desktop_profile_controller.dart';
-import 'features/studio/desktop_studio_controller.dart';
+import 'platform/windows_dpapi_credential_store.dart';
 import 'shell/desktop_shell.dart';
 
 void main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
+  LucideIcons.forceCompileTimeTreeShaking();
 
-  ThemeMode initialThemeMode = ThemeMode.system;
-  AccentPreset initialPreset = AccentPreset.oceanSky;
+  final isFlutterTest = Platform.environment.containsKey('FLUTTER_TEST');
+  final desktopSettingsStore = DesktopClientSettings();
+  AppearanceConfig hydratedAppearance = isFlutterTest
+      ? const AppearanceConfig()
+      : await desktopSettingsStore.readAppearanceConfig();
+
   bool initialRailCollapsed = false;
   DesktopNavDestination initialDestination = DesktopNavDestination.chat;
   bool initialScrollDiagnostics = false;
   Size? initialSize;
 
   if (kDebugMode) {
+    ThemeMode? overrideMode;
+    AccentPreset? overridePreset;
     if (args.contains('--theme-light')) {
-      initialThemeMode = ThemeMode.light;
+      overrideMode = ThemeMode.light;
     } else if (args.contains('--theme-dark')) {
-      initialThemeMode = ThemeMode.dark;
+      overrideMode = ThemeMode.dark;
     }
     if (args.contains('--accent-amethyst')) {
-      initialPreset = AccentPreset.amethystViolet;
+      overridePreset = AccentPreset.amethystViolet;
     } else if (args.contains('--accent-oceansky')) {
-      initialPreset = AccentPreset.oceanSky;
+      overridePreset = AccentPreset.oceanSky;
+    }
+    if (overrideMode != null || overridePreset != null) {
+      hydratedAppearance = hydratedAppearance.copyWith(
+        themeMode: overrideMode,
+        accentPreset: overridePreset,
+        clearCustomAccentColor: overridePreset != null,
+      );
     }
     if (args.contains('--rail-collapsed')) {
       initialRailCollapsed = true;
@@ -64,7 +79,9 @@ void main(List<String> args) async {
     },
   );
 
-  final isVisualEvidenceMode = kDebugMode && args.contains('--capture-visual-evidence');
+  final isVisualEvidenceMode =
+      kDebugMode && args.contains('--capture-visual-evidence');
+  final isPreviewUiMode = kDebugMode && args.contains('--preview-ui');
   final startMinimizedToTray =
       args.contains('--minimized-to-tray') || args.contains('--autostart');
   final coordinatorInit = coordinator.initialize(
@@ -78,7 +95,8 @@ void main(List<String> args) async {
   if (isVisualEvidenceMode) {
     final outputDirArg = args.firstWhere(
       (a) => a.startsWith('--output-dir='),
-      orElse: () => '--output-dir=${Platform.environment['TEMP']}\\ai_companion_visual_review',
+      orElse: () =>
+          '--output-dir=${Platform.environment['TEMP']}\\ai_companion_visual_review',
     );
     final outputDir = outputDirArg.substring('--output-dir='.length);
     Directory(outputDir).createSync(recursive: true);
@@ -92,9 +110,20 @@ void main(List<String> args) async {
     return;
   }
 
+  if (isPreviewUiMode) {
+    runApp(
+      PreviewUiApp(
+        coordinator: coordinator,
+        initialAppearanceConfig: hydratedAppearance,
+        initialDestination: initialDestination,
+      ),
+    );
+    return;
+  }
+
   final settingsController = DesktopSettingsController(
-    initialThemeMode: initialThemeMode,
-    initialAccentPreset: initialPreset,
+    initialAppearanceConfig: hydratedAppearance,
+    clientSettings: isFlutterTest ? null : desktopSettingsStore,
     initialRailCollapsed: initialRailCollapsed,
     initialDestination: initialDestination,
     initialScrollToDiagnostics: initialScrollDiagnostics,
@@ -104,6 +133,7 @@ void main(List<String> args) async {
     AiCompanionDesktopApp(
       coordinator: coordinator,
       settingsController: settingsController,
+      clientSettings: isFlutterTest ? null : desktopSettingsStore,
       startMinimizedToTray: startMinimizedToTray,
     ),
   );
@@ -150,6 +180,7 @@ class AiCompanionDesktopApp extends StatefulWidget {
 
 class _AiCompanionDesktopAppState extends State<AiCompanionDesktopApp> {
   late final DesktopSettingsController _controller;
+  bool _ownsSettingsController = false;
   late final DesktopChatController _chatController;
   DesktopProfileController? _profileController;
   DesktopStudioController? _studioController;
@@ -157,37 +188,55 @@ class _AiCompanionDesktopAppState extends State<AiCompanionDesktopApp> {
   StreamSubscription<RuntimeProcessState>? _runtimeSubscription;
   bool _ownsRuntimeCoordinator = false;
 
+  bool get _isFlutterTest => Platform.environment.containsKey('FLUTTER_TEST');
+
   DesktopClientSettings get _effectiveClientSettings =>
       widget.clientSettings ?? DesktopClientSettings();
 
   @override
   void initState() {
     super.initState();
-    _controller = widget.settingsController ?? DesktopSettingsController();
+    if (widget.settingsController != null) {
+      _controller = widget.settingsController!;
+    } else {
+      _controller = DesktopSettingsController(
+        clientSettings: _isFlutterTest ? null : widget.clientSettings,
+      );
+      _ownsSettingsController = true;
+    }
+
     final store = widget.credentialStore ?? WindowsDpapiCredentialStore();
-    const defaultHostUrl = String.fromEnvironment('COMPANION_HOST_URL', defaultValue: 'http://127.0.0.1:8000');
+    const defaultHostUrl = String.fromEnvironment(
+      'COMPANION_HOST_URL',
+      defaultValue: 'http://127.0.0.1:8000',
+    );
 
     if (widget.chatController != null) {
       _chatController = widget.chatController!;
       _profileController = widget.profileController ??
           DesktopProfileController(
             chat: _chatController,
-            clientSettings: _effectiveClientSettings,
+            clientSettings: _isFlutterTest && widget.clientSettings == null
+                ? null
+                : _effectiveClientSettings,
           );
     } else {
       final client = CompanionClient(
         baseUrl: defaultHostUrl,
         credentialStore: store,
         hostAdminStore: HostAdminSecretStore(),
-        sessionStore: ['127.0.0.1','localhost','::1'].contains(Uri.parse(defaultHostUrl).host)
-            ? WindowsDpapiCredentialStore(slot:DesktopCredentialSlot.profileSession)
+        sessionStore: ['127.0.0.1', 'localhost', '::1']
+                .contains(Uri.parse(defaultHostUrl).host)
+            ? WindowsDpapiCredentialStore(slot: DesktopCredentialSlot.profileSession)
             : InMemoryCredentialStore(),
       );
       _chatController = DesktopChatController(client: client);
       _profileController = widget.profileController ??
           DesktopProfileController(
             chat: _chatController,
-            clientSettings: _effectiveClientSettings,
+            clientSettings: _isFlutterTest && widget.clientSettings == null
+                ? null
+                : _effectiveClientSettings,
           );
     }
 
@@ -201,12 +250,19 @@ class _AiCompanionDesktopAppState extends State<AiCompanionDesktopApp> {
       _ownsRuntimeCoordinator = false;
       _wireRuntimeCoordinator();
     } else {
+      if (_isFlutterTest && widget.clientSettings == null) {
+        return;
+      }
       _ownsRuntimeCoordinator = true;
-      _effectiveClientSettings.readHostUrl(defaultValue: defaultHostUrl).then((host) {
+      _effectiveClientSettings
+          .readHostUrl(defaultValue: defaultHostUrl)
+          .then((host) {
         if (!mounted) return;
         if (host != defaultHostUrl && widget.chatController == null) {
           _chatController.updateConfiguration(
-              baseUrl: host, restoreSavedSession: true);
+            baseUrl: host,
+            restoreSavedSession: true,
+          );
         }
         _runtimeCoordinator = DesktopRuntimeCoordinator(
           baseUrl: host,
@@ -222,7 +278,6 @@ class _AiCompanionDesktopAppState extends State<AiCompanionDesktopApp> {
     if (_runtimeCoordinator == null) return;
     final rc = _runtimeCoordinator!;
 
-    // Feed current state immediately
     _controller.updateRuntimeState(rc.currentState, rc.activeRuntimeInfo);
     widget.coordinator?.updateRuntimeStatus(rc.currentState);
 
@@ -230,9 +285,10 @@ class _AiCompanionDesktopAppState extends State<AiCompanionDesktopApp> {
       if (!mounted) return;
       _controller.updateRuntimeState(state, rc.activeRuntimeInfo);
       widget.coordinator?.updateRuntimeStatus(state);
-      if (state.isOperational || state.status == RuntimeStatus.reachableUnauthenticated) {
+      if (state.isOperational ||
+          state.status == RuntimeStatus.reachableUnauthenticated) {
         if (_profileController != null) {
-          _profileController!.refresh(initializeDefault:true);
+          _profileController!.refresh(initializeDefault: true);
         } else {
           _chatController.checkConnection();
         }
@@ -245,7 +301,6 @@ class _AiCompanionDesktopAppState extends State<AiCompanionDesktopApp> {
       // Minimal Fake coordinators in widget tests may omit optional callbacks.
     }
 
-    // Cold Windows login autostart needs extra budget while WMI/CIM settles.
     final startupTimeout = widget.startMinimizedToTray
         ? const Duration(seconds: 60)
         : const Duration(seconds: 30);
@@ -274,6 +329,9 @@ class _AiCompanionDesktopAppState extends State<AiCompanionDesktopApp> {
     }
     _studioController?.dispose();
     _profileController?.dispose();
+    if (_ownsSettingsController) {
+      _controller.dispose();
+    }
     _runtimeSubscription?.cancel();
     if (_ownsRuntimeCoordinator) {
       _runtimeCoordinator?.dispose();
@@ -286,12 +344,14 @@ class _AiCompanionDesktopAppState extends State<AiCompanionDesktopApp> {
     return ListenableBuilder(
       listenable: _controller,
       builder: (context, _) {
+        final cfg = _controller.appearanceConfig;
         return MaterialApp(
           title: 'AI Companion',
           debugShowCheckedModeBanner: false,
-          theme: CompanionTheme.light(preset: _controller.accentPreset),
-          darkTheme: CompanionTheme.dark(preset: _controller.accentPreset),
-          themeMode: _controller.themeMode,
+          theme: CompanionTheme.light(config: cfg),
+          darkTheme: CompanionTheme.dark(config: cfg),
+          themeMode: cfg.themeMode,
+          themeAnimationDuration: Duration.zero,
           home: DesktopShell(
             controller: _controller,
             coordinator: widget.coordinator,
@@ -299,7 +359,9 @@ class _AiCompanionDesktopAppState extends State<AiCompanionDesktopApp> {
             profileController: _profileController,
             studioController: _studioController,
             runtimeCoordinator: _runtimeCoordinator,
-            clientSettings: widget.clientSettings,
+            clientSettings: _isFlutterTest && widget.clientSettings == null
+                ? null
+                : _effectiveClientSettings,
             credentialStore: widget.credentialStore,
           ),
         );

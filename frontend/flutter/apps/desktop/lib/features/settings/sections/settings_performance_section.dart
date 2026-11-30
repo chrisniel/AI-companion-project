@@ -66,7 +66,7 @@ class _SettingsPerformanceSectionState extends State<SettingsPerformanceSection>
   String? _statusMessage;
 
   DesktopShellAdapter get _shell =>
-      widget.shellAdapter ?? WindowsShellAdapter();
+      widget.shellAdapter ?? const WindowsShellAdapter();
 
   bool get _livePollingEnabled =>
       widget.enableLivePolling ??

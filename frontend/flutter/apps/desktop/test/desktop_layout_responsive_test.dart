@@ -45,6 +45,22 @@ void main() {
       );
     }
 
+    testWidgets('Shell & Settings render cleanly across 1600x900 and 1920x1080 wide viewports', (tester) async {
+      for (final size in const [Size(1600, 900), Size(1920, 1080)]) {
+        setupViewport(tester, size);
+        final controller = DesktopSettingsController(
+          initialDestination: DesktopNavDestination.settings,
+        );
+
+        await tester.pumpWidget(createTestApp(controller: controller));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.byKey(const Key('shell_top_utility_strip')), findsOneWidget);
+        expect(find.text('Appearance & Theme'), findsOneWidget);
+      }
+    });
+
     testWidgets('Chat screen renders without overflow at default 1280x800 with expanded rail', (tester) async {
       setupViewport(tester, const Size(1280, 800));
       final controller = DesktopSettingsController();

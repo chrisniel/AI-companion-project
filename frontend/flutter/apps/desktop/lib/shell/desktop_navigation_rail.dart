@@ -1,8 +1,11 @@
+import 'package:companion_core/companion_core.dart';
 import 'package:companion_design/companion_design.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../controllers/desktop_settings_controller.dart';
 import '../dialogs/desktop_shutdown_dialogs.dart';
+import '../features/chat/desktop_chat_controller.dart';
 import '../features/profiles/desktop_profile_controller.dart';
 import '../features/profiles/profile_selector_header.dart';
 import '../features/settings/settings_section.dart';
@@ -20,6 +23,9 @@ class DesktopNavigationRail extends StatelessWidget {
     required this.controller,
     this.coordinator,
     this.profileController,
+    this.isRuntimeConnected,
+    this.connectionStatus,
+    this.showHeader = false,
     this.onHideToTrayRequested,
     this.onExitRequested,
     this.onOpenLifecycleSettings,
@@ -28,6 +34,9 @@ class DesktopNavigationRail extends StatelessWidget {
   final DesktopSettingsController controller;
   final DesktopLifecycleCoordinator? coordinator;
   final DesktopProfileController? profileController;
+  final bool? isRuntimeConnected;
+  final RuntimeConnectionStatus? connectionStatus;
+  final bool showHeader;
   final VoidCallback? onHideToTrayRequested;
   final VoidCallback? onExitRequested;
   final VoidCallback? onOpenLifecycleSettings;
@@ -36,116 +45,144 @@ class DesktopNavigationRail extends StatelessWidget {
   Widget build(BuildContext context) {
     final ext = Theme.of(context).extension<CompanionThemeExtension>();
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final disableAnimations = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final lowImpactYield = controller.lowImpactVisualYield;
+    final railAnimDuration = lowImpactYield
+        ? Duration.zero
+        : CompanionMotion.resolve(
+            CompanionMotion.slow,
+            preference: controller.animationPreference,
+            disableAnimations: disableAnimations,
+          );
     final isCollapsed = controller.isRailCollapsed;
+    final borderColor = ext?.surfaceGlassBorder ??
+        (isDark
+            ? CompanionColors.darkSurfaceGlassBorder
+            : CompanionColors.lightSurfaceGlassBorder);
 
-    return SoftGlassPanel(
+    return AnimatedContainer(
+      duration: railAnimDuration,
+      curve: CompanionMotion.standard,
       width: isCollapsed ? 72 : 240,
-      borderRadius: BorderRadius.zero,
-      borderWidth: 0,
-      padding: EdgeInsets.zero,
-      child: Container(
-        decoration: BoxDecoration(
-          border: Border(
-            right: BorderSide(
-              color: ext?.borderSubtle ?? (isDark ? Colors.white10 : Colors.black12),
-              width: 1.0,
+      child: SoftGlassPanel(
+        borderRadius: BorderRadius.zero,
+        borderWidth: 0,
+        lowImpactYield: lowImpactYield,
+        padding: EdgeInsets.zero,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(
+              right: BorderSide(color: borderColor, width: 1.0),
             ),
           ),
-        ),
-        child: Column(
-          children: [
-            // Rail Header: Brand + Collapse toggle
-            Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: isCollapsed ? 6 : CompanionSpacing.md,
-                vertical: CompanionSpacing.md,
-              ),
-              child: Row(
-                mainAxisAlignment:
-                    isCollapsed ? MainAxisAlignment.center : MainAxisAlignment.spaceBetween,
-                children: [
-                  if (!isCollapsed) ...[
-                    Container(
-                      width: 28,
-                      height: 28,
-                      decoration: BoxDecoration(
-                        color: (ext?.accent ?? CompanionColors.lightAccent)
-                            .withValues(alpha: 0.15),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        Icons.auto_awesome_rounded,
-                        size: 16,
-                        color: ext?.accent ?? CompanionColors.lightAccent,
-                      ),
-                    ),
-                    const SizedBox(width: CompanionSpacing.sm),
-                    Expanded(
-                      child: Text(
-                        'AI Companion',
-                        style: CompanionTypography.titleSmall.copyWith(
-                          color: ext?.textPrimary,
-                          fontWeight: FontWeight.w700,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                  IconButton(
-                    icon: Icon(
-                      isCollapsed
-                          ? Icons.chevron_right_rounded
-                          : Icons.chevron_left_rounded,
-                      size: 20,
-                      color: ext?.textSecondary,
-                    ),
-                    tooltip: isCollapsed ? 'Expand Navigation' : 'Collapse Navigation',
-                    onPressed: controller.toggleRailCollapsed,
-                    splashRadius: 18,
-                    padding: EdgeInsets.zero,
-                    visualDensity: VisualDensity.compact,
-                    constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+          child: Column(
+            children: [
+              if (showHeader) ...[
+                Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: isCollapsed ? 6 : CompanionSpacing.md,
+                    vertical: CompanionSpacing.md,
                   ),
-                ],
-              ),
-            ),
-            const Divider(height: 1),
-
-            // Profile Selector Header
-            if (profileController != null) ...[
-              ProfileSelectorHeader(
-                controller: profileController!,
-                isCollapsed: isCollapsed,
-                onOpenSettings: () => controller.requestDestination(DesktopNavDestination.settings),
-              ),
-              const Divider(height: 1),
-            ],
-
-            // Navigation Destinations
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: CompanionSpacing.sm,
-                  vertical: CompanionSpacing.md,
+                  child: Row(
+                    mainAxisAlignment: isCollapsed
+                        ? MainAxisAlignment.center
+                        : MainAxisAlignment.spaceBetween,
+                    children: [
+                      if (!isCollapsed) ...[
+                        Container(
+                          width: 28,
+                          height: 28,
+                          decoration: BoxDecoration(
+                            color: (ext?.accent ?? CompanionColors.lightAccent)
+                                .withValues(alpha: 0.15),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            LucideIcons.sparkles,
+                            size: 16,
+                            color: ext?.accent ?? CompanionColors.lightAccent,
+                          ),
+                        ),
+                        const SizedBox(width: CompanionSpacing.sm),
+                        Expanded(
+                          child: Text(
+                            'AI Companion',
+                            style: CompanionTypography.titleSmall.copyWith(
+                              color: ext?.textPrimary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                      IconButton(
+                        icon: Icon(
+                          isCollapsed
+                              ? LucideIcons.chevronRight
+                              : LucideIcons.chevronLeft,
+                          size: 18,
+                          color: ext?.textSecondary,
+                        ),
+                        tooltip: isCollapsed
+                            ? 'Expand Navigation'
+                            : 'Collapse Navigation',
+                        onPressed: controller.toggleRailCollapsed,
+                        splashRadius: 18,
+                        padding: EdgeInsets.zero,
+                        visualDensity: VisualDensity.compact,
+                        constraints:
+                            const BoxConstraints(minWidth: 32, minHeight: 32),
+                      ),
+                    ],
+                  ),
                 ),
-                children: DesktopNavDestination.values.map((destination) {
-                  final isSelected = controller.currentDestination == destination;
-                  return _DesktopNavTile(
-                    destination: destination,
-                    isSelected: isSelected,
-                    isCollapsed: isCollapsed,
-                    onTap: () => controller.requestDestination(destination),
-                  );
-                }).toList(),
+                const Divider(height: 1),
+              ],
+
+              // Profile Selector Header preserved in rail
+              if (profileController != null) ...[
+                ProfileSelectorHeader(
+                  controller: profileController!,
+                  isCollapsed: isCollapsed,
+                  onOpenSettings: () => controller.requestDestination(
+                    DesktopNavDestination.settings,
+                  ),
+                ),
+                const Divider(height: 1),
+              ],
+
+              // Navigation Destinations
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final compactTileMode = constraints.maxWidth < 130;
+                    return ListView(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: compactTileMode ? 6 : CompanionSpacing.sm,
+                        vertical: CompanionSpacing.md,
+                      ),
+                      children: DesktopNavDestination.values.map((destination) {
+                        final isSelected =
+                            controller.currentDestination == destination;
+                        return _DesktopNavTile(
+                          destination: destination,
+                          isSelected: isSelected,
+                          isCollapsed: compactTileMode,
+                          onTap: () => controller.requestDestination(destination),
+                        );
+                      }).toList(),
+                    );
+                  },
+                ),
               ),
-            ),
 
-            const Divider(height: 1),
+              const Divider(height: 1),
 
-            // Rail Footer: Runtime Status Indicator
-            _buildFooter(context, ext, isDark, isCollapsed),
-          ],
+              // Rail Footer: Live Runtime Status & Power Actions
+              _buildFooter(context, ext, isDark),
+            ],
+          ),
         ),
       ),
     );
@@ -155,78 +192,120 @@ class DesktopNavigationRail extends StatelessWidget {
     BuildContext context,
     CompanionThemeExtension? ext,
     bool isDark,
-    bool isCollapsed,
   ) {
     final isTrayAvailable = coordinator?.isTrayAvailable ?? false;
+    final statusInfo = _resolveRuntimeFooterStatus(ext);
 
-    if (isCollapsed) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: CompanionSpacing.sm,
-          vertical: CompanionSpacing.sm,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Tooltip(
-              message: 'Runtime: Standalone (Unconnected)',
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Container(
-                  width: 10,
-                  height: 10,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compactFooter = constraints.maxWidth < 130;
+        if (compactFooter) {
+          return Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: CompanionSpacing.sm,
+              vertical: CompanionSpacing.sm,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Tooltip(
+                  message: statusInfo.label,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Container(
+                      width: 10,
+                      height: 10,
+                      decoration: BoxDecoration(
+                        color: statusInfo.color,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: CompanionSpacing.xs),
+                _buildPowerMenuButton(context, ext, isDark, isTrayAvailable),
+              ],
+            ),
+          );
+        }
+
+        return Padding(
+          padding: const EdgeInsets.all(CompanionSpacing.md),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.03)
+                  : Colors.black.withValues(alpha: 0.02),
+              borderRadius: CompanionRadius.borderMd,
+              border: Border.all(color: ext?.borderSubtle ?? Colors.transparent),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 8,
+                  height: 8,
                   decoration: BoxDecoration(
-                    color: ext?.warning ?? CompanionColors.warning,
+                    color: statusInfo.color,
                     shape: BoxShape.circle,
                   ),
                 ),
-              ),
+                const SizedBox(width: CompanionSpacing.sm),
+                Expanded(
+                  child: Text(
+                    statusInfo.label,
+                    style: CompanionTypography.caption.copyWith(
+                      color: ext?.textSecondary,
+                      fontWeight: FontWeight.w500,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const SizedBox(width: CompanionSpacing.xs),
+                _buildPowerMenuButton(context, ext, isDark, isTrayAvailable),
+              ],
             ),
-            const SizedBox(height: CompanionSpacing.xs),
-            _buildPowerMenuButton(context, ext, isDark, isTrayAvailable),
-          ],
-        ),
+          ),
+        );
+      },
+    );
+  }
+
+  ({String label, Color color}) _resolveRuntimeFooterStatus(
+    CompanionThemeExtension? ext,
+  ) {
+    final connected = isRuntimeConnected == true ||
+        connectionStatus == RuntimeConnectionStatus.connected;
+    if (connected) {
+      return (
+        label: 'Runtime Connected',
+        color: ext?.success ?? CompanionColors.success,
       );
     }
 
-    return Padding(
-      padding: const EdgeInsets.all(CompanionSpacing.md),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.03)
-              : Colors.black.withValues(alpha: 0.02),
-          borderRadius: CompanionRadius.borderMd,
-          border: Border.all(color: ext?.borderSubtle ?? Colors.transparent),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 8,
-              height: 8,
-              decoration: BoxDecoration(
-                color: ext?.warning ?? CompanionColors.warning,
-                shape: BoxShape.circle,
-              ),
-            ),
-            const SizedBox(width: CompanionSpacing.sm),
-            Expanded(
-              child: Text(
-                'Runtime: Standalone (Unconnected)',
-                style: CompanionTypography.caption.copyWith(
-                  color: ext?.textSecondary,
-                  fontWeight: FontWeight.w500,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            const SizedBox(width: CompanionSpacing.xs),
-            _buildPowerMenuButton(context, ext, isDark, isTrayAvailable),
-          ],
-        ),
-      ),
+    final isConnecting = connectionStatus == RuntimeConnectionStatus.connecting ||
+        connectionStatus == RuntimeConnectionStatus.reconnecting ||
+        controller.runtimeProcessState?.status == RuntimeStatus.launching;
+    if (isConnecting) {
+      return (
+        label: 'Connecting...',
+        color: ext?.warning ?? CompanionColors.warning,
+      );
+    }
+
+    if (connectionStatus == RuntimeConnectionStatus.unauthorized ||
+        controller.runtimeProcessState?.status ==
+            RuntimeStatus.reachableUnauthenticated) {
+      return (
+        label: 'Auth Required',
+        color: ext?.warning ?? CompanionColors.warning,
+      );
+    }
+
+    return (
+      label: 'Runtime Offline',
+      color: ext?.danger ?? CompanionColors.danger,
     );
   }
 
@@ -262,8 +341,8 @@ class DesktopNavigationRail extends StatelessWidget {
           child: Row(
             children: [
               Icon(
-                Icons.vertical_align_bottom_rounded,
-                size: 18,
+                LucideIcons.panelBottomClose,
+                size: 17,
                 color: isTrayAvailable ? ext?.textPrimary : ext?.textMuted,
               ),
               const SizedBox(width: CompanionSpacing.sm),
@@ -299,8 +378,8 @@ class DesktopNavigationRail extends StatelessWidget {
           child: Row(
             children: [
               Icon(
-                Icons.tune_rounded,
-                size: 18,
+                LucideIcons.slidersHorizontal,
+                size: 17,
                 color: ext?.textPrimary,
               ),
               const SizedBox(width: CompanionSpacing.sm),
@@ -322,8 +401,8 @@ class DesktopNavigationRail extends StatelessWidget {
           child: Row(
             children: [
               Icon(
-                Icons.power_settings_new_rounded,
-                size: 18,
+                LucideIcons.power,
+                size: 17,
                 color: dangerColor,
               ),
               const SizedBox(width: CompanionSpacing.sm),
@@ -354,10 +433,9 @@ class DesktopNavigationRail extends StatelessWidget {
           ),
         ),
         child: Icon(
-          Icons.power_settings_new_rounded,
-          size: 17,
-          color: ext?.textPrimary ??
-              (isDark ? Colors.white : Colors.black87),
+          LucideIcons.power,
+          size: 16,
+          color: ext?.textPrimary ?? (isDark ? Colors.white : Colors.black87),
         ),
       ),
     );
@@ -421,15 +499,23 @@ class _DesktopNavTile extends StatefulWidget {
 class _DesktopNavTileState extends State<_DesktopNavTile> {
   bool _isHovered = false;
   bool _isPressed = false;
+  bool _isFocused = false;
 
   @override
   Widget build(BuildContext context) {
     final ext = Theme.of(context).extension<CompanionThemeExtension>();
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final disableAnimations = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final duration = CompanionMotion.resolve(
+      CompanionMotion.normal,
+      preference: ext?.animationPreference ?? AnimationPreference.fluid,
+      disableAnimations: disableAnimations,
+    );
 
     final isSelected = widget.isSelected;
     final isCollapsed = widget.isCollapsed;
     final destination = widget.destination;
+    final accent = ext?.accent ?? CompanionColors.lightAccent;
 
     Widget tileSurface;
     Color contentColor;
@@ -442,15 +528,18 @@ class _DesktopNavTileState extends State<_DesktopNavTile> {
           : (_isHovered
               ? CompanionShadows.lightNavEmbossedHover
               : CompanionShadows.lightNavEmbossed);
-      final borderColor = isDark
-          ? CompanionColors.darkBorderHighlight
-          : CompanionColors.lightBorderHighlight;
+      final borderColor = _isFocused
+          ? accent
+          : (isDark
+              ? CompanionColors.darkBorderHighlight
+              : CompanionColors.lightBorderHighlight);
 
-      contentColor = ext?.accent ?? CompanionColors.lightAccent;
+      contentColor = accent;
 
       tileSurface = NeumorphicSurface(
         surfaceType: NeumorphicSurfaceType.raised,
         borderRadius: CompanionRadius.borderMd,
+        borderWidth: _isFocused ? 2.0 : 1.0,
         borderColor: borderColor,
         outerShadows: outerShadows,
         padding: EdgeInsets.symmetric(
@@ -458,7 +547,13 @@ class _DesktopNavTileState extends State<_DesktopNavTile> {
           vertical: 10,
         ),
         margin: const EdgeInsets.symmetric(vertical: 2),
-        child: _buildTileContent(ext, isDark, isCollapsed, contentColor, FontWeight.w600),
+        child: _buildTileContent(
+          ext,
+          isDark,
+          isCollapsed,
+          contentColor,
+          FontWeight.w600,
+        ),
       );
     } else if (_isPressed) {
       contentColor = ext?.textPrimary ?? CompanionColors.lightTextPrimary;
@@ -466,7 +561,8 @@ class _DesktopNavTileState extends State<_DesktopNavTile> {
       tileSurface = NeumorphicSurface(
         surfaceType: NeumorphicSurfaceType.pressed,
         borderRadius: CompanionRadius.borderMd,
-        borderColor: ext?.borderSubtle,
+        borderWidth: _isFocused ? 2.0 : 1.0,
+        borderColor: _isFocused ? accent : ext?.borderSubtle,
         innerShadows: isDark
             ? CompanionInnerShadows.darkNavPressed
             : CompanionInnerShadows.lightNavPressed,
@@ -475,7 +571,13 @@ class _DesktopNavTileState extends State<_DesktopNavTile> {
           vertical: 10,
         ),
         margin: const EdgeInsets.symmetric(vertical: 2),
-        child: _buildTileContent(ext, isDark, isCollapsed, contentColor, FontWeight.w500),
+        child: _buildTileContent(
+          ext,
+          isDark,
+          isCollapsed,
+          contentColor,
+          FontWeight.w500,
+        ),
       );
     } else if (_isHovered) {
       contentColor = ext?.textPrimary ?? CompanionColors.lightTextPrimary;
@@ -483,7 +585,8 @@ class _DesktopNavTileState extends State<_DesktopNavTile> {
       tileSurface = NeumorphicSurface(
         surfaceType: NeumorphicSurfaceType.recessed,
         borderRadius: CompanionRadius.borderMd,
-        borderColor: ext?.borderSubtle,
+        borderWidth: _isFocused ? 2.0 : 1.0,
+        borderColor: _isFocused ? accent : ext?.borderSubtle,
         innerShadows: isDark
             ? CompanionInnerShadows.darkNavInset
             : CompanionInnerShadows.lightNavInset,
@@ -492,49 +595,91 @@ class _DesktopNavTileState extends State<_DesktopNavTile> {
           vertical: 10,
         ),
         margin: const EdgeInsets.symmetric(vertical: 2),
-        child: _buildTileContent(ext, isDark, isCollapsed, contentColor, FontWeight.w500),
+        child: _buildTileContent(
+          ext,
+          isDark,
+          isCollapsed,
+          contentColor,
+          FontWeight.w500,
+        ),
       );
     } else {
-      contentColor = ext?.textSecondary ?? CompanionColors.lightTextSecondary;
+      contentColor = _isFocused
+          ? (ext?.textPrimary ?? CompanionColors.lightTextPrimary)
+          : (ext?.textSecondary ?? CompanionColors.lightTextSecondary);
 
-      tileSurface = Container(
+      tileSurface = AnimatedContainer(
+        duration: duration,
+        curve: CompanionMotion.easeOut,
         padding: EdgeInsets.symmetric(
           horizontal: isCollapsed ? 10 : 14,
           vertical: 10,
         ),
         margin: const EdgeInsets.symmetric(vertical: 2),
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           borderRadius: CompanionRadius.borderMd,
           color: Colors.transparent,
+          border: _isFocused
+              ? Border.all(color: accent, width: 2.0)
+              : Border.all(color: Colors.transparent, width: 1.0),
         ),
-        child: _buildTileContent(ext, isDark, isCollapsed, contentColor, FontWeight.w400),
+        child: _buildTileContent(
+          ext,
+          isDark,
+          isCollapsed,
+          contentColor,
+          FontWeight.w400,
+        ),
       );
     }
 
-    Widget tile = MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _isHovered = true),
-      onExit: (_) => setState(() {
-        _isHovered = false;
-        _isPressed = false;
-      }),
-      child: Listener(
-        onPointerDown: (_) => setState(() => _isPressed = true),
-        onPointerUp: (_) => setState(() => _isPressed = false),
-        onPointerCancel: (_) => setState(() => _isPressed = false),
-        child: GestureDetector(
-          onTap: widget.onTap,
-          behavior: HitTestBehavior.opaque,
-          child: tileSurface,
+    Widget tile = FocusableActionDetector(
+      mouseCursor: SystemMouseCursors.click,
+      onShowHoverHighlight: (hovered) {
+        if (_isHovered != hovered) {
+          setState(() {
+            _isHovered = hovered;
+            if (!hovered) _isPressed = false;
+          });
+        }
+      },
+      onShowFocusHighlight: (focused) {
+        if (_isFocused != focused) {
+          setState(() => _isFocused = focused);
+        }
+      },
+      shortcuts: const {
+        SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
+        SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
+      },
+      actions: {
+        ActivateIntent: CallbackAction<ActivateIntent>(
+          onInvoke: (_) {
+            widget.onTap();
+            return null;
+          },
+        ),
+      },
+      child: Semantics(
+        button: true,
+        selected: isSelected,
+        label: destination.label,
+        child: Listener(
+          onPointerDown: (_) => setState(() => _isPressed = true),
+          onPointerUp: (_) => setState(() => _isPressed = false),
+          onPointerCancel: (_) => setState(() => _isPressed = false),
+          child: GestureDetector(
+            onTap: widget.onTap,
+            behavior: HitTestBehavior.opaque,
+            child: tileSurface,
+          ),
         ),
       ),
     );
 
     if (isCollapsed) {
       return Tooltip(
-        message: destination.badge != null
-            ? '${destination.label} (${destination.badge})'
-            : destination.label,
+        message: destination.label,
         waitDuration: const Duration(milliseconds: 300),
         child: tile,
       );
@@ -559,7 +704,7 @@ class _DesktopNavTileState extends State<_DesktopNavTile> {
       children: [
         Icon(
           isSelected ? destination.activeIcon : destination.icon,
-          size: 20,
+          size: 19,
           color: contentColor,
         ),
         if (!isCollapsed) ...[
@@ -575,24 +720,6 @@ class _DesktopNavTileState extends State<_DesktopNavTile> {
               overflow: TextOverflow.ellipsis,
             ),
           ),
-          if (destination.badge != null)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.08)
-                    : Colors.black.withValues(alpha: 0.06),
-                borderRadius: CompanionRadius.borderSm,
-              ),
-              child: Text(
-                destination.badge!,
-                style: CompanionTypography.caption.copyWith(
-                  color: ext?.textSecondary,
-                  fontSize: 10,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
         ],
       ],
     );

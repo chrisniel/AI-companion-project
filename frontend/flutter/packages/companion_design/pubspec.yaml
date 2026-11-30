@@ -12,6 +12,7 @@ resolution: workspace
 dependencies:
   flutter:
     sdk: flutter
+  lucide_icons_flutter: ^4.0.5
 
 dev_dependencies:
   flutter_test:

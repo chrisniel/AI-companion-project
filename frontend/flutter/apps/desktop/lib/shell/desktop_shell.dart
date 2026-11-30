@@ -32,6 +32,7 @@ import '../screens/schedule_screen.dart';
 import '../screens/settings_screen.dart';
 import '../screens/studio_screen.dart';
 import 'desktop_navigation_rail.dart';
+import 'desktop_top_header.dart';
 
 class DesktopShell extends StatefulWidget {
   const DesktopShell({
@@ -512,7 +513,10 @@ class _DesktopShellState extends State<DesktopShell> {
       _lastKnownVoiceConnected = connected;
       _lastKnownVoiceProfileId = effectiveProfileId;
     }
-    if (_shouldPollSchedule && connected && _resourcePolicyNotifier.value == null) {
+    if (!connected) {
+      _resourcePolicyNotifier.value = null;
+      widget.controller.setLowImpactVisualYield(false);
+    } else if (_shouldPollSchedule && _resourcePolicyNotifier.value == null) {
       unawaited(_refreshResourcePolicyForTray());
     }
   }
@@ -520,6 +524,7 @@ class _DesktopShellState extends State<DesktopShell> {
   void _syncTrayFromResourcePolicy(ResourcePolicyStatusOut status) {
     if (!mounted) return;
     _resourcePolicyNotifier.value = status;
+    widget.controller.setLowImpactVisualYield(status.lowImpactActive);
     try {
       unawaited(
         widget.coordinator?.updateResourceMode(
@@ -783,200 +788,227 @@ class _DesktopShellState extends State<DesktopShell> {
       builder: (context, _) {
         _visitedDestinations.add(widget.controller.currentDestination);
         final currentDest = widget.controller.currentDestination;
-        final ext = Theme.of(context).extension<CompanionThemeExtension>();
-        final isDark = Theme.of(context).brightness == Brightness.dark;
+        final theme = Theme.of(context);
+        final baseExt = theme.extension<CompanionThemeExtension>();
+        final isDark = theme.brightness == Brightness.dark;
+        final disableAnimations =
+            MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+        final highContrast = MediaQuery.maybeHighContrastOf(context) ?? false;
+        final lowImpactYield = widget.controller.lowImpactVisualYield;
 
-        return Focus(
-          autofocus: true,
-          child: Scaffold(
-                backgroundColor: ext?.appBg ??
-                    (isDark ? CompanionColors.darkAppBg : CompanionColors.lightAppBg),
-                body: Stack(
-                  children: [
-                    // SoftGlass ambient background glow
-                    Positioned.fill(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: RadialGradient(
-                            center: const Alignment(0.6, -0.6),
-                            radius: 1.2,
-                            colors: [
-                              (ext?.accentGlow ?? ext?.accent ?? CompanionColors.lightAccent)
-                                  .withValues(alpha: isDark ? 0.08 : 0.04),
-                              Colors.transparent,
+        CompanionThemeExtension? effectiveExt = baseExt;
+        if (effectiveExt != null &&
+            (disableAnimations || highContrast || lowImpactYield)) {
+          effectiveExt = effectiveExt.copyWith(
+            animationPreference: (disableAnimations || lowImpactYield)
+                ? AnimationPreference.none
+                : effectiveExt.animationPreference,
+            glassBlur: lowImpactYield ? 0.0 : effectiveExt.glassBlur,
+            borderSubtle: highContrast
+                ? effectiveExt.textMuted
+                : effectiveExt.borderSubtle,
+            surfaceGlassBorder: highContrast
+                ? effectiveExt.textSecondary
+                : effectiveExt.surfaceGlassBorder,
+          );
+        }
+
+        final shellTheme = (effectiveExt != null && effectiveExt != baseExt)
+            ? theme.copyWith(extensions: [effectiveExt])
+            : theme;
+        final headerMerge = Listenable.merge([
+          if (widget.chatController != null) widget.chatController!,
+          if (widget.profileController != null) widget.profileController!,
+          if (_scheduleController != null) _scheduleController,
+          if (_toolPolicyController != null) _toolPolicyController,
+          if (_voiceController != null) _voiceController,
+          _resourcePolicyNotifier,
+        ]);
+
+        return Theme(
+          data: shellTheme,
+          child: Focus(
+            autofocus: true,
+            child: Scaffold(
+              backgroundColor: effectiveExt?.appBg ??
+                  (isDark ? CompanionColors.darkAppBg : CompanionColors.lightAppBg),
+              body: Stack(
+                children: [
+                  // Atmospheric Wallpaper Canvas behind all SoftGlass surfaces
+                  Positioned.fill(
+                    child: CompanionBackgroundLayer(
+                      settings: widget.controller.backgroundSettings,
+                      customImageProvider:
+                          widget.controller.resolveCustomWallpaperImageProvider(),
+                      lowImpactYield: lowImpactYield,
+                    ),
+                  ),
+
+                  // Main Layout: Full-width 56px Glass Top Header + (Rail | Workspace)
+                  SafeArea(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        ListenableBuilder(
+                          listenable: headerMerge,
+                          builder: (context, _) {
+                            return DesktopTopHeader(
+                              controller: widget.controller,
+                              chatController: widget.chatController,
+                              scheduleController: _scheduleController,
+                              toolPolicyController: _toolPolicyController,
+                              voiceController: _voiceController,
+                              resourcePolicy: _resourcePolicyNotifier.value,
+                              onResourceModeSelected:
+                                  _handleTrayResourceModeSelected,
+                              onToggleNotificationDrawer: () => setState(
+                                () => _isBacklogDrawerOpen = !_isBacklogDrawerOpen,
+                              ),
+                              activeProfileName: _resolveActiveProfileName(),
+                            );
+                          },
+                        ),
+                        Expanded(
+                          child: Row(
+                            children: [
+                              DesktopNavigationRail(
+                                controller: widget.controller,
+                                coordinator: widget.coordinator,
+                                profileController: widget.profileController,
+                                isRuntimeConnected:
+                                    widget.chatController?.isConnected,
+                                connectionStatus:
+                                    widget.chatController?.connectionStatus,
+                                onHideToTrayRequested: () =>
+                                    widget.coordinator?.hideToTray(),
+                                onExitRequested: _handleExitCompanion,
+                                onOpenLifecycleSettings: () =>
+                                    widget.controller.requestOpenSettingsSection(
+                                  SettingsSectionId.general,
+                                ),
+                              ),
+                              Expanded(
+                                child: Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    for (final destination
+                                        in _visitedDestinations)
+                                      Offstage(
+                                        offstage: currentDest != destination,
+                                        child: TickerMode(
+                                          enabled: currentDest == destination,
+                                          child: _buildActiveScreen(
+                                            destination,
+                                          ),
+                                        ),
+                                      ),
+                                    if (_scheduleController != null)
+                                      Positioned.fill(
+                                        child: ListenableBuilder(
+                                          listenable: _scheduleController,
+                                          builder: (context, _) {
+                                            final centerAlert =
+                                                _scheduleController
+                                                    .centerPopupAlert;
+                                            return IgnorePointer(
+                                              ignoring: centerAlert == null,
+                                              child: centerAlert == null
+                                                  ? const SizedBox.shrink()
+                                                  : _buildCenterAlertModal(
+                                                      context,
+                                                      _scheduleController,
+                                                      centerAlert,
+                                                      effectiveExt,
+                                                    ),
+                                            );
+                                          },
+                                        ),
+                                      ),
+                                    if (_scheduleController != null)
+                                      Positioned(
+                                        top: CompanionSpacing.md,
+                                        left: CompanionSpacing.xl,
+                                        right: CompanionSpacing.xl,
+                                        child: ListenableBuilder(
+                                          listenable: _scheduleController,
+                                          builder: (context, _) {
+                                            final topAlert =
+                                                _scheduleController
+                                                    .topBannerAlert;
+                                            if (topAlert == null) {
+                                              return const SizedBox.shrink();
+                                            }
+                                            return Align(
+                                              alignment: Alignment.topRight,
+                                              child: _buildActiveAlertBanner(
+                                                context,
+                                                _scheduleController,
+                                                topAlert,
+                                                effectiveExt,
+                                              ),
+                                            );
+                                          },
+                                        ),
+                                      ),
+                                    if (_isBacklogDrawerOpen &&
+                                        _scheduleController != null) ...[
+                                      Positioned.fill(
+                                        child: GestureDetector(
+                                          key: const Key(
+                                            'backlog_drawer_dismiss_barrier',
+                                          ),
+                                          behavior: HitTestBehavior.translucent,
+                                          onTap: () => setState(
+                                            () => _isBacklogDrawerOpen = false,
+                                          ),
+                                        ),
+                                      ),
+                                      Positioned(
+                                        top: 0,
+                                        bottom: 0,
+                                        right: 0,
+                                        child: NotificationBacklogDrawer(
+                                          controller: _scheduleController,
+                                          activeProfileName:
+                                              _resolveActiveProfileName(),
+                                          onClose: () => setState(
+                                            () => _isBacklogDrawerOpen = false,
+                                          ),
+                                          onOpenChat: () {
+                                            setState(
+                                              () => _isBacklogDrawerOpen = false,
+                                            );
+                                            widget.controller.requestDestination(
+                                              DesktopNavDestination.chat,
+                                            );
+                                          },
+                                          onOpenHistory: () {
+                                            setState(
+                                              () => _isBacklogDrawerOpen = false,
+                                            );
+                                            _scheduleController.selectSection(
+                                              ScheduleSection.notifications,
+                                            );
+                                            widget.controller.requestDestination(
+                                              DesktopNavDestination.schedule,
+                                            );
+                                          },
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
                             ],
                           ),
                         ),
-                      ),
+                      ],
                     ),
-
-                    // Main Layout: Rail + Active Screen
-                    SafeArea(
-                      child: Row(
-                        children: [
-                          DesktopNavigationRail(
-                            controller: widget.controller,
-                            coordinator: widget.coordinator,
-                            profileController: widget.profileController,
-                            onHideToTrayRequested: () => widget.coordinator?.hideToTray(),
-                            onExitRequested: _handleExitCompanion,
-                            onOpenLifecycleSettings: () => widget.controller
-                                .requestOpenSettingsSection(
-                              SettingsSectionId.general,
-                            ),
-                          ),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                if (_scheduleController != null ||
-                                    _toolPolicyController != null ||
-                                    _voiceController != null)
-                                  ListenableBuilder(
-                                    listenable: Listenable.merge([
-                                      if (_scheduleController != null)
-                                        _scheduleController,
-                                      if (_toolPolicyController != null)
-                                        _toolPolicyController,
-                                      if (_voiceController != null)
-                                        _voiceController,
-                                    ]),
-                                    builder: (context, _) {
-                                      return _buildTopUtilityStrip(
-                                        context,
-                                        _scheduleController,
-                                        _toolPolicyController,
-                                        _voiceController,
-                                        ext,
-                                      );
-                                    },
-                                  ),
-                                Expanded(
-                                  child: Stack(
-                                    fit: StackFit.expand,
-                                    children: [
-                                      for (final destination
-                                          in _visitedDestinations)
-                                        Offstage(
-                                          offstage: currentDest != destination,
-                                          child: TickerMode(
-                                            enabled: currentDest == destination,
-                                            child: _buildActiveScreen(
-                                              destination,
-                                            ),
-                                          ),
-                                        ),
-                                      if (_scheduleController != null)
-                                        Positioned.fill(
-                                          child: ListenableBuilder(
-                                            listenable: _scheduleController,
-                                            builder: (context, _) {
-                                              final centerAlert =
-                                                  _scheduleController
-                                                      .centerPopupAlert;
-                                              return IgnorePointer(
-                                                ignoring: centerAlert == null,
-                                                child: centerAlert == null
-                                                    ? const SizedBox.shrink()
-                                                    : _buildCenterAlertModal(
-                                                        context,
-                                                        _scheduleController,
-                                                        centerAlert,
-                                                        ext,
-                                                      ),
-                                              );
-                                            },
-                                          ),
-                                        ),
-                                      if (_scheduleController != null)
-                                        Positioned(
-                                          top: CompanionSpacing.md,
-                                          left: CompanionSpacing.xl,
-                                          right: CompanionSpacing.xl,
-                                          child: ListenableBuilder(
-                                            listenable: _scheduleController,
-                                            builder: (context, _) {
-                                              final topAlert =
-                                                  _scheduleController
-                                                      .topBannerAlert;
-                                              if (topAlert == null) {
-                                                return const SizedBox.shrink();
-                                              }
-                                              return Align(
-                                                alignment: Alignment.topRight,
-                                                child: _buildActiveAlertBanner(
-                                                  context,
-                                                  _scheduleController,
-                                                  topAlert,
-                                                  ext,
-                                                ),
-                                              );
-                                            },
-                                          ),
-                                        ),
-                                      if (_isBacklogDrawerOpen &&
-                                          _scheduleController != null) ...[
-                                        Positioned.fill(
-                                          child: GestureDetector(
-                                            key: const Key(
-                                              'backlog_drawer_dismiss_barrier',
-                                            ),
-                                            behavior:
-                                                HitTestBehavior.translucent,
-                                            onTap: () => setState(
-                                              () => _isBacklogDrawerOpen = false,
-                                            ),
-                                          ),
-                                        ),
-                                        Positioned(
-                                          top: 0,
-                                          bottom: 0,
-                                          right: 0,
-                                          child: NotificationBacklogDrawer(
-                                            controller: _scheduleController,
-                                            activeProfileName:
-                                                _resolveActiveProfileName(),
-                                            onClose: () => setState(
-                                              () => _isBacklogDrawerOpen = false,
-                                            ),
-                                            onOpenChat: () {
-                                              setState(
-                                                () =>
-                                                    _isBacklogDrawerOpen = false,
-                                              );
-                                              widget.controller
-                                                  .requestDestination(
-                                                DesktopNavDestination.chat,
-                                              );
-                                            },
-                                            onOpenHistory: () {
-                                              setState(
-                                                () =>
-                                                    _isBacklogDrawerOpen = false,
-                                              );
-                                              _scheduleController.selectSection(
-                                                ScheduleSection.notifications,
-                                              );
-                                              widget.controller
-                                                  .requestDestination(
-                                                DesktopNavDestination.schedule,
-                                              );
-                                            },
-                                          ),
-                                        ),
-                                      ],
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
+            ),
+          ),
         );
       },
     );
@@ -1045,260 +1077,11 @@ class _DesktopShellState extends State<DesktopShell> {
           scheduleController: _scheduleController,
           toolPolicyController: _toolPolicyController,
           voiceController: _voiceController,
-          shellAdapter: widget.shellAdapter ?? WindowsShellAdapter(),
+          shellAdapter: widget.shellAdapter ?? const WindowsShellAdapter(),
           resourceStatusListenable: _resourcePolicyNotifier,
           onResourcePolicyChanged: _syncTrayFromResourcePolicy,
         );
     }
-  }
-
-  Widget _buildTopUtilityStrip(
-    BuildContext context,
-    DesktopScheduleController? ctrl,
-    DesktopToolPolicyController? toolCtrl,
-    DesktopVoiceController? voiceCtrl,
-    CompanionThemeExtension? ext,
-  ) {
-    final profileLabel = _resolveActiveProfileName() ?? ctrl?.profileId;
-    final totalAttention = ctrl == null ? 0 : (ctrl.unreadCount + ctrl.missedCount);
-    final hasUnread = ctrl != null && ctrl.unreadCount > 0;
-    final hasMissedOnly = !hasUnread && ctrl != null && ctrl.missedCount > 0;
-    final bellColor = hasUnread
-        ? (ext?.accent ?? CompanionColors.lightAccent)
-        : hasMissedOnly
-            ? (ext?.warning ?? CompanionColors.warning)
-            : ext?.textSecondary;
-
-    final badgeText = ctrl == null
-        ? ''
-        : hasUnread
-            ? 'Alerts (${ctrl.unreadCount})'
-            : hasMissedOnly
-                ? 'Alerts (${ctrl.missedCount} missed)'
-                : 'Alerts';
-
-    final killed = toolCtrl?.globalKillSwitch ?? false;
-
-    return Padding(
-      key: const Key('shell_top_utility_strip'),
-      padding: const EdgeInsets.fromLTRB(
-        CompanionSpacing.xl,
-        CompanionSpacing.sm,
-        CompanionSpacing.xl,
-        0,
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Wrap(
-              spacing: CompanionSpacing.sm,
-              runSpacing: CompanionSpacing.xs,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                if (profileLabel != null && profileLabel.isNotEmpty)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: (ext?.accent ?? CompanionColors.lightAccent)
-                          .withValues(alpha: 0.12),
-                      borderRadius: CompanionRadius.borderFull,
-                    ),
-                    child: Text(
-                      'Profile Scope: $profileLabel',
-                      style: CompanionTypography.caption.copyWith(
-                        color: ext?.accent,
-                        fontWeight: FontWeight.w600,
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                if (ctrl != null && ctrl.quietHours.quietHoursEnabled)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: (ext?.textMuted ?? CompanionColors.lightTextMuted)
-                          .withValues(alpha: 0.12),
-                      borderRadius: CompanionRadius.borderFull,
-                    ),
-                    child: Text(
-                      'Quiet ${ctrl.quietHours.quietHoursStart}-${ctrl.quietHours.quietHoursEnd}',
-                      style: CompanionTypography.caption.copyWith(
-                        color: ext?.textSecondary,
-                      ),
-                    ),
-                  ),
-                if (voiceCtrl != null && voiceCtrl.isMicCapturing)
-                  Tooltip(
-                    message: 'Microphone is active — click to mute',
-                    child: InkWell(
-                      key: const Key('shell_mic_privacy_indicator'),
-                      borderRadius: CompanionRadius.borderFull,
-                      onTap: () => unawaited(voiceCtrl.setMuted(true)),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: (ext?.warning ?? CompanionColors.warning)
-                              .withValues(alpha: 0.16),
-                          borderRadius: CompanionRadius.borderFull,
-                          border: Border.all(
-                            color: (ext?.warning ?? CompanionColors.warning)
-                                .withValues(alpha: 0.65),
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: (ext?.warning ?? CompanionColors.warning)
-                                  .withValues(alpha: 0.25),
-                              blurRadius: 8,
-                            ),
-                          ],
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.mic_rounded,
-                              size: 13,
-                              color: ext?.warning ?? CompanionColors.warning,
-                            ),
-                            const SizedBox(width: 5),
-                            Text(
-                              'Mic Active',
-                              style: CompanionTypography.caption.copyWith(
-                                color: ext?.warning ?? CompanionColors.warning,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  )
-                else if (voiceCtrl != null && voiceCtrl.isAudioMuted)
-                  Tooltip(
-                    message: 'Audio & mic muted — click to unmute',
-                    child: InkWell(
-                      key: const Key('shell_mic_muted_indicator'),
-                      borderRadius: CompanionRadius.borderFull,
-                      onTap: () => unawaited(voiceCtrl.setMuted(false)),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: (ext?.warning ?? CompanionColors.warning)
-                              .withValues(alpha: 0.12),
-                          borderRadius: CompanionRadius.borderFull,
-                          border: Border.all(
-                            color: (ext?.warning ?? CompanionColors.warning)
-                                .withValues(alpha: 0.45),
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.mic_off_rounded,
-                              size: 13,
-                              color: ext?.warning ?? CompanionColors.warning,
-                            ),
-                            const SizedBox(width: 5),
-                            Text(
-                              'Audio Muted · Unmute',
-                              style: CompanionTypography.caption.copyWith(
-                                color: ext?.warning ?? CompanionColors.warning,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          if (toolCtrl != null) ...[
-            const SizedBox(width: CompanionSpacing.sm),
-            OutlinedButton.icon(
-              key: const Key('shell_kill_switch_button'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: killed
-                    ? (ext?.danger ?? CompanionColors.danger)
-                    : ext?.textPrimary,
-                side: BorderSide(
-                  color: killed
-                      ? (ext?.danger ?? CompanionColors.danger)
-                      : (ext?.textMuted ?? CompanionColors.lightTextMuted)
-                          .withValues(alpha: 0.35),
-                ),
-              ),
-              onPressed: toolCtrl.isSaving
-                  ? null
-                  : () async {
-                      if (killed) {
-                        await widget.controller.requestOpenSettingsSection(
-                          SettingsSectionId.tools,
-                        );
-                      } else {
-                        await toolCtrl.toggleKillSwitch(
-                          enabled: true,
-                          reason: 'shell_top_bar_emergency',
-                        );
-                      }
-                    },
-              icon: Icon(
-                killed ? Icons.gpp_bad_rounded : Icons.shield_outlined,
-                size: 16,
-                color: killed
-                    ? (ext?.danger ?? CompanionColors.danger)
-                    : ext?.accent,
-              ),
-              label: Text(
-                killed ? 'Tools KILLED' : 'Stop Tools',
-                style: CompanionTypography.caption.copyWith(
-                  color: killed
-                      ? (ext?.danger ?? CompanionColors.danger)
-                      : ext?.textPrimary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
-          if (ctrl != null) ...[
-            const SizedBox(width: CompanionSpacing.sm),
-            OutlinedButton.icon(
-              key: const Key('shell_notification_bell_button'),
-              onPressed: () =>
-                  setState(() => _isBacklogDrawerOpen = !_isBacklogDrawerOpen),
-              icon: Icon(
-                totalAttention > 0
-                    ? Icons.notifications_active_rounded
-                    : Icons.notifications_none_rounded,
-                size: 16,
-                color: bellColor,
-              ),
-              label: Text(
-                badgeText,
-                style: CompanionTypography.caption.copyWith(
-                  color: hasUnread ? ext?.accent : ext?.textPrimary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
   }
 
   Widget _buildActiveAlertBanner(

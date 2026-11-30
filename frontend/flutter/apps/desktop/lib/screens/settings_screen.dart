@@ -110,9 +110,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
         return Padding(
           padding: const EdgeInsets.fromLTRB(
             CompanionSpacing.xl,
-            CompanionSpacing.lg,
+            CompanionSpacing.md,
             CompanionSpacing.xl,
-            CompanionSpacing.lg,
+            CompanionSpacing.md,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -213,6 +213,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final Widget sectionBody = switch (meta.id) {
       SettingsSectionId.appearance => SettingsAppearanceSection(
           controller: widget.controller,
+          shellAdapter: widget.shellAdapter,
         ),
       SettingsSectionId.general => SettingsGeneralSection(
           coordinator: widget.coordinator,
@@ -270,7 +271,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       child: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 820),
+          constraints: const BoxConstraints(maxWidth: 1280),
           child: sectionBody,
         ),
       ),

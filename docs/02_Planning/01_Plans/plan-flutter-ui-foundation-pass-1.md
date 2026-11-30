@@ -2,7 +2,7 @@
 
 Template Version: Docs_ProjectWorkflowStarterKit_v2.0
 
-- **Status:** Awaiting Approval — Phase 1 Independent Plan Review PASSED (All Findings Folded); Awaiting Human Plan Approval
+- **Status:** Implemented (Awaiting Phase 4 Independent Review)
 - **Delivery Level:** Level B — Planned Autonomous
 - **Scope Mode:** New Feature & UI Foundation — **Pass 1 of 3** (Design System `companion_design`, Atmospheric Wallpaper/Glass Engine, `lucide_icons_flutter`, Unified `56px` Glass Top Header Bar, Smooth Animated Glass Navigation Rail, Full 8-Section Web-Parity Appearance Settings + `LiveAppearancePreview`, Persistence in `client_settings.json`, Win32 Image Picker Filter, and `--preview-ui` Debug Mock Mode)
 - **Target Files:**
@@ -15,7 +15,7 @@ Template Version: Docs_ProjectWorkflowStarterKit_v2.0
   - `frontend/flutter/apps/desktop/test/` (`desktop_shell_test.dart`, `desktop_settings_test.dart`, `desktop_settings_revamp_test.dart`, `desktop_shortcuts_test.dart`, `desktop_layout_responsive_test.dart`, `desktop_m2_models_storage_autostart_test.dart`, `desktop_m5_resource_governance_test.dart`, `desktop_appearance_parity_test.dart` [ADD], `widget_test.dart`)
   - Phase 3 docs: [`docs/05_Design/01_PC_Desktop_Shell_and_Tray.md`](../../05_Design/01_PC_Desktop_Shell_and_Tray.md), [`docs/02_Planning/00_Master/DELIVERY_INDEX.md`](../../02_Planning/00_Master/DELIVERY_INDEX.md), [`docs/01_Tracking/task.md`](../../01_Tracking/task.md), `CHANGELOG.md`, `docs/03_Walkthroughs/walkthrough-flutter-ui-foundation-pass-1.md`, archived tracker.
 - **Branch:** `feature/flutter-ui-foundation-pass-1`
-- **Active Branch Tracker:** [`task-feature-flutter-ui-foundation-pass-1.md`](../../01_Tracking/active/task-feature-flutter-ui-foundation-pass-1.md)
+- **Archived Branch Tracker:** [`task-feature-flutter-ui-foundation-pass-1.md`](../../01_Tracking/archive/task-feature-flutter-ui-foundation-pass-1.md)
 
 > Notice: Update this plan in place during planning. After Phase 1 approval, track execution in `docs/01_Tracking/active/task-feature-flutter-ui-foundation-pass-1.md` and reopen this plan only when revising scope or architecture.
 

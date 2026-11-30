@@ -46,12 +46,45 @@ void main() {
       expect(find.text('Studio'), findsOneWidget);
       expect(find.text('Settings'), findsOneWidget);
 
-      // Verify truthful runtime status
-      expect(find.text('Runtime: Standalone (Unconnected)'), findsWidgets);
+      // Verify truthful runtime status & clean consumer nav without milestone clutter
+      expect(find.byKey(const Key('shell_top_utility_strip')), findsOneWidget);
+      expect(find.byKey(const Key('shell_theme_toggle_button')), findsOneWidget);
+      expect(find.text('Runtime Offline'), findsWidgets);
 
-      // Verify remaining planned milestone badge
       expect(find.text('M4'), findsNothing);
-      expect(find.text('M3'), findsOneWidget); // Studio only (Memory & Schedule active in M3)
+      expect(find.text('M3'), findsNothing);
+    });
+
+    testWidgets('header theme toggle flips resolved brightness cleanly', (tester) async {
+      setupDesktopViewport(tester);
+
+      final controller = DesktopSettingsController(
+        initialThemeMode: ThemeMode.dark,
+      );
+
+      await tester.pumpWidget(
+        ListenableBuilder(
+          listenable: controller,
+          builder: (context, _) {
+            return MaterialApp(
+              theme: CompanionTheme.light(),
+              darkTheme: CompanionTheme.dark(),
+              themeMode: controller.themeMode,
+              home: DesktopShell(controller: controller),
+            );
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(controller.themeMode, equals(ThemeMode.dark));
+      await tester.tap(find.byKey(const Key('shell_theme_toggle_button')));
+      await tester.pumpAndSettle();
+      expect(controller.themeMode, equals(ThemeMode.light));
+
+      await tester.tap(find.byKey(const Key('shell_theme_toggle_button')));
+      await tester.pumpAndSettle();
+      expect(controller.themeMode, equals(ThemeMode.dark));
     });
 
     testWidgets('navigates between destinations when clicking rail items', (tester) async {

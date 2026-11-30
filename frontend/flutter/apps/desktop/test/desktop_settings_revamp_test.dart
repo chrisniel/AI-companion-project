@@ -580,6 +580,7 @@ class _FakeRuntimeRefreshClient extends CompanionClient {
 class _InMemoryDesktopClientSettings extends DesktopClientSettings {
   String _hostUrl = 'http://127.0.0.1:8000';
   String? _selectedModel;
+  AppearanceConfig _appearanceConfig = const AppearanceConfig();
 
   @override
   Future<String> readHostUrl({
@@ -598,5 +599,13 @@ class _InMemoryDesktopClientSettings extends DesktopClientSettings {
   @override
   Future<void> writeSelectedModel(String? modelId) async {
     _selectedModel = modelId;
+  }
+
+  @override
+  Future<AppearanceConfig> readAppearanceConfig() async => _appearanceConfig;
+
+  @override
+  Future<void> writeAppearanceConfig(AppearanceConfig config) async {
+    _appearanceConfig = config;
   }
 }

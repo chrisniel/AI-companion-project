@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../theme/companion_theme_extension.dart';
 import '../tokens/color_tokens.dart';
 import '../tokens/layout_tokens.dart';
+import '../tokens/motion_tokens.dart';
 import '../tokens/typography.dart';
 import 'neumorphic_surface.dart';
 
@@ -20,8 +22,8 @@ class NeumorphicSegment<T> {
   final IconData? icon;
 }
 
-/// A segmented control matching the web `.segmented-control-item` specifications:
-/// recessed tray outer container with embossed active item and inset hover responses.
+/// Segmented control matching the web `.segmented-control-item` specifications:
+/// recessed tray outer container with embossed active item, inset hover, and keyboard focus rings.
 class NeumorphicSegmentedControl<T> extends StatelessWidget {
   const NeumorphicSegmentedControl({
     super.key,
@@ -80,15 +82,22 @@ class _SegmentItem<T> extends StatefulWidget {
 class _SegmentItemState<T> extends State<_SegmentItem<T>> {
   bool _isHovered = false;
   bool _isPressed = false;
+  bool _isFocused = false;
 
   @override
   Widget build(BuildContext context) {
     final ext = Theme.of(context).extension<CompanionThemeExtension>();
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final disableAnimations = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final duration = CompanionMotion.resolve(
+      CompanionMotion.normal,
+      preference: ext?.animationPreference ?? AnimationPreference.fluid,
+      disableAnimations: disableAnimations,
+    );
 
     final isSelected = widget.isSelected;
+    final focusColor = ext?.accent ?? CompanionColors.lightAccent;
 
-    // Determine visual decoration matching web index.css .segmented-control-item
     Widget itemSurface;
     Color contentColor;
 
@@ -100,15 +109,18 @@ class _SegmentItemState<T> extends State<_SegmentItem<T>> {
           : (_isHovered
               ? CompanionShadows.lightNavEmbossedHover
               : CompanionShadows.lightNavEmbossed);
-      final borderColor = isDark
-          ? CompanionColors.darkBorderHighlight
-          : CompanionColors.lightBorderHighlight;
+      final borderColor = _isFocused
+          ? focusColor
+          : (isDark
+              ? CompanionColors.darkBorderHighlight
+              : CompanionColors.lightBorderHighlight);
 
-      contentColor = ext?.accent ?? CompanionColors.lightAccent;
+      contentColor = focusColor;
 
       itemSurface = NeumorphicSurface(
         surfaceType: NeumorphicSurfaceType.raised,
         borderRadius: CompanionRadius.borderMd,
+        borderWidth: _isFocused ? 2.0 : 1.0,
         borderColor: borderColor,
         outerShadows: outerShadows,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -120,6 +132,8 @@ class _SegmentItemState<T> extends State<_SegmentItem<T>> {
       itemSurface = NeumorphicSurface(
         surfaceType: NeumorphicSurfaceType.pressed,
         borderRadius: CompanionRadius.borderMd,
+        borderWidth: _isFocused ? 2.0 : 1.0,
+        borderColor: _isFocused ? focusColor : ext?.borderSubtle,
         innerShadows: isDark
             ? CompanionInnerShadows.darkNavPressed
             : CompanionInnerShadows.lightNavPressed,
@@ -132,7 +146,8 @@ class _SegmentItemState<T> extends State<_SegmentItem<T>> {
       itemSurface = NeumorphicSurface(
         surfaceType: NeumorphicSurfaceType.recessed,
         borderRadius: CompanionRadius.borderMd,
-        borderColor: ext?.borderSubtle,
+        borderWidth: _isFocused ? 2.0 : 1.0,
+        borderColor: _isFocused ? focusColor : ext?.borderSubtle,
         innerShadows: isDark
             ? CompanionInnerShadows.darkNavInset
             : CompanionInnerShadows.lightNavInset,
@@ -140,33 +155,64 @@ class _SegmentItemState<T> extends State<_SegmentItem<T>> {
         child: _buildContent(contentColor, FontWeight.w500),
       );
     } else {
-      contentColor = ext?.textSecondary ?? CompanionColors.lightTextSecondary;
+      contentColor = _isFocused
+          ? (ext?.textPrimary ?? CompanionColors.lightTextPrimary)
+          : (ext?.textSecondary ?? CompanionColors.lightTextSecondary);
 
-      itemSurface = Container(
+      itemSurface = AnimatedContainer(
+        duration: duration,
+        curve: CompanionMotion.easeOut,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           borderRadius: CompanionRadius.borderMd,
           color: Colors.transparent,
+          border: _isFocused
+              ? Border.all(color: focusColor, width: 2.0)
+              : Border.all(color: Colors.transparent, width: 1.0),
         ),
         child: _buildContent(contentColor, FontWeight.w400),
       );
     }
 
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _isHovered = true),
-      onExit: (_) => setState(() {
-        _isHovered = false;
-        _isPressed = false;
-      }),
-      child: Listener(
-        onPointerDown: (_) => setState(() => _isPressed = true),
-        onPointerUp: (_) => setState(() => _isPressed = false),
-        onPointerCancel: (_) => setState(() => _isPressed = false),
-        child: GestureDetector(
-          onTap: widget.onTap,
-          behavior: HitTestBehavior.opaque,
-          child: itemSurface,
+    return FocusableActionDetector(
+      mouseCursor: SystemMouseCursors.click,
+      onShowHoverHighlight: (hovered) {
+        if (_isHovered != hovered) {
+          setState(() {
+            _isHovered = hovered;
+            if (!hovered) _isPressed = false;
+          });
+        }
+      },
+      onShowFocusHighlight: (focused) {
+        if (_isFocused != focused) {
+          setState(() => _isFocused = focused);
+        }
+      },
+      shortcuts: const {
+        SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
+        SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
+      },
+      actions: {
+        ActivateIntent: CallbackAction<ActivateIntent>(
+          onInvoke: (_) {
+            widget.onTap();
+            return null;
+          },
+        ),
+      },
+      child: Semantics(
+        button: true,
+        selected: isSelected,
+        child: Listener(
+          onPointerDown: (_) => setState(() => _isPressed = true),
+          onPointerUp: (_) => setState(() => _isPressed = false),
+          onPointerCancel: (_) => setState(() => _isPressed = false),
+          child: GestureDetector(
+            onTap: widget.onTap,
+            behavior: HitTestBehavior.opaque,
+            child: itemSurface,
+          ),
         ),
       ),
     );

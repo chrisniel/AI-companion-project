@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:companion_design/companion_design.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 
 import '../controllers/desktop_settings_controller.dart';
 import '../lifecycle/desktop_lifecycle_coordinator.dart';
@@ -108,6 +109,15 @@ const List<VisualEvidenceViewSpec> kVisualReviewSpecs = [
     destination: DesktopNavDestination.chat,
     description: 'Dark theme, Amethyst Violet accent (alternate preset), Chat view, 1280x800',
   ),
+  VisualEvidenceViewSpec(
+    fileName: '09_light_settings_appearance_1280x800.png',
+    width: 1280,
+    height: 800,
+    themeMode: ThemeMode.light,
+    accentPreset: AccentPreset.oceanSky,
+    destination: DesktopNavDestination.settings,
+    description: 'Light theme, Settings screen showing Appearance & Visual Styling, 1280x800',
+  ),
 ];
 
 class VisualEvidenceCaptureApp extends StatefulWidget {
@@ -145,6 +155,7 @@ class _VisualEvidenceCaptureAppState extends State<VisualEvidenceCaptureApp> {
 
       // Allow frames for layout, softglass backdrop filter, and scroll offset settling
       await Future<void>.delayed(const Duration(milliseconds: 700));
+      await SchedulerBinding.instance.endOfFrame;
 
       final spec = kVisualReviewSpecs[i];
       try {
@@ -181,10 +192,12 @@ class _VisualEvidenceCaptureAppState extends State<VisualEvidenceCaptureApp> {
     );
 
     return MaterialApp(
+      key: ValueKey('app_${spec.fileName}'),
       debugShowCheckedModeBanner: false,
-      theme: CompanionTheme.light(preset: spec.accentPreset),
-      darkTheme: CompanionTheme.dark(preset: spec.accentPreset),
+      theme: CompanionTheme.light(config: controller.appearanceConfig),
+      darkTheme: CompanionTheme.dark(config: controller.appearanceConfig),
       themeMode: spec.themeMode,
+      themeAnimationDuration: Duration.zero,
       home: Scaffold(
         backgroundColor: Colors.black,
         body: Center(
