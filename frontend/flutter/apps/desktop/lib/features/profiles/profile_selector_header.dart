@@ -58,109 +58,131 @@ class ProfileSelectorHeader extends StatelessWidget {
                 ),
         );
 
-        Widget trigger;
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final compact = isCollapsed || constraints.maxWidth < 130;
+            final Widget trigger;
 
-        if (isCollapsed) {
-          trigger = Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Center(
-              child: Tooltip(
-                message: isSignedOut ? 'Signed Out' : 'Profile: $activeName',
-                child: avatarWidget,
-              ),
-            ),
-          );
-        } else {
-          trigger = Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-              decoration: BoxDecoration(
-                borderRadius: CompanionRadius.borderMd,
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.04)
-                    : Colors.black.withValues(alpha: 0.03),
-                border: Border.all(
-                  color: ext?.borderSubtle ?? (isDark ? Colors.white10 : Colors.black12),
+            if (compact) {
+              trigger = Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Center(
+                  child: Tooltip(
+                    message:
+                        isSignedOut ? 'Signed Out' : 'Profile: $activeName',
+                    child: avatarWidget,
+                  ),
                 ),
-              ),
-              child: Row(
-                children: [
-                  avatarWidget,
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          activeName,
-                          style: CompanionTypography.bodySmall.copyWith(
-                            fontWeight: FontWeight.w600,
-                            color: ext?.textPrimary,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        if (isDefault)
-                          Text(
-                            'Personal / Default',
-                            style: CompanionTypography.caption.copyWith(
-                              fontSize: 10,
-                              color: ext?.accent ?? CompanionColors.lightAccent,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          )
-                        else if (isSignedOut)
-                          Text(
-                            'Sign in required',
-                            style: CompanionTypography.caption.copyWith(
-                              fontSize: 10,
-                              color: ext?.warning ?? CompanionColors.warning,
-                            ),
-                          ),
-                      ],
+              );
+            } else {
+              trigger = Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                  decoration: BoxDecoration(
+                    borderRadius: CompanionRadius.borderMd,
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.04)
+                        : Colors.black.withValues(alpha: 0.03),
+                    border: Border.all(
+                      color: ext?.borderSubtle ??
+                          (isDark ? Colors.white10 : Colors.black12),
                     ),
                   ),
-                  Icon(
-                    Icons.unfold_more_rounded,
-                    size: 16,
-                    color: ext?.textSecondary,
+                  child: Row(
+                    children: [
+                      avatarWidget,
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              activeName,
+                              style: CompanionTypography.bodySmall.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: ext?.textPrimary,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            if (isDefault)
+                              Text(
+                                'Personal / Default',
+                                style: CompanionTypography.caption.copyWith(
+                                  fontSize: 10,
+                                  color:
+                                      ext?.accent ?? CompanionColors.lightAccent,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              )
+                            else if (isSignedOut)
+                              Text(
+                                'Sign in required',
+                                style: CompanionTypography.caption.copyWith(
+                                  fontSize: 10,
+                                  color: ext?.warning ?? CompanionColors.warning,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                          ],
+                        ),
+                      ),
+                      Icon(
+                        Icons.unfold_more_rounded,
+                        size: 16,
+                        color: ext?.textSecondary,
+                      ),
+                    ],
                   ),
-                ],
-              ),
-            ),
-          );
-        }
-
-        return PopupMenuButton<String>(
-          tooltip: 'Switch or manage Profile',
-          constraints: const BoxConstraints(minWidth: 260, maxWidth: 360),
-          offset: isCollapsed ? const Offset(56, 0) : const Offset(0, 48),
-          child: trigger,
-          onSelected: (action) async {
-            if (action == '__create__') {
-              await showCreateProfileDialog(context, controller);
-            } else if (action == '__rename__') {
-              if (controller.activeProfileId != null) {
-                await showRenameProfileDialog(
-                  context,
-                  controller,
-                  profileId: controller.activeProfileId!,
-                  currentName: controller.activeProfileName ?? '',
-                  isDefault: isDefault,
-                );
-              }
-            } else if (action == '__sign_out__') {
-              await controller.lockActiveProfile();
-            } else if (action == '__settings__') {
-              onOpenSettings?.call();
-            } else {
-              // Action is a profileId
-              await controller.switchToProfile(action);
+                ),
+              );
             }
+
+            return PopupMenuButton<String>(
+              tooltip: 'Switch or manage Profile',
+              constraints: const BoxConstraints(minWidth: 260, maxWidth: 360),
+              offset: compact ? const Offset(56, 0) : const Offset(0, 48),
+              child: trigger,
+              onSelected: (action) async {
+                if (action == '__create__') {
+                  await showCreateProfileDialog(context, controller);
+                } else if (action == '__rename__') {
+                  if (controller.activeProfileId != null) {
+                    await showRenameProfileDialog(
+                      context,
+                      controller,
+                      profileId: controller.activeProfileId!,
+                      currentName: controller.activeProfileName ?? '',
+                      isDefault: isDefault,
+                    );
+                  }
+                } else if (action == '__sign_out__') {
+                  await controller.lockActiveProfile();
+                } else if (action == '__settings__') {
+                  onOpenSettings?.call();
+                } else {
+                  // Action is a profileId
+                  await controller.switchToProfile(action);
+                }
+              },
+              itemBuilder: (ctx) => _buildProfileMenuItems(ext),
+            );
           },
-          itemBuilder: (ctx) {
+        );
+      },
+    );
+  }
+
+  List<PopupMenuEntry<String>> _buildProfileMenuItems(
+    CompanionThemeExtension? ext,
+  ) {
             final items = <PopupMenuEntry<String>>[];
 
             items.add(
@@ -301,9 +323,5 @@ class ProfileSelectorHeader extends StatelessWidget {
             }
 
             return items;
-          },
-        );
-      },
-    );
-  }
+          }
 }

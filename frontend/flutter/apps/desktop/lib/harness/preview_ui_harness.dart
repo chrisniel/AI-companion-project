@@ -52,8 +52,8 @@ class PreviewInMemoryClientSettings extends DesktopClientSettings {
   }
 }
 
-/// Lightweight debug-only backend-free shell harness (`--preview-ui`) for live
-/// UI/UX inspection on Windows without Python, llama.cpp, STT, or TTS running.
+/// Lightweight debug/profile-only backend-free shell harness (`--preview-ui`)
+/// for live UI/UX inspection on Windows without Python, llama.cpp, STT, or TTS running.
 class PreviewUiApp extends StatefulWidget {
   const PreviewUiApp({
     super.key,
@@ -84,7 +84,10 @@ class _PreviewUiAppState extends State<PreviewUiApp> {
   @override
   void initState() {
     super.initState();
-    assert(kDebugMode, 'PreviewUiApp is strictly restricted to debug builds.');
+    assert(
+      !kReleaseMode,
+      'PreviewUiApp is strictly restricted to debug and profile builds.',
+    );
 
     _inMemorySettings = PreviewInMemoryClientSettings(
       initialAppearanceConfig: widget.initialAppearanceConfig,
@@ -146,19 +149,15 @@ class _PreviewUiAppState extends State<PreviewUiApp> {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: _settingsController,
-      builder: (context, _) {
+    return ValueListenableBuilder<AppearanceConfig>(
+      valueListenable: _settingsController.appearanceListenable,
+      builder: (context, cfg, _) {
         return MaterialApp(
           title: 'AI Companion (UI Preview)',
           debugShowCheckedModeBanner: false,
-          theme: CompanionTheme.light(
-            config: _settingsController.appearanceConfig,
-          ),
-          darkTheme: CompanionTheme.dark(
-            config: _settingsController.appearanceConfig,
-          ),
-          themeMode: _settingsController.themeMode,
+          theme: CompanionTheme.light(config: cfg),
+          darkTheme: CompanionTheme.dark(config: cfg),
+          themeMode: cfg.themeMode,
           themeAnimationDuration: Duration.zero,
           home: DesktopShell(
             controller: _settingsController,

@@ -285,12 +285,17 @@ void main() {
         expect(find.text('Light'), findsOneWidget);
         expect(find.text('Dark'), findsOneWidget);
 
-        // 1. LiveAppearancePreview card + interactive toggle.
+        // 1. LiveAppearancePreview card + interactive toggle (neutral pressed surface).
         expect(find.byType(LiveAppearancePreview), findsOneWidget);
         expect(find.text('Live Appearance & Glass Preview'), findsOneWidget);
         await tester.tap(find.text('Click to Press'));
         await tester.pumpAndSettle();
         expect(find.text('Pressed State Active'), findsOneWidget);
+        final pressedButton = tester.widget<NeumorphicButton>(
+          find.widgetWithText(NeumorphicButton, 'Pressed State Active'),
+        );
+        expect(pressedButton.selected, isTrue);
+        expect(pressedButton.accentOnSelected, isFalse);
 
         // 3. Built-in Wallpaper Preset selection (`Dark Presets` / `Light Presets`).
         expect(find.text('Light Presets'), findsOneWidget);

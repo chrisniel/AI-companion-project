@@ -81,7 +81,7 @@ void main(List<String> args) async {
 
   final isVisualEvidenceMode =
       kDebugMode && args.contains('--capture-visual-evidence');
-  final isPreviewUiMode = kDebugMode && args.contains('--preview-ui');
+  final isPreviewUiMode = !kReleaseMode && args.contains('--preview-ui');
   final startMinimizedToTray =
       args.contains('--minimized-to-tray') || args.contains('--autostart');
   final coordinatorInit = coordinator.initialize(
@@ -341,10 +341,9 @@ class _AiCompanionDesktopAppState extends State<AiCompanionDesktopApp> {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: _controller,
-      builder: (context, _) {
-        final cfg = _controller.appearanceConfig;
+    return ValueListenableBuilder<AppearanceConfig>(
+      valueListenable: _controller.appearanceListenable,
+      builder: (context, cfg, _) {
         return MaterialApp(
           title: 'AI Companion',
           debugShowCheckedModeBanner: false,

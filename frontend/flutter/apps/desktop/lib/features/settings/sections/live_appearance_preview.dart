@@ -267,6 +267,7 @@ class _LiveAppearancePreviewState extends State<LiveAppearancePreview> {
                                           child: NeumorphicButton(
                                             size: NeumorphicButtonSize.sm,
                                             selected: _demoPressed,
+                                            accentOnSelected: false,
                                             onPressed: () => setState(
                                               () => _demoPressed = !_demoPressed,
                                             ),

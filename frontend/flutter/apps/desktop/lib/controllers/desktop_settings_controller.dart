@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:companion_core/companion_core.dart';
 import 'package:companion_design/companion_design.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../diagnostics/windows_storage_diagnostic_reader.dart';
@@ -138,6 +139,8 @@ class DesktopSettingsController extends ChangeNotifier {
         _runtimeLockfileData = initialRuntimeLockfileData;
 
   AppearanceConfig _appearanceConfig;
+  late final ValueNotifier<AppearanceConfig> _appearanceNotifier =
+      ValueNotifier<AppearanceConfig>(_appearanceConfig);
   DesktopClientSettings? _clientSettings;
   Timer? _persistDebounce;
   bool _lowImpactVisualYield = false;
@@ -151,6 +154,8 @@ class DesktopSettingsController extends ChangeNotifier {
   int _storageRevision = 0;
 
   AppearanceConfig get appearanceConfig => _appearanceConfig;
+  ValueListenable<AppearanceConfig> get appearanceListenable =>
+      _appearanceNotifier;
   ThemeMode get themeMode => _appearanceConfig.themeMode;
   AccentPreset get accentPreset => _appearanceConfig.accentPreset;
   Color? get customAccentColor => _appearanceConfig.customAccentColor;
@@ -179,6 +184,7 @@ class DesktopSettingsController extends ChangeNotifier {
   void _updateAppearance(AppearanceConfig next, {bool persist = true}) {
     if (_appearanceConfig == next) return;
     _appearanceConfig = next;
+    _appearanceNotifier.value = next;
     notifyListeners();
     if (persist && _clientSettings != null) {
       _persistDebounce?.cancel();
@@ -408,6 +414,7 @@ class DesktopSettingsController extends ChangeNotifier {
   void dispose() {
     _persistDebounce?.cancel();
     _persistDebounce = null;
+    _appearanceNotifier.dispose();
     super.dispose();
   }
 }

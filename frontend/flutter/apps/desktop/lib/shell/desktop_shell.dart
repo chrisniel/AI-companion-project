@@ -849,48 +849,56 @@ class _DesktopShellState extends State<DesktopShell> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        ListenableBuilder(
-                          listenable: headerMerge,
-                          builder: (context, _) {
-                            return DesktopTopHeader(
-                              controller: widget.controller,
-                              chatController: widget.chatController,
-                              scheduleController: _scheduleController,
-                              toolPolicyController: _toolPolicyController,
-                              voiceController: _voiceController,
-                              resourcePolicy: _resourcePolicyNotifier.value,
-                              onResourceModeSelected:
-                                  _handleTrayResourceModeSelected,
-                              onToggleNotificationDrawer: () => setState(
-                                () => _isBacklogDrawerOpen = !_isBacklogDrawerOpen,
-                              ),
-                              activeProfileName: _resolveActiveProfileName(),
-                            );
-                          },
+                        RepaintBoundary(
+                          child: ListenableBuilder(
+                            listenable: headerMerge,
+                            builder: (context, _) {
+                              return DesktopTopHeader(
+                                controller: widget.controller,
+                                chatController: widget.chatController,
+                                profileController: widget.profileController,
+                                scheduleController: _scheduleController,
+                                toolPolicyController: _toolPolicyController,
+                                voiceController: _voiceController,
+                                resourcePolicy: _resourcePolicyNotifier.value,
+                                onResourceModeSelected:
+                                    _handleTrayResourceModeSelected,
+                                onToggleNotificationDrawer: () => setState(
+                                  () => _isBacklogDrawerOpen =
+                                      !_isBacklogDrawerOpen,
+                                ),
+                                activeProfileName: _resolveActiveProfileName(),
+                              );
+                            },
+                          ),
                         ),
                         Expanded(
                           child: Row(
                             children: [
-                              DesktopNavigationRail(
-                                controller: widget.controller,
-                                coordinator: widget.coordinator,
-                                profileController: widget.profileController,
-                                isRuntimeConnected:
-                                    widget.chatController?.isConnected,
-                                connectionStatus:
-                                    widget.chatController?.connectionStatus,
-                                onHideToTrayRequested: () =>
-                                    widget.coordinator?.hideToTray(),
-                                onExitRequested: _handleExitCompanion,
-                                onOpenLifecycleSettings: () =>
-                                    widget.controller.requestOpenSettingsSection(
-                                  SettingsSectionId.general,
+                              RepaintBoundary(
+                                child: DesktopNavigationRail(
+                                  controller: widget.controller,
+                                  coordinator: widget.coordinator,
+                                  profileController: widget.profileController,
+                                  isRuntimeConnected:
+                                      widget.chatController?.isConnected,
+                                  connectionStatus:
+                                      widget.chatController?.connectionStatus,
+                                  onHideToTrayRequested: () =>
+                                      widget.coordinator?.hideToTray(),
+                                  onExitRequested: _handleExitCompanion,
+                                  onOpenLifecycleSettings: () => widget
+                                      .controller
+                                      .requestOpenSettingsSection(
+                                    SettingsSectionId.general,
+                                  ),
                                 ),
                               ),
                               Expanded(
-                                child: Stack(
-                                  fit: StackFit.expand,
-                                  children: [
+                                child: RepaintBoundary(
+                                  child: Stack(
+                                    fit: StackFit.expand,
+                                    children: [
                                     for (final destination
                                         in _visitedDestinations)
                                       Offstage(
@@ -997,6 +1005,7 @@ class _DesktopShellState extends State<DesktopShell> {
                                       ),
                                     ],
                                   ],
+                                ),
                                 ),
                               ),
                             ],

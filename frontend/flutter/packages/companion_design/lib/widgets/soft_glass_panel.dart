@@ -111,13 +111,16 @@ class SoftGlassPanel extends StatelessWidget {
             )
           : blurFilter;
 
-      content = ClipRRect(
-        borderRadius: effectiveRadius,
-        child: BackdropFilter(
-          filter: imageFilter,
-          child: content,
-        ),
+      final backdrop = BackdropFilter(
+        filter: imageFilter,
+        child: content,
       );
+      content = effectiveRadius == BorderRadius.zero
+          ? ClipRect(child: backdrop)
+          : ClipRRect(
+              borderRadius: effectiveRadius,
+              child: backdrop,
+            );
     }
 
     if (effectiveShadows.isNotEmpty) {

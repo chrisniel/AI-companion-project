@@ -143,7 +143,7 @@ class _NeumorphicButtonState extends State<NeumorphicButton> {
       contentColor = ext?.textMuted ?? CompanionColors.lightTextMuted;
     } else if (isSelected && widget.accentOnSelected) {
       contentColor = ext?.accent ?? CompanionColors.lightAccent;
-    } else if (_isHovered || _isFocused) {
+    } else if (_isHovered || _isFocused || isDepressed) {
       contentColor = ext?.textPrimary ?? CompanionColors.lightTextPrimary;
     } else {
       contentColor = ext?.textSecondary ?? CompanionColors.lightTextSecondary;

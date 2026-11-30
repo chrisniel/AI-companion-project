@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show lerpDouble;
 
 import 'package:companion_api/companion_api.dart';
 import 'package:companion_core/companion_core.dart';
@@ -8,6 +9,8 @@ import 'package:flutter/services.dart';
 
 import '../controllers/desktop_settings_controller.dart';
 import '../features/chat/desktop_chat_controller.dart';
+import '../features/profiles/desktop_profile_controller.dart';
+import '../features/profiles/profile_dialogs.dart';
 import '../features/schedule/desktop_schedule_controller.dart';
 import '../features/settings/settings_section.dart';
 import '../features/tools/desktop_tool_policy_controller.dart';
@@ -23,6 +26,7 @@ class DesktopTopHeader extends StatelessWidget {
     super.key,
     required this.controller,
     this.chatController,
+    this.profileController,
     this.scheduleController,
     this.toolPolicyController,
     this.voiceController,
@@ -34,6 +38,7 @@ class DesktopTopHeader extends StatelessWidget {
 
   final DesktopSettingsController controller;
   final DesktopChatController? chatController;
+  final DesktopProfileController? profileController;
   final DesktopScheduleController? scheduleController;
   final DesktopToolPolicyController? toolPolicyController;
   final DesktopVoiceController? voiceController;
@@ -84,26 +89,36 @@ class DesktopTopHeader extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 // 1. Left: Brand + Synced 240 <-> 72 Rail Collapse Trigger
-                AnimatedContainer(
+                TweenAnimationBuilder<double>(
+                  tween: Tween<double>(end: isCollapsed ? 0.0 : 1.0),
                   duration: railAnimDuration,
                   curve: CompanionMotion.standard,
-                  width: isCollapsed ? 72 : 240,
-                  decoration: BoxDecoration(
-                    border: Border(
-                      right: BorderSide(color: borderColor, width: 1.0),
-                    ),
-                  ),
-                  padding: EdgeInsets.symmetric(
-                    horizontal: isCollapsed ? 6 : CompanionSpacing.md,
-                  ),
-                  child: _BrandCollapseButton(
-                    isCollapsed: isCollapsed,
-                    showSubtitle: showBrandSubtitle,
-                    accent: accent,
-                    onPrimary: Theme.of(context).colorScheme.onPrimary,
-                    ext: ext,
-                    onPressed: controller.toggleRailCollapsed,
-                  ),
+                  builder: (context, expandProgress, _) {
+                    final leftWidth = lerpDouble(72.0, 240.0, expandProgress)!;
+                    final outerPadX = lerpDouble(
+                      6.0,
+                      CompanionSpacing.md,
+                      expandProgress,
+                    )!;
+                    return Container(
+                      width: leftWidth,
+                      decoration: BoxDecoration(
+                        border: Border(
+                          right: BorderSide(color: borderColor, width: 1.0),
+                        ),
+                      ),
+                      padding: EdgeInsets.symmetric(horizontal: outerPadX),
+                      child: _BrandCollapseButton(
+                        isCollapsed: isCollapsed,
+                        expandProgress: expandProgress,
+                        showSubtitle: showBrandSubtitle,
+                        accent: accent,
+                        onPrimary: Theme.of(context).colorScheme.onPrimary,
+                        ext: ext,
+                        onPressed: controller.toggleRailCollapsed,
+                      ),
+                    );
+                  },
                 ),
 
                 // 2. Right / Middle Interactive Telemetry & Safety Controls
@@ -263,7 +278,8 @@ class DesktopTopHeader extends StatelessWidget {
                                   onPrimary:
                                       Theme.of(context).colorScheme.onPrimary,
                                   ext: ext,
-                                  onTap: () => controller
+                                  profileController: profileController,
+                                  onOpenProfilesSettings: () => controller
                                       .requestOpenSettingsSection(
                                     SettingsSectionId.profiles,
                                   ),
@@ -288,6 +304,7 @@ class DesktopTopHeader extends StatelessWidget {
 class _BrandCollapseButton extends StatefulWidget {
   const _BrandCollapseButton({
     required this.isCollapsed,
+    required this.expandProgress,
     required this.showSubtitle,
     required this.accent,
     required this.onPrimary,
@@ -296,6 +313,7 @@ class _BrandCollapseButton extends StatefulWidget {
   });
 
   final bool isCollapsed;
+  final double expandProgress;
   final bool showSubtitle;
   final Color accent;
   final Color onPrimary;
@@ -314,6 +332,9 @@ class _BrandCollapseButtonState extends State<_BrandCollapseButton> {
   Widget build(BuildContext context) {
     final tooltip =
         widget.isCollapsed ? 'Expand Navigation' : 'Collapse Navigation';
+    final expandProgress = widget.expandProgress;
+    final labelOpacity = ((expandProgress - 0.35) / 0.65).clamp(0.0, 1.0);
+    final showCollapseIcon = expandProgress >= 0.35;
 
     return Tooltip(
       message: tooltip,
@@ -346,7 +367,7 @@ class _BrandCollapseButtonState extends State<_BrandCollapseButton> {
             child: Container(
               margin: const EdgeInsets.symmetric(vertical: 6),
               padding: EdgeInsets.symmetric(
-                horizontal: widget.isCollapsed ? 0 : 8,
+                horizontal: lerpDouble(0.0, 8.0, expandProgress)!,
               ),
               decoration: BoxDecoration(
                 borderRadius: CompanionRadius.borderMd,
@@ -359,67 +380,77 @@ class _BrandCollapseButtonState extends State<_BrandCollapseButton> {
                     ? Border.all(color: widget.accent, width: 1.5)
                     : null,
               ),
-              child: LayoutBuilder(
-                builder: (context, boxConstraints) {
-                  final compactBrand =
-                      widget.isCollapsed || boxConstraints.maxWidth < 130;
-                  return Row(
-                    mainAxisAlignment: compactBrand
-                        ? MainAxisAlignment.center
-                        : MainAxisAlignment.start,
-                    children: [
-                      Container(
-                        width: 34,
-                        height: 34,
-                        decoration: BoxDecoration(
-                          color: widget.accent,
-                          borderRadius: CompanionRadius.borderMd,
-                          boxShadow: widget.ext?.accentGlowShadowSm ?? const [],
-                        ),
-                        child: Icon(
-                          LucideIcons.cpu,
-                          size: 16,
-                          color: widget.onPrimary,
-                        ),
-                      ),
-                      if (!compactBrand) ...[
-                        const SizedBox(width: CompanionSpacing.sm),
-                        Expanded(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'AI Companion',
-                                style: CompanionTypography.bodySmall.copyWith(
-                                  color: widget.ext?.textPrimary,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              if (widget.showSubtitle)
+              child: Row(
+                mainAxisAlignment: expandProgress > 0.05
+                    ? MainAxisAlignment.start
+                    : MainAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: widget.accent,
+                      borderRadius: CompanionRadius.borderMd,
+                      boxShadow: widget.ext?.accentGlowShadowSm ?? const [],
+                    ),
+                    child: Icon(
+                      LucideIcons.cpu,
+                      size: 16,
+                      color: widget.onPrimary,
+                    ),
+                  ),
+                  if (expandProgress > 0.05) ...[
+                    Expanded(
+                      child: ClipRect(
+                        child: Opacity(
+                          opacity: labelOpacity,
+                          child: Padding(
+                            padding: const EdgeInsets.only(
+                              left: CompanionSpacing.sm,
+                            ),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
                                 Text(
-                                  'Desktop Control Center',
-                                  style: CompanionTypography.caption.copyWith(
-                                    color: widget.ext?.textSecondary,
-                                    fontSize: 10,
+                                  'AI Companion',
+                                  style: CompanionTypography.bodySmall.copyWith(
+                                    color: widget.ext?.textPrimary,
+                                    fontWeight: FontWeight.w700,
                                   ),
                                   maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                                  softWrap: false,
+                                  overflow: TextOverflow.clip,
                                 ),
-                            ],
+                                if (widget.showSubtitle)
+                                  Text(
+                                    'Desktop Control Center',
+                                    style:
+                                        CompanionTypography.caption.copyWith(
+                                      color: widget.ext?.textSecondary,
+                                      fontSize: 10,
+                                    ),
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    overflow: TextOverflow.clip,
+                                  ),
+                              ],
+                            ),
                           ),
                         ),
-                        Icon(
-                          LucideIcons.panelLeftClose,
-                          size: 15,
-                          color: widget.ext?.textMuted,
-                        ),
-                      ],
-                    ],
-                  );
-                },
+                      ),
+                    ),
+                  ],
+                  if (showCollapseIcon)
+                    Opacity(
+                      opacity: labelOpacity,
+                      child: Icon(
+                        LucideIcons.panelLeftClose,
+                        size: 15,
+                        color: widget.ext?.textMuted,
+                      ),
+                    ),
+                ],
               ),
             ),
           ),
@@ -961,7 +992,8 @@ class _ProfileChip extends StatelessWidget {
     required this.accent,
     required this.onPrimary,
     required this.ext,
-    required this.onTap,
+    required this.profileController,
+    required this.onOpenProfilesSettings,
   });
 
   final String profileName;
@@ -969,55 +1001,246 @@ class _ProfileChip extends StatelessWidget {
   final Color accent;
   final Color onPrimary;
   final CompanionThemeExtension? ext;
-  final VoidCallback onTap;
+  final DesktopProfileController? profileController;
+  final VoidCallback onOpenProfilesSettings;
 
   @override
   Widget build(BuildContext context) {
     final initial =
         profileName.trim().isEmpty ? 'U' : profileName.trim()[0].toUpperCase();
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return Tooltip(
-      message: 'Active Profile: $profileName',
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: CompanionRadius.borderMd,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 28,
-              height: 28,
-              decoration: BoxDecoration(
-                color: accent,
-                borderRadius: CompanionRadius.borderMd,
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                initial,
-                style: CompanionTypography.caption.copyWith(
-                  color: onPrimary,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
+    final chipBody = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 28,
+          height: 28,
+          decoration: BoxDecoration(
+            color: accent,
+            borderRadius: CompanionRadius.borderMd,
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            initial,
+            style: CompanionTypography.caption.copyWith(
+              color: onPrimary,
+              fontWeight: FontWeight.w700,
             ),
-            if (showName) ...[
-              const SizedBox(width: 6),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 96),
-                child: Text(
-                  profileName,
-                  style: CompanionTypography.caption.copyWith(
-                    color: ext?.textPrimary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+          ),
+        ),
+        if (showName) ...[
+          const SizedBox(width: 6),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 96),
+            child: Text(
+              profileName,
+              style: CompanionTypography.caption.copyWith(
+                color: ext?.textPrimary,
+                fontWeight: FontWeight.w600,
               ),
-            ],
-          ],
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ],
+    );
+
+    if (profileController == null) {
+      return Tooltip(
+        message: 'Active Profile: $profileName',
+        child: InkWell(
+          key: const Key('shell_profile_chip'),
+          onTap: onOpenProfilesSettings,
+          borderRadius: CompanionRadius.borderMd,
+          child: chipBody,
+        ),
+      );
+    }
+
+    final ctrl = profileController!;
+    final active = ctrl.activeProfile;
+    final isDefault = active?['is_default'] == true;
+
+    return PopupMenuButton<String>(
+      key: const Key('shell_profile_chip'),
+      tooltip: 'Switch or manage Profile ($profileName)',
+      constraints: const BoxConstraints(minWidth: 260, maxWidth: 360),
+      offset: const Offset(0, 44),
+      color: ext?.surfaceElevated ??
+          (isDark
+              ? CompanionColors.darkSurfaceElevated
+              : CompanionColors.lightSurfaceElevated),
+      shape: RoundedRectangleBorder(
+        borderRadius: CompanionRadius.borderMd,
+        side: BorderSide(
+          color: ext?.borderSubtle ??
+              (isDark ? Colors.white12 : Colors.black12),
         ),
       ),
+      onSelected: (action) async {
+        if (action == '__create__') {
+          await showCreateProfileDialog(context, ctrl);
+        } else if (action == '__rename__') {
+          if (ctrl.activeProfileId != null) {
+            await showRenameProfileDialog(
+              context,
+              ctrl,
+              profileId: ctrl.activeProfileId!,
+              currentName: ctrl.activeProfileName ?? '',
+              isDefault: isDefault,
+            );
+          }
+        } else if (action == '__sign_out__') {
+          await ctrl.lockActiveProfile();
+        } else if (action == '__settings__') {
+          onOpenProfilesSettings();
+        } else {
+          await ctrl.switchToProfile(action);
+        }
+      },
+      itemBuilder: (_) {
+        final items = <PopupMenuEntry<String>>[
+          const PopupMenuItem<String>(
+            enabled: false,
+            height: 28,
+            child: Text(
+              'PROFILES',
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 0.8,
+              ),
+            ),
+          ),
+        ];
+
+        for (final p in ctrl.profiles) {
+          final id = p['id'] as String;
+          final name = p['name'] as String;
+          final isDef = p['is_default'] == true;
+          final isPin = p['pin_protected'] == true;
+          final isActive = id == ctrl.activeProfileId;
+
+          items.add(
+            PopupMenuItem<String>(
+              value: id,
+              enabled: !isPin && !ctrl.busy,
+              child: Row(
+                children: [
+                  Icon(
+                    isActive
+                        ? Icons.check_circle_rounded
+                        : Icons.person_outline_rounded,
+                    size: 16,
+                    color: isActive
+                        ? accent
+                        : (isPin ? Colors.grey : ext?.textSecondary),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      isDef ? '$name (Personal / Default)' : name,
+                      style: TextStyle(
+                        fontWeight:
+                            isActive ? FontWeight.bold : FontWeight.normal,
+                        color: isPin ? Colors.grey : null,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  if (isPin) ...[
+                    const SizedBox(width: 4),
+                    const Text(
+                      '(Locked - PIN)',
+                      style: TextStyle(fontSize: 10, color: Colors.grey),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          );
+        }
+
+        items.add(const PopupMenuDivider());
+        items.add(
+          const PopupMenuItem<String>(
+            value: '__create__',
+            child: Row(
+              children: [
+                Icon(Icons.add_rounded, size: 16),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Create New Profile...',
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+
+        if (ctrl.activeProfileId != null) {
+          items.add(
+            const PopupMenuItem<String>(
+              value: '__rename__',
+              child: Row(
+                children: [
+                  Icon(Icons.edit_outlined, size: 16),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Rename Current Profile...',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+          items.add(
+            const PopupMenuItem<String>(
+              value: '__sign_out__',
+              child: Row(
+                children: [
+                  Icon(Icons.logout_rounded, size: 16),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Sign out',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+
+        items.add(
+          const PopupMenuItem<String>(
+            value: '__settings__',
+            child: Row(
+              children: [
+                Icon(Icons.settings_outlined, size: 16),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Manage Profiles in Settings...',
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+
+        return items;
+      },
+      child: chipBody,
     );
   }
 }
