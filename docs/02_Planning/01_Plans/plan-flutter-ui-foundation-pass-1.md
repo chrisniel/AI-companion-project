@@ -26,7 +26,7 @@ Template Version: Docs_ProjectWorkflowStarterKit_v2.0
   - [`SYSTEM_BASELINE.md`](../../04_Architecture/SYSTEM_BASELINE.md) — Local-first defaults, runtime independence (`Quit UI != Stop Runtime`), multi-Profile isolation, Low-Impact/Gaming responsiveness.
   - [`MOBILE_SYSTEM_BASELINE.md`](../../04_Architecture/MOBILE_SYSTEM_BASELINE.md) (§3 `D-SHARED-FLUTTER-01..08`) — Shared platform-neutral design tokens/primitives in `companion_design` without Windows/Android OS imports.
   - [`ADR-0017`](../../04_Architecture/decisions/ADR-0017-flutter-production-windows-client.md) — Flutter Desktop as primary Windows production client.
-  - [`01_PC_Desktop_Shell_and_Tray.md`](../../05_Design/01_PC_Desktop_Shell_and_Tray.md) (§2, §4) — Neumorphism + Liquid Glass + Minimalism aligned with `frontend/web/`, `1280×800` default / `1024×640` minimum, keyboard navigation & shortcuts, system theme synchronization.
+  - [`01_PC_Desktop_Shell_and_Tray.md`](../../05_Design/01_PC_Desktop_Shell_and_Tray.md) (§2, §4) — Neumorphism + Liquid Glass + Minimalism aligned with `frontend/web/`, adaptable window layout opening maximized (`maximizeOnStart: true`) to the active display (`1600×900`, `1920×1080`, `1440p+`) with `1280×800` as the safe un-maximized ("Restore Down") fallback and `1024×640` minimum floor, keyboard navigation & shortcuts, and system theme synchronization.
   - [`04_Emotion_and_Visual_Presence.md`](../../05_Design/04_Emotion_and_Visual_Presence.md) (§2) — Visual presence/effects automatically yield when Low-Impact / Gaming Mode is active.
   - [`DELIVERY_WORKFLOW.md`](../../06_Guides/DELIVERY_WORKFLOW.md) — Level B planning, TDD, verification, and closure gates.
 - **Concrete Deliverables (Pass 1 of 3):**
@@ -73,7 +73,7 @@ Template Version: Docs_ProjectWorkflowStarterKit_v2.0
      - `DesktopShell` mounts `CompanionBackgroundLayer` as the bottom `Stack` layer behind `Column(children: [DesktopTopHeader, Expanded(Row(children: [DesktopNavigationRail, Expanded(workspaceStack)]))])`.
      - Preserve the `Key('shell_top_utility_strip')` semantic container inside `DesktopTopHeader` (and keep `shell_mic_privacy_indicator`, `shell_mic_muted_indicator`, `rail_power_menu_button`, and notification backlog triggers) so M4/M5 policy, voice, and notification flows work seamlessly with cleaner layout.
      - Animate rail width (`240px ↔ 72px`) and header left-brand segment (`240px ↔ 72px`) in lockstep over `CompanionMotion.panelDuration` (`300ms` fluid, `100ms` reduced, `0ms` none).
-     - Responsiveness at `1024×640`: gracefully hide secondary pill labels / collapse verbose text in `DesktopTopHeader` on narrow widths so zero overflow occurs at `1024×640` or `1280×800`.
+     - Adaptable multi-resolution responsiveness: preserve `maximizeOnStart: true` in `main.dart` so the window adapts naturally to `1600×900`, `1920×1080`, and larger displays (keeping `1280×800` strictly as the un-maximized Restore-Down fallback and `1024×640` as the minimum resize floor). Apply Web's centered wide-screen max-content width (`maxWidth: 1280` matching `max-w-7xl` on scrollable workspaces so cards/settings don't stretch awkwardly on `1600×900` / `1920×1080`+ screens), and gracefully hide secondary header labels/pills on narrower widths (`<= 1280` / `1024×640`) with zero overflow.
   3. **Live `--preview-ui` Debug Mode:**
      - Add a debug-only `if (kDebugMode && args.contains('--preview-ui'))` branch in `main.dart` mounting `DesktopShell` over rich in-memory fake controllers/state (`PreviewUiHarness`) without launching Python or touching `%LOCALAPPDATA%`, allowing immediate interactive UI/UX testing on this 8 GB PC.
 - **Contract & Schema Impact:** **None.** Zero backend endpoints, zero SQLite/Alembic migrations, zero OpenAPI or `companion_api` changes. `client_settings.json` adds optional backward-compatible JSON keys under `appearance` (missing/corrupt values cleanly fall back to defaults).
@@ -156,7 +156,7 @@ Template Version: Docs_ProjectWorkflowStarterKit_v2.0
      - Write unit tests (RED) for `client_settings.json` appearance round-trip, corrupt/partial fallback, key preservation (`hostUrl`, `chatZoomLevel`), and `DesktopSettingsController` + Low-Impact visual yield state transitions.
      - Implement persistence and controller mutators (GREEN -> REFACTOR).
    - **Slice 1D (`DesktopShell`, `DesktopTopHeader` & `DesktopNavigationRail`):**
-     - Write/update widget tests (RED) for `DesktopTopHeader` (`56px` bar, Theme toggle, Model/Performance/Runtime pills, Kill Switch, Mic privacy pills, Alerts bell), `300ms` animated rail collapse, `.nav-menu-item` states, live runtime footer status, and responsive `1024×640` fit without overflow. Update stale legacy `'M3'` / `'Runtime: Standalone (Unconnected)'` assertions in `desktop_shell_test.dart` and `widget_test.dart`.
+     - Write/update widget tests (RED) for `DesktopTopHeader` (`56px` bar, Theme toggle, Model/Performance/Runtime pills, Kill Switch, Mic privacy pills, Alerts bell), `300ms` animated rail collapse, `.nav-menu-item` states, live runtime footer status, wide-screen `1280px` max-content centering (`1600×900` and `1920×1080`), and responsive `1280×800` / `1024×640` fit without overflow. Update stale legacy `'M3'` / `'Runtime: Standalone (Unconnected)'` assertions in `desktop_shell_test.dart` and `widget_test.dart`.
      - Implement `DesktopTopHeader`, update `DesktopShell` and `DesktopNavigationRail` (GREEN -> REFACTOR).
    - **Slice 1E (`SettingsAppearanceSection`, `LiveAppearancePreview`, `--preview-ui` & Visual Snapshots):**
      - Write widget tests (RED) for all 8 Appearance sections, `LiveAppearancePreview` live metric badges, custom wallpaper picker integration (mocked `DesktopShellAdapter`), and `--preview-ui` debug harness smoke test.
@@ -185,7 +185,7 @@ Template Version: Docs_ProjectWorkflowStarterKit_v2.0
 - [ ] Launch `--preview-ui` live on Windows (`flutter run -d windows -t lib/main.dart -- --preview-ui` or built `ai_companion_desktop.exe --preview-ui`) and capture `--capture-visual-evidence` PNGs.
 - [ ] Verify Light & Dark modes across all 8 built-in mesh presets, Custom Image (via Win32 file picker), Gradient, and Solid backgrounds; verify glass blur/opacity/tint/saturation sliders visibly refract background depth.
 - [ ] Verify Effect Intensity (`Reduced`/`Normal`/`Enhanced`), Interface Density (`Comfortable`/`Compact`), and Animations (`Fluid`/`Reduced`/`Instant`) apply immediately and survive app restart (`client_settings.json`).
-- [ ] Verify sidebar + top header brand collapse/expand smoothly (`300ms`) and render cleanly without overflow at both `1280×800` and `1024×640`.
+- [ ] Verify sidebar + top header brand collapse/expand smoothly (`300ms`), centered wide-screen content (`1280px` max-content width) looks balanced on maximized `1600×900` and `1920×1080` displays, and narrower fallback/minimum sizes (`1280×800`, `1024×640`) render cleanly without overflow.
 - [ ] Verify keyboard `Tab` / `Shift+Tab` focus rings on nav tiles, header controls, buttons, segmented controls, and Appearance cards.
 
 ---
