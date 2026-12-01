@@ -24,15 +24,17 @@ The PC V1 companion experience is anchored by a native Windows Flutter desktop a
 - **Close Action Behavior:** Clicking the title bar close button (`×`) minimizes/hides the window to the System Tray. A subtle toast or first-run tooltip explains: *"AI Companion is still running in your system tray to deliver scheduled reminders and alarms."*
 
 ### 2.2 Top Utility Header & Primary Navigation Rail
-The desktop shell pairs a **`56px` glass `DesktopTopHeader`** with a smooth **`300ms` animated collapsible `DesktopNavigationRail`** (`240px` expanded / `72px` collapsed, switching to compact icon tiles during collapse transitions) using crisp `lucide_icons_flutter` iconography:
+The desktop shell pairs a **`56px` glass `DesktopTopHeader`** (clamped `maxScaleFactor: 1.15` for text-scale resilience) with a smooth **`180ms` animated collapsible `DesktopNavigationRail`** (`240px` expanded / `72px` collapsed, switching to compact icon tiles during collapse transitions) using crisp `lucide_icons_flutter` iconography:
 - **Top Glass Header (`56px`, `DesktopTopHeader`):** Displays the active model pill (deep-linking to Runtime & Models Settings), Performance Mode quick selector pill, Quiet Hours badge, microphone privacy pill (glowing amber `Mic Active` label `shell_mic_privacy_indicator` down to `innerWidth >= 460`, or clickable `Audio Muted · Unmute` pill `shell_mic_muted_indicator`), Global Kill Switch control whenever `DesktopToolPolicyController` is wired, Notification Backlog bell button, active Profile Switcher chip, live runtime connectivity indicator, and a 1-click Light/Dark quick theme toggle.
 - **Navigation Rail Header:** Companion emblem, brand title, and collapse/expand toggle button (omitting legacy placeholder `M3` badges).
-- **Navigation Items (Option A — 5 Destinations):**
-  1. **Chat:** Primary conversational interface integrating text, media attachments, Composer mic Dictate button, Header `Live Voice` & `Auto-Read` toggles, inline `LiveVoiceStagePanel` overlay, and per-message `Read Aloud / Stop` controls.
-  2. **Schedule:** Tasks, Reminders, Alarms, and daily Routines.
-  3. **Memory:** User-visible memory browser, fact verification, and forgetting controls.
-  4. **Studio:** Character Studio (traits, lore, avatar, per-character TTS voice selection & preview).
-  5. **Settings:** Responsive two-column categorized settings workspace (`1280px` centered max-width) featuring live sidebar search, active `AVAILABLE` sections (*Appearance*, *General & Lifecycle*, *Notifications & Quiet Hours*, *Profiles & Privacy*, *AI Runtime & Models*, *Storage & Diagnostics*, *Tools & Safety*, *Voice & Audio*, *Performance & Gaming*), and truthful `PLANNED` milestone tabs (*Network & Mesh* M5+), without duplicating window-exit or hide-to-tray action buttons inside Settings.
+- **Navigation Items (6 Destinations):**
+  1. **Home:** Default landing daily dashboard (`DesktopNavDestination.home`) displaying context-aware greeting hero, active companion/model identity, live 2×2 summary cards (*Next Up*, *AI Companion*, *Today*, modular *Memory & Knowledge* highlight slot), and *Quick Actions* strip. Cold launch, full restart, and Windows boot open on **Home**; hiding/minimizing to the System Tray and restoring preserves whichever active destination was open.
+  2. **Chat:** Primary conversational interface integrating text, media attachments, Welcome starter prompt chips, hover/focus-reveal Quick Actions (*Copy* / *Bookmark*), floating Scroll-to-Bottom control, Composer mic Dictate button, Header `Live Voice` & `Auto-Read` toggles, inline `LiveVoiceStagePanel` overlay, and per-message `Read Aloud / Stop` controls.
+  3. **Schedule:** Tasks, Reminders, Alarms, and daily Routines.
+  4. **Memory:** User-visible memory browser, fact verification, and forgetting controls.
+  5. **Studio:** Two-Mode Character Studio (Showcase/Roster & Edit/Create inspector with traits, lore, custom 2D/GIF avatar, independent backdrops, and per-character TTS voice selection & preview).
+  6. **Settings:** Responsive two-column categorized settings workspace (`1280px` centered max-width) featuring live sidebar search, active `AVAILABLE` sections (*Appearance*, *General & Lifecycle*, *Notifications & Quiet Hours*, *Profiles & Privacy*, *AI Runtime & Models*, *Storage & Diagnostics*, *Tools & Safety*, *Voice & Audio*, *Performance & Gaming*), and truthful `PLANNED` milestone tabs (*Network & Mesh* M5+), without duplicating window-exit or hide-to-tray action buttons inside Settings.
+- **Sticky Quick-Jump Pill (`GlobalAskPill`):** Anchored at bottom-center (`Ask <Character> [/]`, falling back to `Ask Companion` when offline/unassigned) across non-Chat tabs (hidden in Chat and Studio Edit Mode), paired with `76px` (`kGlobalAskPillBottomInset`) scroll clearance on scrollable workspaces and right-dock offset in Studio Showcase mode.
 - **Rail Footer:** Live system runtime health footer (connected / offline / transitional status driven by `DesktopRuntimeCoordinator` + `DesktopChatController`) and a persistent **`⏻` Power Menu** providing global access to **Minimize to System Tray**, **Close & Startup Settings...** (deep-linking to `Settings -> General & Lifecycle`), and **Exit Companion**.
 
 ---
@@ -68,14 +70,14 @@ The approved visual design language across the companion ecosystem is:
 **Neumorphism + Glassmorphism / Liquid Glass + Minimalism**, maintaining strict visual parity with the primary `frontend/web/` reference implementation:
 
 - **Shared Design System & Cached Mica Glass Engine (`companion_design`):** Uses crisp `lucide_icons_flutter` icons, a subtle `6px` pill `ScrollbarThemeData`, cached Mica glass (`CompanionMicaScope` + `CompanionMicaBackdrop` baking one downsampled `<= 420px` pre-blurred/pre-saturated wallpaper `ui.Image` with `TileMode.clamp` so `SoftGlassPanel` and `NeumorphicSurface(glass)` composite aligned slices via `drawImageRect` without live per-frame `BackdropFilter` passes across workspaces; `useLiveBackdropFilter: true` reserved for transient floating overlays over scrolling text), `NeumorphicSurface` (`_AnimatedDecoratedBox` without extra border padding distortion), keyboard focus rings (`FocusableActionDetector`), and reusable Web-parity primitives (`CompanionButton`, `CompanionCard`, `CompanionBadge`, `CompanionToggle`, `CompanionSlider`, `CompanionSearchField`, `CompanionTextField`, `CompanionEmptyState`, `CompanionSectionHeader`).
-- **Atmospheric Wallpaper & 8-Section Appearance Parity (`CompanionBackgroundLayer`, `SettingsAppearanceSection`, `LiveAppearancePreview`):** Persists full `AppearanceConfig` in `client_settings.json` (`DesktopClientSettings`) supporting Color Mode (*System* / *Light* / *Dark*), 8 curated Light/Dark mesh presets, 3 pure-Dart procedural sample scenes, custom local images selected via native Win32 COM picker (`WindowsShellChannel` `filterPreset: "images"`, strict security & file-size validation), multi-stop custom gradients, solid color washes, brightness/saturation/blur/overlay scrim optical tuning, Frosted Glass presets (*Clear* / *Balanced* / *Frosted* / *Custom* blur, opacity, tint, saturation), Accent Palettes (*Ocean Sky*, *Cobalt Indigo*, *Emerald Teal*, *Amethyst Violet*, plus custom accent `#hex` picker), Effect Intensity (*Minimal* / *Standard* / *Lush*), Interface Density (*Compact* / *Comfortable* / *Spacious*), Animation Preference (*None* / *Reduced* / *Normal* / *Smooth*), Reset to Defaults, and real-time `LiveAppearancePreview`.
-- **Debug & Profile `--preview-ui` Visual Inspection Harness:** Non-release builds (`!kReleaseMode`, supporting both Debug and AOT Profile modes) support `--preview-ui` (`PreviewUiApp`) with in-memory settings and fixture controllers (`enableSchedulePolling: false`) so desktop visual changes, animations, and appearance combinations can be verified immediately without launching Python/LLM services.
+- **Atmospheric Wallpaper & 8-Section Appearance Parity (`CompanionBackgroundLayer`, `SettingsAppearanceSection`, `LiveAppearancePreview`):** Persists full `AppearanceConfig` in `client_settings.json` (`DesktopClientSettings`) supporting Color Mode (*System* / *Light* / *Dark*), 8 curated Light/Dark mesh presets, 3 pure-Dart procedural sample scenes, custom local images selected via native Win32 COM picker (`WindowsShellChannel` `filterPreset: "images"`, strict security & `20 MiB` file-size validation), multi-stop custom gradients, solid color washes, brightness/saturation/blur/overlay scrim optical tuning, Frosted Glass presets (*Clear* / *Balanced* / *Frosted* / *Custom* blur, opacity, tint, saturation), Accent Palettes (*Ocean Sky*, *Cobalt Indigo*, *Emerald Teal*, *Amethyst Violet*, plus custom accent `#hex` picker), global **Text Size Presets** (`TextSizePreset`: *Small* `0.95×`, *Medium* `1.05×` default, *Large* `1.18×`, *XL* `1.32×`, *XXL* `1.46×`), Effect Intensity (*Minimal* / *Standard* / *Lush*), Interface Density (*Compact* / *Comfortable* / *Spacious*), Animation Preference (*None* / *Reduced* / *Normal* / *Smooth*), Reset to Defaults, and real-time `LiveAppearancePreview`.
+- **Debug & Profile `--preview-ui` Visual Inspection Harness:** Non-release builds (`!kReleaseMode`, supporting both Debug and AOT Profile modes) support `--preview-ui` (`PreviewUiApp` with `PreviewOfflineCompanionClient` + `PreviewUiSeedBundle` and `PreviewInMemoryClientSettings`) so all desktop tabs (*Home*, *Chat*, *Schedule*, *Memory*, *Studio*, *Settings*), shortcuts, and appearance combinations can be verified interactively without launching Python/LLM services.
 
-### 4.2 Theme, Low-Impact & Accessibility Invariants
+### 4.2 Theme, Low-Impact, Keyboard & Pointer Ergonomics Invariants
 
 - **System Theme Synchronization:** Automatic switching between Windows Dark Mode and Light Mode based on OS preference, with synchronized instant `MaterialApp` theme token updates (`themeAnimationDuration: Duration.zero`) paired with smooth surface transitions.
 - **Low-Impact Visual Yield (`lowImpactVisualYield`):** Automatically bypasses expensive `BackdropFilter` blur layers and continuous backdrop transitions during Low-Impact / Gaming Mode to keep GPU frame overhead minimal while maintaining legible contrast borders.
-- **OS Accessibility Overrides & Keyboard Navigation:** Honors `MediaQuery.disableAnimations` and Windows High Contrast (`MediaQuery.highContrast`) at the shell layer, alongside full keyboard focus traversal (`Tab` / `Shift+Tab`) and app-wide `HardwareKeyboard` shortcuts (`Ctrl+H`, `Ctrl+N`, `Ctrl+Shift+V`, `Ctrl+Alt+V`, `Ctrl+Shift+M`, `F8`, `Right Alt`, `Ctrl+,`, `Esc`).
+- **OS Accessibility Overrides, Keyboard Shortcuts & Browser-Style Autoscroll:** Honors `MediaQuery.disableAnimations` and Windows High Contrast (`MediaQuery.highContrast`) at the shell layer alongside full keyboard focus traversal (`Tab` / `Shift+Tab`), app-wide `HardwareKeyboard` shortcuts (`Ctrl+1..6`, `Ctrl+B` rail collapse toggle, `Ctrl+N` jump to Chat + new conversation, `Ctrl++`/`-`/`0` text size step/reset, modifier-free `/` jump to Chat & focus composer, `Ctrl+H`, `Ctrl+Shift+V`, `Ctrl+Alt+V`, `Ctrl+Shift+M`, `F8`, `Right Alt`, `Ctrl+,`, `Esc`), and **`DesktopAutoScrollOverlay`** (browser-style click-once middle-mouse autoscroll + hold-drag fallback with `12px` deadzone, on-demand `Ticker`, `Esc`/click cancel, `Shift+Wheel` horizontal scroll, and `Ctrl+Wheel` text size stepping).
 
 ---
 
@@ -101,16 +103,15 @@ The approved visual design language across the companion ecosystem is:
 - **Code Block Isolation:** Fenced code blocks with language tags (e.g. ` ```latex `) remain literal code blocks and are never converted to math widgets.
 - **Graceful Fallback:** Syntax errors or unsupported TeX commands fall back cleanly to formatted monospace text without throwing exceptions or corrupting adjacent message flow.
 
-### 5.4 Scoped Conversation Text Zoom
-- **Zoom Range & Stepping:** Conversation text zoom scales between **0.8× (80%)** and **1.6× (160%)** in 0.1× increments, defaulting to **1.0× (100%)**.
-- **Keyboard & Mouse Controls:**
-  - `Ctrl + Mouse Wheel Up`: Zoom in (+0.1×).
-  - `Ctrl + Mouse Wheel Down`: Zoom out (-0.1×).
-  - `Ctrl + =` or `Ctrl + +`: Zoom in.
-  - `Ctrl + -`: Zoom out.
-  - `Ctrl + 0`: Reset zoom to 1.0×.
-- **Strict Scope Isolation:** Text scaling is applied strictly to the conversation viewport (`MediaQuery(textScaler: TextScaler.linear(zoom))`). It does **not** scale or distort navigation rails, title bars, dialogs, composer wells, or settings forms.
-- **Persistence:** The active zoom level is persisted across application restarts in `%LOCALAPPDATA%\AI Companion\client_settings.json` under JSON key `chatZoomLevel`. The client settings path also respects explicit file overrides via the `COMPANION_CLIENT_SETTINGS_FILE` environment variable or custom file path constructor injection.
+### 5.4 Global Text Size Presets (`TextSizePreset`)
+- **Preset-Only Scaling:** Application-wide typography scales across five curated accessibility presets defined in `companion_design` without exposing arbitrary raw font size inputs: **Small (`0.95×`)**, **Medium (`1.05×`, Default)**, **Large (`1.18×`)**, **XL (`1.32×`)**, and **XXL (`1.46×`)**.
+- **Keyboard & Pointer Controls:**
+  - `Ctrl + =` / `Ctrl + +` or `Ctrl + Mouse Wheel Up`: Step to next larger `TextSizePreset`.
+  - `Ctrl + -` or `Ctrl + Mouse Wheel Down`: Step to next smaller `TextSizePreset`.
+  - `Ctrl + 0`: Reset to default **Medium (`1.05×`)**.
+  - Interactive 5-pill **Text Size** selector in *Settings -> Appearance* with live badge preview.
+- **Chrome Clamp Invariant:** Global `MediaQuery` `TextScaler.linear(config.textSize.scaleFactor)` scales workspace content uniformly, while the `56px` `DesktopTopHeader` utility strip clamps scaling via `MediaQuery.withClampedTextScaling(maxScaleFactor: 1.15)` so header pills remain single-row without clipping at `1024×640`.
+- **Persistence:** Persisted across restarts in `%LOCALAPPDATA%\AI Companion\client_settings.json` inside `AppearanceConfig.textSize` (with environment/custom-path overrides honored).
 
 ### 5.5 Generation Limits & Continuation Turns
 - **Truthful Finish Reason Propagation:** The full generation pipeline (inference engine $\rightarrow$ provider $\rightarrow$ orchestrator SSE $\rightarrow$ Flutter client) preserves and propagates genuine completion reasons (`stop`, `length`, `cancelled`, `error`).
@@ -126,7 +127,6 @@ The approved visual design language across the companion ecosystem is:
 - **Configuration Preservation:** Unloading a model evicts resident weights from memory while preserving saved model selection in `host_config.json`, allowing instant reload on demand.
 - **Deferred Target Capabilities:** Hardware-aware dynamic memory budgeting formulas (e.g. 50% dedicated VRAM ceiling) and automated model recommendation algorithms remain target capabilities tracked under `PC-CLIENT-010` and are not currently enforced in code.
 
-### 5.7 Nonblocking Future Chat UX Items (`PC-CLIENT-006` Backlog)
-The following quality improvements are cataloged as nonblocking future UX enhancements:
-1. **Visible Horizontal Scrollbar for Fenced Code Blocks:** Add a dedicated visible horizontal scrollbar (matching wide tables) and enhanced horizontal scrolling gestures for wide code snippets rendered by `_CodeBlockWidget`.
-2. **Improved Model-Generated Mathematical Presentation:** Refine system prompt guidance and rendering for complex multi-step LaTeX equations, while strictly maintaining the rule that fenced literal code blocks (` ```latex `) are never converted into math widgets.
+### 5.7 Remaining Chat UX Items (`PC-CLIENT-006` Follow-Up Status)
+- **Visible Horizontal Scrollbar for Fenced Code Blocks (Delivered in Pass 2):** `_CodeBlockWidget` renders a dedicated disposed horizontal `ScrollController` paired with a visible `Scrollbar(thumbVisibility: true)` matching `_MarkdownTableWidget`.
+- **Improved Model-Generated Mathematical Presentation:** Remains a future prompt/render refinement while strictly preserving the invariant that fenced literal code blocks (` ```latex `) are never converted into math widgets.

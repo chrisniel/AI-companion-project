@@ -1409,7 +1409,7 @@ void main() {
       await tester.enterText(find.byType(TextField),'new Profile draft');
       await tester.pump();
       expect(find.byTooltip('Send message (Enter)'),findsOneWidget);
-      expect(tester.widget<NeumorphicButton>(find.widgetWithIcon(NeumorphicButton,Icons.send_rounded)).onPressed,isNotNull);
+      expect(tester.widget<NeumorphicButton>(find.byKey(const Key('chat_send_button'))).onPressed,isNotNull);
       pending.complete();
       await tester.pumpAndSettle();
       expect(mock.sendMessageCalled,isFalse);
@@ -1462,9 +1462,9 @@ void main() {
       await tester.enterText(find.byType(TextField), 'Testing send message');
       await tester.pump();
 
-      expect(find.byIcon(Icons.send_rounded), findsOneWidget);
+      expect(find.byKey(const Key('chat_send_button')), findsOneWidget);
 
-      await tester.tap(find.byIcon(Icons.send_rounded));
+      await tester.tap(find.byKey(const Key('chat_send_button')));
       await tester.pumpAndSettle();
 
       expect(mockClient.sendMessageCalled, isTrue);
@@ -1495,7 +1495,7 @@ void main() {
 
       // Send button is disabled because canSend is false
       final sendBtn = tester.widget<NeumorphicButton>(
-        find.ancestor(of: find.byIcon(Icons.send_rounded), matching: find.byType(NeumorphicButton)),
+        find.byKey(const Key('chat_send_button')),
       );
       expect(sendBtn.onPressed, isNull);
 
@@ -1521,7 +1521,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // History button exists
-      final historyBtn = find.byIcon(Icons.history_rounded);
+      final historyBtn = find.byKey(const Key('chat_history_button'));
       expect(historyBtn, findsOneWidget);
 
       // Tap history button to open drawer
@@ -1585,8 +1585,8 @@ void main() {
 
       expect(find.text('architecture_diagram.png'), findsOneWidget);
       expect(find.text('256.0 KB'), findsOneWidget);
-      expect(find.text('Preview unavailable (Planned M2)'), findsOneWidget);
-      expect(find.byIcon(Icons.image_outlined), findsOneWidget);
+      expect(find.text('Preview unavailable'), findsOneWidget);
+      expect(find.byIcon(LucideIcons.image), findsOneWidget);
 
       controller.dispose();
     });
@@ -1616,7 +1616,7 @@ void main() {
       await tester.enterText(find.byType(TextField), draftText);
       await tester.pump();
 
-      await tester.tap(find.byIcon(Icons.send_rounded));
+      await tester.tap(find.byKey(const Key('chat_send_button')));
       await tester.pump();
 
       streamCtrl.addError(
@@ -1662,15 +1662,15 @@ void main() {
       await tester.enterText(find.byType(TextField), 'First submission in flight');
       await tester.pump();
 
-      await tester.tap(find.byIcon(Icons.send_rounded));
+      await tester.tap(find.byKey(const Key('chat_send_button')));
       await tester.pump();
 
       expect(controller.isAwaitingAcceptance, isTrue);
       expect(controller.canSend, isFalse);
 
       // While busy/awaiting acceptance, the send button is replaced by stop button, preventing duplicate submits
-      expect(find.byIcon(Icons.send_rounded), findsNothing);
-      expect(find.byIcon(Icons.stop_rounded), findsOneWidget);
+      expect(find.byKey(const Key('chat_send_button')), findsNothing);
+      expect(find.byKey(const Key('chat_stop_button')), findsOneWidget);
 
       streamCtrl.add(const SseDoneEvent());
       await streamCtrl.close();
@@ -1826,13 +1826,13 @@ void main() {
       await tester.enterText(find.byType(TextField), 'Draft before cancel');
       await tester.pump();
 
-      await tester.tap(find.byIcon(Icons.send_rounded));
+      await tester.tap(find.byKey(const Key('chat_send_button')));
       await tester.pump();
 
       expect(controller.isAwaitingAcceptance, isTrue);
 
       // User presses Stop (or Esc) while awaiting acceptance
-      await tester.tap(find.byIcon(Icons.stop_rounded));
+      await tester.tap(find.byKey(const Key('chat_stop_button')));
       await tester.pumpAndSettle();
 
       // Late tokens arrive from server after cancellation
@@ -2038,7 +2038,7 @@ void main() {
       await tester.enterText(textFieldFinder, 'Sent via button');
       await tester.pump();
 
-      final sendBtnFinder = find.byIcon(Icons.send_rounded);
+      final sendBtnFinder = find.byKey(const Key('chat_send_button'));
       expect(sendBtnFinder, findsOneWidget);
 
       await tester.tap(sendBtnFinder);
@@ -2062,7 +2062,9 @@ void main() {
       await chatController.checkConnection();
       await chatController.loadConversations();
 
-      final settingsController = DesktopSettingsController();
+      final settingsController = DesktopSettingsController(
+        initialDestination: DesktopNavDestination.chat,
+      );
 
       await tester.pumpWidget(
         MaterialApp(
@@ -2461,7 +2463,9 @@ void main() {
       mockClient.customMessages = messages;
 
       final chatController = DesktopChatController(client: mockClient);
-      final settingsController = DesktopSettingsController();
+      final settingsController = DesktopSettingsController(
+        initialDestination: DesktopNavDestination.chat,
+      );
       await chatController.checkConnection();
       await chatController.loadConversations();
 
@@ -2669,7 +2673,14 @@ void main() {
       controller.dispose();
     });
 
-    testWidgets('ChatScreen zoom shortcuts adjust conversation textScaler without scaling composer or chrome', (tester) async {
+    testWidgets('Global TextSizePreset shortcuts step conversation textScaler while DesktopTopHeader stays clamped <= 1.15x', (tester) async {
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.physicalSize = const Size(1280, 800);
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
       final mockClient = MockCompanionClient();
       const conv = ConversationOut(
         id: 'conv-zoom-1',
@@ -2684,55 +2695,82 @@ void main() {
       final tempDir = Directory.systemTemp.createTempSync('chat_zoom_test');
       final settingsFile = '${tempDir.path}\\client_settings.json';
       final clientSettings = DesktopClientSettings(customFilePath: settingsFile);
+      final settingsController = DesktopSettingsController(
+        initialDestination: DesktopNavDestination.chat,
+        clientSettings: clientSettings,
+      );
 
-      final controller = DesktopChatController(client: mockClient);
-      await controller.checkConnection();
-      await controller.loadConversations();
+      final chatController = DesktopChatController(client: mockClient);
+      await chatController.checkConnection();
+      await chatController.loadConversations();
 
       await tester.pumpWidget(
-        MaterialApp(
-          theme: CompanionTheme.dark(),
-          home: Scaffold(
-            body: ChatScreen(controller: controller, clientSettings: clientSettings),
-          ),
+        ValueListenableBuilder<AppearanceConfig>(
+          valueListenable: settingsController.appearanceListenable,
+          builder: (context, cfg, _) {
+            return MaterialApp(
+              theme: CompanionTheme.dark(config: cfg),
+              builder: (context, child) {
+                return MediaQuery(
+                  data: MediaQuery.of(context).copyWith(
+                    textScaler: TextScaler.linear(cfg.textSize.scaleFactor),
+                  ),
+                  child: child!,
+                );
+              },
+              home: DesktopShell(
+                controller: settingsController,
+                chatController: chatController,
+                clientSettings: clientSettings,
+                enableSchedulePolling: false,
+              ),
+            );
+          },
         ),
       );
       await tester.pump(const Duration(milliseconds: 100));
 
-      final listViewFinder = find.byType(ListView);
+      final listViewFinder = find.descendant(
+        of: find.byType(ChatScreen),
+        matching: find.byType(ListView),
+      );
       expect(listViewFinder, findsOneWidget);
       final initialMediaQuery = tester.widget<MediaQuery>(
         find.ancestor(of: listViewFinder, matching: find.byType(MediaQuery)).first,
       );
-      expect(initialMediaQuery.data.textScaler.scale(10), equals(10.0));
+      expect(initialMediaQuery.data.textScaler.scale(10), closeTo(10.5, 0.05));
 
       await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
       await tester.sendKeyEvent(LogicalKeyboardKey.equal);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
       await tester.pump(const Duration(milliseconds: 100));
 
+      expect(settingsController.textSize, TextSizePreset.large);
       final zoomedMediaQuery = tester.widget<MediaQuery>(
         find.ancestor(of: listViewFinder, matching: find.byType(MediaQuery)).first,
       );
-      expect(zoomedMediaQuery.data.textScaler.scale(10), closeTo(11.0, 0.05));
+      expect(zoomedMediaQuery.data.textScaler.scale(10), closeTo(11.8, 0.05));
 
-      final composerFinder = find.byType(TextField);
-      final composerMediaQuery = tester.widget<MediaQuery>(
-        find.ancestor(of: composerFinder, matching: find.byType(MediaQuery)).first,
+      // Header utility strip clamps TextScaler at <= 1.15x even when app is Large (1.18x) or XXL (1.46x)
+      final headerStripFinder = find.byKey(const Key('shell_top_utility_strip'));
+      final headerMq = tester.widget<MediaQuery>(
+        find.descendant(of: headerStripFinder, matching: find.byType(MediaQuery)).first,
       );
-      expect(composerMediaQuery.data.textScaler.scale(10), equals(10.0));
+      expect(headerMq.data.textScaler.scale(10), lessThanOrEqualTo(11.51));
 
       await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
       await tester.sendKeyEvent(LogicalKeyboardKey.digit0);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
       await tester.pump(const Duration(milliseconds: 100));
 
+      expect(settingsController.textSize, TextSizePreset.medium);
       final resetMediaQuery = tester.widget<MediaQuery>(
         find.ancestor(of: listViewFinder, matching: find.byType(MediaQuery)).first,
       );
-      expect(resetMediaQuery.data.textScaler.scale(10), equals(10.0));
+      expect(resetMediaQuery.data.textScaler.scale(10), closeTo(10.5, 0.05));
 
-      controller.dispose();
+      chatController.dispose();
+      settingsController.dispose();
       tempDir.deleteSync(recursive: true);
     });
 
@@ -3128,6 +3166,143 @@ void main() {
       expect(mockClient.createdMemories[1].isCore, isTrue);
       expect(mockClient.createdMemories[1].sourceType, equals('user_explicit'));
 
+      controller.dispose();
+    });
+
+    testWidgets('Welcome starter prompt chips populate composer on tap', (tester) async {
+      final mockClient = MockCompanionClient();
+      mockClient.customConversations = [];
+      mockClient.customMessages = [];
+
+      final controller = DesktopChatController(client: mockClient);
+      await controller.checkConnection();
+      await controller.loadConversations();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: CompanionTheme.dark(),
+          home: Scaffold(
+            body: ChatScreen(controller: controller),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      const starter = 'Summarize my schedule for today';
+      expect(find.text(starter), findsOneWidget);
+      await tester.tap(find.text(starter));
+      await tester.pumpAndSettle();
+
+      expect(find.widgetWithText(TextField, starter), findsOneWidget);
+      controller.dispose();
+    });
+
+    testWidgets('Assistant markdown code block mounts horizontal Scrollbar and message Copy swaps to check icon', (tester) async {
+      final mockClient = MockCompanionClient();
+      mockClient.customMessages = [
+        MessageOut(
+          id: 'msg-code-1',
+          conversationId: 'mock-conv-1',
+          sender: 'assistant',
+          content:
+              'Here is code:\n\n```dart\nfinal veryLongVariableNameForHorizontalOverflowCheck = "abcdefghijklmnopqrstuvwxyz_0123456789";\n```',
+          status: 'completed',
+          sequenceNo: 1,
+          createdAt: DateTime.now().toUtc().toIso8601String(),
+        ),
+      ];
+
+      final controller = DesktopChatController(client: mockClient);
+      await controller.checkConnection();
+      await controller.loadConversations();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: CompanionTheme.dark(),
+          home: Scaffold(
+            body: ChatScreen(controller: controller),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: find.byType(ChatScreen),
+          matching: find.byWidgetPredicate(
+            (w) => w is SingleChildScrollView && w.scrollDirection == Axis.horizontal,
+          ),
+        ),
+        findsOneWidget,
+      );
+
+      final copyFinder = find.byKey(const Key('copy_message_msg-code-1'));
+      expect(copyFinder, findsOneWidget);
+      await tester.tap(copyFinder);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(
+        find.descendant(of: copyFinder, matching: find.byIcon(LucideIcons.check)),
+        findsOneWidget,
+      );
+      await tester.pump(const Duration(seconds: 2));
+      controller.dispose();
+    });
+
+    testWidgets('Floating chat_scroll_to_bottom_button appears when scrolled up and jumps to latest message', (tester) async {
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.physicalSize = const Size(1280, 800);
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final mockClient = MockCompanionClient();
+      mockClient.customMessages = List.generate(
+        35,
+        (i) => MessageOut(
+          id: 'm-$i',
+          conversationId: 'mock-conv-1',
+          sender: i.isEven ? 'user' : 'assistant',
+          content: 'Turn $i with enough vertical copy to scroll smoothly in test viewport.',
+          status: 'completed',
+          sequenceNo: i + 1,
+          createdAt: DateTime.now().toUtc().toIso8601String(),
+        ),
+      );
+
+      final controller = DesktopChatController(client: mockClient);
+      await controller.checkConnection();
+      await controller.loadConversations();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: CompanionTheme.dark(),
+          home: Scaffold(
+            body: ChatScreen(controller: controller),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('chat_scroll_to_bottom_button')), findsNothing);
+
+      final scrollable = tester.state<ScrollableState>(
+        find.descendant(
+          of: find.descendant(of: find.byType(ChatScreen), matching: find.byType(ListView)),
+          matching: find.byType(Scrollable),
+        ).first,
+      );
+      scrollable.position.jumpTo(0.0);
+      await tester.pumpAndSettle();
+
+      final fabFinder = find.byKey(const Key('chat_scroll_to_bottom_button'));
+      expect(fabFinder, findsOneWidget);
+      await tester.tap(fabFinder);
+      await tester.pumpAndSettle();
+
+      expect(scrollable.position.pixels, closeTo(scrollable.position.maxScrollExtent, 20.0));
       controller.dispose();
     });
   });

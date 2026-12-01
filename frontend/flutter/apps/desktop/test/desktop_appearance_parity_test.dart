@@ -45,6 +45,16 @@ class _TestImagePickerShellAdapter implements DesktopShellAdapter {
   }
 
   @override
+  Future<List<String>> pickStudioMediaFiles({
+    String? title,
+    bool allowMultiple = false,
+    String? initialDirectory,
+  }) async {
+    pickImageCalls++;
+    return pickedImages;
+  }
+
+  @override
   Future<List<String>> pickModelFiles({
     String? title,
     bool allowMultiple = true,

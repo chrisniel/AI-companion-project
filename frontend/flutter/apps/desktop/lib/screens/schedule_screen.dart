@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../features/schedule/desktop_schedule_controller.dart';
 import '../features/schedule/schedule_edit_dialogs.dart';
 import '../features/schedule/schedule_sidebar.dart';
+import '../shell/global_ask_pill.dart';
 
 const List<String> _kWeekdayShort = [
   'Mon',
@@ -441,6 +442,7 @@ class ScheduleScreen extends StatelessWidget {
     }
 
     return ListView.separated(
+      padding: const EdgeInsets.only(bottom: kGlobalAskPillBottomInset),
       itemCount: ctrl.tasks.length,
       separatorBuilder: (_, __) => const SizedBox(height: CompanionSpacing.sm),
       itemBuilder: (context, index) {
@@ -581,6 +583,7 @@ class ScheduleScreen extends StatelessWidget {
     }
 
     return ListView.separated(
+      padding: const EdgeInsets.only(bottom: kGlobalAskPillBottomInset),
       itemCount: ctrl.trashTasks.length,
       separatorBuilder: (_, __) => const SizedBox(height: CompanionSpacing.sm),
       itemBuilder: (context, index) {
@@ -676,6 +679,7 @@ class ScheduleScreen extends StatelessWidget {
                   subtitle: 'Create standalone reminders or attach reminders to tasks.',
                 )
               : ListView.separated(
+                  padding: const EdgeInsets.only(bottom: kGlobalAskPillBottomInset),
                   itemCount: ctrl.reminders.length,
                   separatorBuilder: (_, __) =>
                       const SizedBox(height: CompanionSpacing.sm),
@@ -856,6 +860,7 @@ class ScheduleScreen extends StatelessWidget {
                       'Alarms bypass quiet hours by default and trigger prominent Windows Action Center alerts.',
                 )
               : ListView.separated(
+                  padding: const EdgeInsets.only(bottom: kGlobalAskPillBottomInset),
                   itemCount: ctrl.alarms.length,
                   separatorBuilder: (_, __) =>
                       const SizedBox(height: CompanionSpacing.sm),
@@ -1023,6 +1028,7 @@ class ScheduleScreen extends StatelessWidget {
                       'Create a recurring morning or evening check-in routine.',
                 )
               : ListView.separated(
+                  padding: const EdgeInsets.only(bottom: kGlobalAskPillBottomInset),
                   itemCount: ctrl.routines.length,
                   separatorBuilder: (_, __) =>
                       const SizedBox(height: CompanionSpacing.sm),
@@ -1242,6 +1248,7 @@ class ScheduleScreen extends StatelessWidget {
                       'Triggered reminders, alarms, check-in routines, and suppressed Quiet Hours alerts appear here.',
                 )
               : ListView.separated(
+                  padding: const EdgeInsets.only(bottom: kGlobalAskPillBottomInset),
                   itemCount: items.length,
                   separatorBuilder: (_, __) =>
                       const SizedBox(height: CompanionSpacing.sm),

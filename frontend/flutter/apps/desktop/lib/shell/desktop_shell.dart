@@ -28,12 +28,15 @@ import '../platform/windows_dpapi_credential_store.dart';
 import '../platform/windows_shell_adapter.dart';
 import '../platform/windows_toast_adapter.dart';
 import '../screens/chat_screen.dart';
+import '../screens/home_screen.dart';
 import '../screens/memory_screen.dart';
 import '../screens/schedule_screen.dart';
 import '../screens/settings_screen.dart';
 import '../screens/studio_screen.dart';
+import 'desktop_autoscroll_overlay.dart';
 import 'desktop_navigation_rail.dart';
 import 'desktop_top_header.dart';
+import 'global_ask_pill.dart';
 
 class DesktopShell extends StatefulWidget {
   const DesktopShell({
@@ -95,22 +98,29 @@ class _DesktopShellState extends State<DesktopShell> {
   String? _lastKnownVoiceProfileId;
   bool Function()? _chatHistoryDrawerCloser;
   VoidCallback? _chatHistoryDrawerToggler;
+  VoidCallback? _chatComposerFocusRequester;
   bool _pendingToggleHistoryDrawer = false;
+  bool _pendingFocusComposer = false;
+  bool _hasHydratedMemoryForConnection = false;
   DesktopToastAdapter? _toastAdapter;
   bool _ownsToastAdapter = false;
   bool _isBacklogDrawerOpen = false;
-  DesktopNavDestination _lastDestination = DesktopNavDestination.chat;
+  late DesktopNavDestination _lastDestination;
   final ValueNotifier<ResourcePolicyStatusOut?> _resourcePolicyNotifier =
       ValueNotifier<ResourcePolicyStatusOut?>(null);
 
   @override
   void initState() {
     super.initState();
+    _lastDestination = widget.controller.currentDestination;
     _visitedDestinations.add(widget.controller.currentDestination);
     if (widget.studioController != null) {
       _studioController = widget.studioController;
     } else if (widget.chatController != null) {
-      _studioController = DesktopStudioController(chat: widget.chatController!);
+      _studioController = DesktopStudioController(
+        chat: widget.chatController!,
+        clientSettings: widget.clientSettings,
+      );
       _ownsStudioController = true;
     } else {
       _studioController = null;
@@ -236,6 +246,12 @@ class _DesktopShellState extends State<DesktopShell> {
     }
 
     _lastDestination = widget.controller.currentDestination;
+    if ((widget.chatController?.isConnected ?? false) &&
+        _resolveActiveProfileId() != null &&
+        widget.memoryController == null) {
+      _hasHydratedMemoryForConnection = true;
+      unawaited(_memoryController?.loadMemories());
+    }
     widget.controller.addListener(_handleDestinationChange);
     widget.profileController?.addListener(_handleProfileChange);
     widget.chatController?.addListener(_handleProfileChange);
@@ -479,10 +495,22 @@ class _DesktopShellState extends State<DesktopShell> {
     final active = widget.profileController?.activeProfile;
     final profileId = active?['id'] as String?;
     final extractionEnabled = active?['memory_extraction_enabled'] as bool?;
+    final connected = widget.chatController?.isConnected ?? false;
     _memoryController?.updateProfileScope(
       profileId: profileId,
       memoryExtractionEnabled: extractionEnabled,
+      isConnected: connected,
     );
+    if (connected &&
+        !_hasHydratedMemoryForConnection &&
+        profileId != null &&
+        profileId.isNotEmpty &&
+        widget.memoryController == null) {
+      _hasHydratedMemoryForConnection = true;
+      unawaited(_memoryController?.loadMemories());
+    } else if (!connected) {
+      _hasHydratedMemoryForConnection = false;
+    }
     _syncScheduleScope();
     final effectiveProfileId = _resolveActiveProfileId();
     if (effectiveProfileId != _lastKnownToolProfileId) {
@@ -494,7 +522,6 @@ class _DesktopShellState extends State<DesktopShell> {
         unawaited(_toolPolicyController?.refreshKillSwitch());
       }
     }
-    final connected = widget.chatController?.isConnected ?? false;
     final voiceEpoch = widget.chatController?.profileEpoch;
     if (voiceEpoch != null && voiceEpoch != _lastKnownVoiceProfileEpoch) {
       _lastKnownVoiceProfileEpoch = voiceEpoch;
@@ -591,59 +618,140 @@ class _DesktopShellState extends State<DesktopShell> {
         ctx.findAncestorWidgetOfExactType<EditableText>() != null;
   }
 
+  Future<void> _jumpToAskChat({bool createNewConversation = false}) async {
+    final allowed = await widget.controller.requestDestination(
+      DesktopNavDestination.chat,
+    );
+    if (!mounted || !allowed) return;
+
+    if (createNewConversation) {
+      final chat = widget.chatController;
+      if (chat != null &&
+          chat.isConnected &&
+          !chat.isGenerating &&
+          !chat.isAwaitingAcceptance &&
+          !chat.isCreatingConversation) {
+        await chat.createNewConversation();
+        if (!mounted) return;
+      }
+    }
+
+    final focusFn = _chatComposerFocusRequester;
+    if (focusFn != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) focusFn();
+      });
+    } else {
+      _pendingFocusComposer = true;
+    }
+  }
+
   bool _handleShellHardwareKey(KeyEvent event) {
     if (!mounted || VoiceShortcutKeyMapper.isCaptureModalOpen) return false;
-    if (event is! KeyDownEvent) return false;
+    if (event is! KeyDownEvent || event is KeyRepeatEvent) return false;
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isCurrent) return false;
 
     final hw = HardwareKeyboard.instance;
     final isCtrlOnly = hw.isControlPressed &&
         !hw.isAltPressed &&
         !hw.isShiftPressed &&
         !hw.isMetaPressed;
-    if (isCtrlOnly &&
-        event is! KeyRepeatEvent &&
-        event.logicalKey == LogicalKeyboardKey.comma) {
-      widget.controller.requestDestination(DesktopNavDestination.settings);
-      return true;
-    }
-    if (isCtrlOnly &&
-        event is! KeyRepeatEvent &&
-        event.logicalKey == LogicalKeyboardKey.keyH) {
-      final notOnChat =
-          widget.controller.currentDestination != DesktopNavDestination.chat;
-      if (notOnChat) {
-        unawaited(() async {
-          final allowed = await widget.controller.requestDestination(
-            DesktopNavDestination.chat,
-          );
-          if (!mounted || !allowed) return;
-          final toggler = _chatHistoryDrawerToggler;
-          if (toggler != null) {
-            // Ensure History Drawer is open when switching from another tab.
-            if (_chatHistoryDrawerCloser == null ||
-                !_visitedDestinations.contains(DesktopNavDestination.chat)) {
-              toggler();
-            } else {
-              final wasOpen = _chatHistoryDrawerCloser!.call();
-              if (!wasOpen) {
+    final hasNoModifiers = !hw.isControlPressed &&
+        !hw.isAltPressed &&
+        !hw.isShiftPressed &&
+        !hw.isMetaPressed;
+
+    if (isCtrlOnly) {
+      if (event.logicalKey == LogicalKeyboardKey.comma) {
+        widget.controller.requestDestination(DesktopNavDestination.settings);
+        return true;
+      }
+      if (event.logicalKey == LogicalKeyboardKey.keyB) {
+        widget.controller.toggleRailCollapsed();
+        return true;
+      }
+      if (event.logicalKey == LogicalKeyboardKey.keyN) {
+        unawaited(_jumpToAskChat(createNewConversation: true));
+        return true;
+      }
+      if (event.logicalKey == LogicalKeyboardKey.equal ||
+          event.logicalKey == LogicalKeyboardKey.add ||
+          event.logicalKey == LogicalKeyboardKey.numpadAdd) {
+        widget.controller.stepTextSize(1);
+        return true;
+      }
+      if (event.logicalKey == LogicalKeyboardKey.minus ||
+          event.logicalKey == LogicalKeyboardKey.numpadSubtract) {
+        widget.controller.stepTextSize(-1);
+        return true;
+      }
+      if (event.logicalKey == LogicalKeyboardKey.digit0 ||
+          event.logicalKey == LogicalKeyboardKey.numpad0) {
+        widget.controller.resetTextSize();
+        return true;
+      }
+
+      final tabKeys = <LogicalKeyboardKey, int>{
+        LogicalKeyboardKey.digit1: 0,
+        LogicalKeyboardKey.digit2: 1,
+        LogicalKeyboardKey.digit3: 2,
+        LogicalKeyboardKey.digit4: 3,
+        LogicalKeyboardKey.digit5: 4,
+        LogicalKeyboardKey.digit6: 5,
+      };
+      final tabIndex = tabKeys[event.logicalKey];
+      if (tabIndex != null &&
+          tabIndex < DesktopNavDestination.values.length) {
+        widget.controller
+            .requestDestination(DesktopNavDestination.values[tabIndex]);
+        return true;
+      }
+
+      if (event.logicalKey == LogicalKeyboardKey.keyH) {
+        final notOnChat =
+            widget.controller.currentDestination != DesktopNavDestination.chat;
+        if (notOnChat) {
+          unawaited(() async {
+            final allowed = await widget.controller.requestDestination(
+              DesktopNavDestination.chat,
+            );
+            if (!mounted || !allowed) return;
+            final toggler = _chatHistoryDrawerToggler;
+            if (toggler != null) {
+              // Ensure History Drawer is open when switching from another tab.
+              if (_chatHistoryDrawerCloser == null ||
+                  !_visitedDestinations.contains(DesktopNavDestination.chat)) {
                 toggler();
               } else {
-                // Keep open when jumping into Chat from Settings via Ctrl+H.
-                toggler();
+                final wasOpen = _chatHistoryDrawerCloser!.call();
+                if (!wasOpen) {
+                  toggler();
+                } else {
+                  // Keep open when jumping into Chat from Settings via Ctrl+H.
+                  toggler();
+                }
               }
+            } else {
+              _pendingToggleHistoryDrawer = true;
             }
-          } else {
-            _pendingToggleHistoryDrawer = true;
-          }
-        }());
-      } else {
-        _chatHistoryDrawerToggler?.call();
+          }());
+        } else {
+          _chatHistoryDrawerToggler?.call();
+        }
+        return true;
       }
+    }
+
+    if (hasNoModifiers &&
+        event.logicalKey == LogicalKeyboardKey.slash &&
+        !_isEditableTextFocused()) {
+      unawaited(_jumpToAskChat());
       return true;
     }
 
     final vc = _voiceController;
-    if (vc != null && event is! KeyRepeatEvent) {
+    if (vc != null) {
       if (VoiceShortcutKeyMapper.matchesKeyEvent(
         event,
         vc.shortcuts.inAppToggle,
@@ -657,10 +765,7 @@ class _DesktopShellState extends State<DesktopShell> {
         return true;
       }
       final isF8Backup = event.logicalKey == LogicalKeyboardKey.f8 &&
-          !hw.isControlPressed &&
-          !hw.isAltPressed &&
-          !hw.isShiftPressed &&
-          !hw.isMetaPressed &&
+          hasNoModifiers &&
           vc.shortcuts.inAppToggle.virtualKey != 0x77 &&
           vc.shortcuts.pushToTalk.virtualKey != 0x77;
       if (VoiceShortcutKeyMapper.matchesKeyEvent(
@@ -673,11 +778,7 @@ class _DesktopShellState extends State<DesktopShell> {
       }
     }
 
-    if (event.logicalKey == LogicalKeyboardKey.escape &&
-        !hw.isControlPressed &&
-        !hw.isAltPressed &&
-        !hw.isShiftPressed &&
-        !hw.isMetaPressed) {
+    if (event.logicalKey == LogicalKeyboardKey.escape && hasNoModifiers) {
       if (_isEditableTextFocused()) {
         return false;
       }
@@ -699,6 +800,7 @@ class _DesktopShellState extends State<DesktopShell> {
 
   @override
   void dispose() {
+    _chatComposerFocusRequester = null;
     HardwareKeyboard.instance.removeHandler(_handleShellHardwareKey);
     widget.controller.removeListener(_handleDestinationChange);
     widget.profileController?.removeListener(_handleProfileChange);
@@ -743,14 +845,17 @@ class _DesktopShellState extends State<DesktopShell> {
 
   Future<bool> _handleNavigationGuard(DesktopNavDestination from, DesktopNavDestination to) async {
     final studio = _studioController;
-    if (from == DesktopNavDestination.studio && studio != null && studio.draft?.isDirty == true) {
-      final draft = studio.draft!;
+    final hasDirtyStudio = studio != null &&
+        (studio.draft?.isDirty == true || studio.hasPendingLocalAvatar);
+    if (from == DesktopNavDestination.studio && hasDirtyStudio) {
+      final draft = studio.draft;
+      final label = draft?.name ?? 'current character';
       final decision = await showDialog<String>(
         context: context,
         barrierDismissible: false,
         builder: (ctx) => AlertDialog(
           title: const Text('Unsaved Studio Customizations'),
-          content: Text('You have unsaved changes to "${draft.name}". What would you like to do before leaving Studio?'),
+          content: Text('You have unsaved changes to "$label". What would you like to do before leaving Studio?'),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop('stay'),
@@ -770,7 +875,9 @@ class _DesktopShellState extends State<DesktopShell> {
 
       if (decision == 'save') {
         final success = await studio.saveDraft();
-        if (success && studio.draft?.isDirty == false) {
+        if (success &&
+            studio.draft?.isDirty == false &&
+            !studio.hasPendingLocalAvatar) {
           return true;
         }
         return false;
@@ -836,7 +943,9 @@ class _DesktopShellState extends State<DesktopShell> {
             child: Scaffold(
               backgroundColor: effectiveExt?.appBg ??
                   (isDark ? CompanionColors.darkAppBg : CompanionColors.lightAppBg),
-              body: CompanionMicaScope(
+              body: DesktopAutoScrollOverlay(
+                onStepTextSize: widget.controller.stepTextSize,
+                child: CompanionMicaScope(
                 settings: widget.controller.backgroundSettings,
                 customImageProvider: customWallpaperProvider,
                 lowImpactYield: lowImpactYield,
@@ -919,6 +1028,71 @@ class _DesktopShellState extends State<DesktopShell> {
                                             ),
                                           ),
                                         ),
+                                      Positioned.fill(
+                                        child: ListenableBuilder(
+                                          listenable: Listenable.merge([
+                                            if (widget.chatController != null)
+                                              widget.chatController!,
+                                            if (_studioController != null)
+                                              _studioController,
+                                          ]),
+                                          builder: (context, _) {
+                                            final isHidden = currentDest ==
+                                                    DesktopNavDestination.chat ||
+                                                (currentDest ==
+                                                        DesktopNavDestination
+                                                            .studio &&
+                                                    (_studioController
+                                                            ?.isEditing ??
+                                                        false)) ||
+                                                _isBacklogDrawerOpen;
+                                            if (isHidden) {
+                                              return const SizedBox.shrink();
+                                            }
+                                            final displayName =
+                                                (widget.chatController
+                                                            ?.isConnected ??
+                                                        false)
+                                                    ? resolveSafeCompanionDisplayName(
+                                                        widget.chatController
+                                                            ?.getActiveProfileCharacterName(),
+                                                      )
+                                                    : 'Companion';
+                                            return LayoutBuilder(
+                                              builder: (context, constraints) {
+                                                final isWideStudioRoster =
+                                                    currentDest ==
+                                                            DesktopNavDestination
+                                                                .studio &&
+                                                        constraints.maxWidth >=
+                                                            900;
+                                                return Align(
+                                                  alignment:
+                                                      Alignment.bottomCenter,
+                                                  child: Padding(
+                                                    padding: EdgeInsets.only(
+                                                      left: CompanionSpacing.md,
+                                                      right: isWideStudioRoster
+                                                          ? 332.0
+                                                          : CompanionSpacing.md,
+                                                      bottom:
+                                                          CompanionSpacing.md,
+                                                    ),
+                                                    child: GlobalAskPill(
+                                                      companionName:
+                                                          displayName,
+                                                      onPressed: () =>
+                                                          unawaited(
+                                                        _jumpToAskChat(),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                );
+                                              },
+                                            );
+                                          },
+                                        ),
+                                      ),
                                     if (_scheduleController != null)
                                       Positioned.fill(
                                         child: ListenableBuilder(
@@ -1025,6 +1199,7 @@ class _DesktopShellState extends State<DesktopShell> {
                 ],
               ),
               ),
+              ),
             ),
           ),
         );
@@ -1034,12 +1209,39 @@ class _DesktopShellState extends State<DesktopShell> {
 
   Widget _buildActiveScreen(DesktopNavDestination destination) {
     switch (destination) {
+      case DesktopNavDestination.home:
+        return HomeScreen(
+          key: const ValueKey('home_screen'),
+          chatController: widget.chatController,
+          scheduleController: _scheduleController,
+          memoryController: _memoryController,
+          studioController: _studioController,
+          profileController: widget.profileController,
+          resourcePolicyListenable: _resourcePolicyNotifier,
+          onNavigateToChat: () => unawaited(_jumpToAskChat()),
+          onNavigateToSchedule: () => widget.controller.requestDestination(
+            DesktopNavDestination.schedule,
+          ),
+          onNavigateToMemory: () => widget.controller.requestDestination(
+            DesktopNavDestination.memory,
+          ),
+          onNavigateToStudio: () => widget.controller.requestDestination(
+            DesktopNavDestination.studio,
+          ),
+          onNavigateToModelsSettings: () =>
+              widget.controller.requestOpenSettingsSection(
+            SettingsSectionId.runtime,
+          ),
+          onOpenNotifications: () =>
+              setState(() => _isBacklogDrawerOpen = true),
+        );
       case DesktopNavDestination.chat:
         return ChatScreen(
           key: const ValueKey('chat_screen'),
           controller: widget.chatController,
           toolPolicyController: _toolPolicyController,
           voiceController: _voiceController,
+          clientSettings: widget.clientSettings,
           isActiveTab: widget.controller.currentDestination == DesktopNavDestination.chat,
           onRegisterCloseHistoryDrawer: (closer) => _chatHistoryDrawerCloser = closer,
           onRegisterToggleHistoryDrawer: (toggler) {
@@ -1049,6 +1251,17 @@ class _DesktopShellState extends State<DesktopShell> {
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 if (mounted) {
                   toggler();
+                }
+              });
+            }
+          },
+          onRegisterFocusComposer: (focusFn) {
+            _chatComposerFocusRequester = focusFn;
+            if (focusFn != null && _pendingFocusComposer) {
+              _pendingFocusComposer = false;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) {
+                  focusFn();
                 }
               });
             }
@@ -1078,6 +1291,9 @@ class _DesktopShellState extends State<DesktopShell> {
             key: const ValueKey('studio_screen'),
             controller: studio,
             voiceController: _voiceController,
+            shellAdapter: widget.shellAdapter ?? const WindowsShellAdapter(),
+            lowImpactYield: widget.controller.lowImpactVisualYield,
+            animationPreference: widget.controller.animationPreference,
             onNavigateToSettings: () => widget.controller.requestDestination(DesktopNavDestination.settings),
           );
         }

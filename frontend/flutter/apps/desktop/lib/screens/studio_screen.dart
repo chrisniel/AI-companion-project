@@ -1,23 +1,37 @@
 import 'package:companion_design/companion_design.dart';
 import 'package:flutter/material.dart';
 import '../features/studio/character_showcase_stage.dart';
+import '../features/studio/character_stage_presenter.dart';
 import '../features/studio/desktop_studio_controller.dart';
 import '../features/studio/studio_backdrop_layer.dart';
 import '../features/studio/studio_inspector_panel.dart';
 import '../features/studio/studio_library_panel.dart';
 import '../features/voice/desktop_voice_controller.dart';
+import '../platform/desktop_client_settings.dart';
+import '../platform/windows_shell_adapter.dart';
 
-/// Immersive, game-inspired Windows Desktop Character Studio V1 (PC-CLIENT-007).
+/// Two-Mode Game-Inspired Windows Desktop Character Studio (`PC-CLIENT-007`):
+/// - Mode 1 (Showcase / Roster, default): Zero left inner dock, calm read-only
+///   Top-Left Status HUD, Ambient Mood Halo, and Right Character Roster.
+/// - Mode 2 (Edit / Create): Triggered explicitly via `Edit` or `+ New` /
+///   `Create from Template`, smoothly zooming stage camera in (`1.0x -> 1.18x`)
+///   and swapping the Right Dock to [StudioInspectorPanel].
 class StudioScreen extends StatefulWidget {
   const StudioScreen({
     super.key,
     required this.controller,
     this.voiceController,
+    this.shellAdapter,
+    this.lowImpactYield = false,
+    this.animationPreference = AnimationPreference.fluid,
     this.onNavigateToSettings,
   });
 
   final DesktopStudioController controller;
   final DesktopVoiceController? voiceController;
+  final DesktopShellAdapter? shellAdapter;
+  final bool lowImpactYield;
+  final AnimationPreference animationPreference;
   final VoidCallback? onNavigateToSettings;
 
   @override
@@ -25,27 +39,28 @@ class StudioScreen extends StatefulWidget {
 }
 
 class _StudioScreenState extends State<StudioScreen> {
-  bool _isDrawerOpen = false;
+  bool _isCompactDrawerOpen = false;
 
-  void _toggleDrawer() {
-    setState(() => _isDrawerOpen = !_isDrawerOpen);
+  void _toggleCompactDrawer() {
+    setState(() => _isCompactDrawerOpen = !_isCompactDrawerOpen);
   }
 
-  void _closeDrawer() {
-    if (_isDrawerOpen) {
-      setState(() => _isDrawerOpen = false);
+  void _closeCompactDrawer() {
+    if (_isCompactDrawerOpen) {
+      setState(() => _isCompactDrawerOpen = false);
     }
   }
 
-  Future<bool> _handleItemSwitchGuarded(VoidCallback performSwitch) async {
+  Future<bool> _handleUnsavedGuardedAction(VoidCallback action) async {
     final draft = widget.controller.draft;
-    if (draft == null || !draft.isDirty) {
-      performSwitch();
-      _closeDrawer();
+    final hasDirty = (draft != null && draft.isDirty) ||
+        widget.controller.hasPendingLocalAvatar;
+    if (!hasDirty) {
+      action();
+      _closeCompactDrawer();
       return true;
     }
 
-    // Capture owning Profile, session fence, and session status prior to asynchronous gap
     final initialProfileId = widget.controller.boundProfileId;
     final initialFenceId = widget.controller.sessionFenceId;
 
@@ -54,7 +69,9 @@ class _StudioScreenState extends State<StudioScreen> {
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
         title: const Text('Unsaved Studio Customizations'),
-        content: Text('You have unsaved changes to "${draft.name}". What would you like to do before switching characters?'),
+        content: Text(
+          'You have unsaved changes to "${draft?.name ?? 'Character'}". What would you like to do before leaving?',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop('stay'),
@@ -72,35 +89,88 @@ class _StudioScreenState extends State<StudioScreen> {
       ),
     );
 
-    // Revalidate session after showDialog gap
     if (!mounted) return false;
     if (widget.controller.boundProfileId != initialProfileId ||
         widget.controller.sessionFenceId != initialFenceId ||
-        widget.controller.sessionStatus != StudioSessionStatus.authenticatedReady) {
-      return false; // Session invalidated or Profile switched during dialog
+        widget.controller.sessionStatus !=
+            StudioSessionStatus.authenticatedReady) {
+      return false;
     }
 
     if (decision == 'save') {
       final success = await widget.controller.saveDraft();
-      // Revalidate session after saveDraft gap
       if (!mounted) return false;
       if (widget.controller.boundProfileId != initialProfileId ||
           widget.controller.sessionFenceId != initialFenceId ||
-          widget.controller.sessionStatus != StudioSessionStatus.authenticatedReady) {
+          widget.controller.sessionStatus !=
+              StudioSessionStatus.authenticatedReady) {
         return false;
       }
-      if (success && widget.controller.draft?.isDirty == false) {
-        performSwitch();
-        _closeDrawer();
+      if (success &&
+          widget.controller.draft?.isDirty == false &&
+          !widget.controller.hasPendingLocalAvatar) {
+        action();
+        _closeCompactDrawer();
         return true;
       }
       return false;
     } else if (decision == 'discard') {
-      performSwitch();
-      _closeDrawer();
+      action();
+      _closeCompactDrawer();
       return true;
     }
     return false;
+  }
+
+  Widget _buildRightDock(BuildContext context, {required bool isCompact}) {
+    final ctrl = widget.controller;
+    if (ctrl.isEditing && !ctrl.isNeutralSelected && ctrl.draft != null) {
+      return StudioInspectorPanel(
+        key: const Key('studio_inspector_dock'),
+        controller: ctrl,
+        voiceController: widget.voiceController,
+        shellAdapter: widget.shellAdapter,
+        onBackToRoster: () => _handleUnsavedGuardedAction(() {
+          if (ctrl.draft?.isNew == true) {
+            final activeId = ctrl.activeInstanceId;
+            final activeInst = activeId != null
+                ? ctrl.instances.where((i) => i.id == activeId).firstOrNull
+                : null;
+            if (activeInst != null) {
+              ctrl.selectInstance(activeInst);
+            } else {
+              ctrl.selectNeutral();
+            }
+          } else {
+            ctrl.exitEditMode();
+          }
+        }),
+        onSave: ctrl.saveDraft,
+        onActivate: ctrl.activateCharacter,
+        onResetNeutral: ctrl.resetProfileToNeutral,
+        onArchive: ctrl.archiveInstance,
+      );
+    }
+
+    return StudioLibraryPanel(
+      key: const Key('studio_roster_dock'),
+      controller: ctrl,
+      onSelectTemplate: (t) =>
+          _handleUnsavedGuardedAction(() => ctrl.selectTemplate(t)),
+      onCreateFromTemplate: (t) => _handleUnsavedGuardedAction(() {
+        ctrl.enterCreateFromTemplate(t);
+      }),
+      onSelectInstance: (i) =>
+          _handleUnsavedGuardedAction(() => ctrl.selectInstance(i)),
+      onSelectNeutral: () =>
+          _handleUnsavedGuardedAction(ctrl.selectNeutral),
+      onEnterEdit: () {
+        ctrl.enterEditMode();
+        if (isCompact) _closeCompactDrawer();
+      },
+      onActivateInstance: ctrl.activateCharacter,
+      onResetNeutral: ctrl.resetProfileToNeutral,
+    );
   }
 
   @override
@@ -108,96 +178,132 @@ class _StudioScreenState extends State<StudioScreen> {
     return ListenableBuilder(
       listenable: widget.controller,
       builder: (context, _) {
-        final sessionStatus = widget.controller.sessionStatus;
+        final ctrl = widget.controller;
+        final sessionStatus = ctrl.sessionStatus;
 
-        // 1. Session Revoked / Unauthorized: Fail closed and require Profile authorization
         if (sessionStatus == StudioSessionStatus.sessionExpiredOrRevoked) {
           return _buildUnauthorizedGate(context);
         }
 
-        // 2. Active Studio Experience
-        return Stack(
+        final baseSpec = ctrl.visualSpec;
+        final effectiveSpec = CharacterStageVisualSpec(
+          renderMode: baseSpec.renderMode,
+          avatarAsset: baseSpec.avatarAsset,
+          customAvatarProvider: baseSpec.customAvatarProvider,
+          displayName: baseSpec.displayName,
+          badgeText: baseSpec.badgeText,
+          moodLabel: baseSpec.moodLabel,
+          moodIntensity: baseSpec.moodIntensity,
+          voiceLabel: baseSpec.voiceLabel,
+          styleSummary: baseSpec.styleSummary,
+          isEditing: baseSpec.isEditing,
+          lowImpactYield: widget.lowImpactYield,
+          animationPreference: widget.animationPreference,
+          zoomLevel: baseSpec.zoomLevel,
+          panOffset: baseSpec.panOffset,
+          backdropPreset: baseSpec.backdropPreset,
+          backdropMode: baseSpec.backdropMode,
+          customBackdropProvider: baseSpec.customBackdropProvider,
+          backdropDim: baseSpec.backdropDim,
+        );
+
+        final stageStack = Stack(
           fit: StackFit.expand,
           children: [
-            // Layer 0: Thematic Full-Content Backdrop
-            StudioBackdropLayer(preset: widget.controller.backdropPreset),
-
-            // Layer 1 & 2: Responsive 3-Zone Workspace
+            StudioBackdropLayer(
+              preset: ctrl.backdropPreset,
+              backdropMode: ctrl.backdropMode,
+              customBackdropProvider: ctrl.resolveActiveBackdropImageProvider(),
+              backdropDim: ctrl.backdropDim,
+            ),
             SafeArea(
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   final contentWidth = constraints.maxWidth;
-
-                  // Mode 1: Wide 3-Column Studio (>= 1120px)
-                  if (contentWidth >= 1120) {
-                    return _buildWideLayout(context, contentWidth);
-                  }
-
-                  // Mode 2: Standard 3-Column Studio (920px .. 1119px)
                   if (contentWidth >= 920) {
-                    return _buildStandardLayout(context, contentWidth);
+                    return _buildOpenStageLayout(
+                      context,
+                      contentWidth,
+                      effectiveSpec,
+                    );
                   }
-
-                  // Mode 3: Compact 2-Column Studio + Slide-over Drawer (< 920px)
-                  return _buildCompactLayout(context, contentWidth);
+                  return _buildCompactLayout(
+                    context,
+                    contentWidth,
+                    effectiveSpec,
+                  );
                 },
               ),
             ),
-
-            // Transient probe banner
             if (sessionStatus == StudioSessionStatus.validatingConnection)
-              _buildTransientProbeBanner(context, 'Verifying connection with local runtime...'),
-
-            // Runtime offline banner
+              _buildTransientProbeBanner(
+                context,
+                'Verifying connection with local runtime...',
+              ),
             if (sessionStatus == StudioSessionStatus.runtimeOffline)
               _buildRuntimeOfflineBanner(context),
           ],
         );
+
+        // Wrap Studio in a nested CompanionMicaScope whenever Studio renders its own
+        // preset or custom photo so SoftGlassPanel docks frost the Studio scene
+        // instead of the global app wallpaper underneath.
+        final customMicaBackdrop = ctrl.backdropMode != StudioBackdropMode.matchApp
+            ? ctrl.resolveActiveBackdropImageProvider()
+            : null;
+        if (customMicaBackdrop != null) {
+          return CompanionMicaScope(
+            settings: CompanionBackgroundSettings(
+              type: BackgroundType.custom,
+              overlayOpacity: (ctrl.backdropDim * 100).round().clamp(0, 75),
+            ),
+            customImageProvider: customMicaBackdrop,
+            lowImpactYield: widget.lowImpactYield,
+            child: stageStack,
+          );
+        }
+
+        return stageStack;
       },
     );
   }
 
-  Widget _buildWideLayout(BuildContext context, double contentWidth) {
+  Widget _buildOpenStageLayout(
+    BuildContext context,
+    double contentWidth,
+    CharacterStageVisualSpec spec,
+  ) {
+    final isWide = contentWidth >= 1120;
+    final isEditing = widget.controller.isEditing &&
+        !widget.controller.isNeutralSelected &&
+        widget.controller.draft != null;
+    final rightWidth = isEditing
+        ? (isWide ? 372.0 : 344.0)
+        : (isWide ? 336.0 : 312.0);
+    final padX = isWide ? 16.0 : 12.0;
+
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
+      padding: EdgeInsets.fromLTRB(padX, 12.0, padX, 12.0),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Left Dock: Library
-          SizedBox(
-            width: 272,
-            child: StudioLibraryPanel(
-              controller: widget.controller,
-              onSelectTemplate: (t) => _handleItemSwitchGuarded(() => widget.controller.selectTemplate(t)),
-              onSelectInstance: (i) => _handleItemSwitchGuarded(() => widget.controller.selectInstance(i)),
-              onSelectNeutral: () => _handleItemSwitchGuarded(widget.controller.selectNeutral),
-            ),
-          ),
-          const SizedBox(width: 16.0),
-
-          // Center Stage: Character Showcase
           Expanded(
             child: CharacterShowcaseStage(
-              spec: widget.controller.visualSpec,
+              spec: spec,
               onZoomIn: widget.controller.zoomIn,
               onZoomOut: widget.controller.zoomOut,
               onResetZoom: widget.controller.resetZoom,
-              onPanUpdate: widget.controller.updatePan,
+              onPanUpdate: (delta, effectiveZoom) => widget.controller
+                  .updatePan(delta, effectiveZoom: effectiveZoom),
               onSelectBackdrop: widget.controller.setBackdropPreset,
             ),
           ),
-          const SizedBox(width: 16.0),
-
-          // Right Dock: Customization Inspector
+          SizedBox(width: padX),
           SizedBox(
-            width: 384,
-            child: StudioInspectorPanel(
-              controller: widget.controller,
-              voiceController: widget.voiceController,
-              onSave: widget.controller.saveDraft,
-              onActivate: widget.controller.activateCharacter,
-              onResetNeutral: widget.controller.resetProfileToNeutral,
-              onArchive: widget.controller.archiveInstance,
+            width: rightWidth,
+            child: Padding(
+              padding: EdgeInsets.only(bottom: isEditing ? 0.0 : 56.0),
+              child: _buildRightDock(context, isCompact: false),
             ),
           ),
         ],
@@ -205,98 +311,53 @@ class _StudioScreenState extends State<StudioScreen> {
     );
   }
 
-  Widget _buildStandardLayout(BuildContext context, double contentWidth) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 10.0),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Left Dock: Library
-          SizedBox(
-            width: 228,
-            child: StudioLibraryPanel(
-              controller: widget.controller,
-              onSelectTemplate: (t) => _handleItemSwitchGuarded(() => widget.controller.selectTemplate(t)),
-              onSelectInstance: (i) => _handleItemSwitchGuarded(() => widget.controller.selectInstance(i)),
-              onSelectNeutral: () => _handleItemSwitchGuarded(widget.controller.selectNeutral),
-            ),
-          ),
-          const SizedBox(width: 12.0),
+  Widget _buildCompactLayout(
+    BuildContext context,
+    double contentWidth,
+    CharacterStageVisualSpec spec,
+  ) {
+    final isEditing = widget.controller.isEditing &&
+        !widget.controller.isNeutralSelected &&
+        widget.controller.draft != null;
+    final dockWidth = (contentWidth * 0.42).clamp(296.0, 344.0);
 
-          // Center Stage: Character Showcase
-          Expanded(
-            child: CharacterShowcaseStage(
-              spec: widget.controller.visualSpec,
-              onZoomIn: widget.controller.zoomIn,
-              onZoomOut: widget.controller.zoomOut,
-              onResetZoom: widget.controller.resetZoom,
-              onPanUpdate: widget.controller.updatePan,
-              onSelectBackdrop: widget.controller.setBackdropPreset,
-            ),
-          ),
-          const SizedBox(width: 12.0),
-
-          // Right Dock: Customization Inspector
-          SizedBox(
-            width: 336,
-            child: StudioInspectorPanel(
-              controller: widget.controller,
-              voiceController: widget.voiceController,
-              onSave: widget.controller.saveDraft,
-              onActivate: widget.controller.activateCharacter,
-              onResetNeutral: widget.controller.resetProfileToNeutral,
-              onArchive: widget.controller.archiveInstance,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildCompactLayout(BuildContext context, double contentWidth) {
     return Stack(
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 10.0),
+          padding: const EdgeInsets.all(12.0),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Center Stage with Library button
               Expanded(
                 child: CharacterShowcaseStage(
-                  spec: widget.controller.visualSpec,
+                  spec: spec,
                   onZoomIn: widget.controller.zoomIn,
                   onZoomOut: widget.controller.zoomOut,
                   onResetZoom: widget.controller.resetZoom,
-                  onPanUpdate: widget.controller.updatePan,
+                  onPanUpdate: (delta, effectiveZoom) => widget.controller
+                      .updatePan(delta, effectiveZoom: effectiveZoom),
                   onSelectBackdrop: widget.controller.setBackdropPreset,
-                  isCompactMode: true,
-                  onToggleDrawer: _toggleDrawer,
+                  isCompactMode: contentWidth < 740,
+                  onToggleDrawer: _toggleCompactDrawer,
                 ),
               ),
-              const SizedBox(width: 12.0),
-
-              // Right Dock: Customization Inspector
-              SizedBox(
-                width: 328,
-                child: StudioInspectorPanel(
-                  controller: widget.controller,
-                  voiceController: widget.voiceController,
-                  onSave: widget.controller.saveDraft,
-                  onActivate: widget.controller.activateCharacter,
-                  onResetNeutral: widget.controller.resetProfileToNeutral,
-                  onArchive: widget.controller.archiveInstance,
+              if (contentWidth >= 740) ...[
+                const SizedBox(width: 12.0),
+                SizedBox(
+                  width: dockWidth,
+                  child: Padding(
+                    padding: EdgeInsets.only(bottom: isEditing ? 0.0 : 56.0),
+                    child: _buildRightDock(context, isCompact: false),
+                  ),
                 ),
-              ),
+              ],
             ],
           ),
         ),
-
-        // Slide-over Library Drawer with backdrop dismissal
-        if (_isDrawerOpen) ...[
+        if (contentWidth < 740 && _isCompactDrawerOpen) ...[
           Positioned.fill(
             child: GestureDetector(
-              onTap: _closeDrawer,
+              onTap: _closeCompactDrawer,
               child: Container(
                 color: Colors.black.withValues(alpha: 0.4),
               ),
@@ -305,14 +366,9 @@ class _StudioScreenState extends State<StudioScreen> {
           Positioned(
             top: 10.0,
             bottom: 10.0,
-            left: 12.0,
-            width: 268,
-            child: StudioLibraryPanel(
-              controller: widget.controller,
-              onSelectTemplate: (t) => _handleItemSwitchGuarded(() => widget.controller.selectTemplate(t)),
-              onSelectInstance: (i) => _handleItemSwitchGuarded(() => widget.controller.selectInstance(i)),
-              onSelectNeutral: () => _handleItemSwitchGuarded(widget.controller.selectNeutral),
-            ),
+            right: 12.0,
+            width: 316,
+            child: _buildRightDock(context, isCompact: true),
           ),
         ],
       ],
@@ -331,24 +387,26 @@ class _StudioScreenState extends State<StudioScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.lock_person_outlined, size: 54, color: ext?.accent),
+              Icon(LucideIcons.lock, size: 48, color: ext?.accent),
               const SizedBox(height: 16.0),
               Text(
                 'Profile Access Required',
-                style: CompanionTypography.titleLarge.copyWith(color: ext?.textPrimary),
+                style: CompanionTypography.titleLarge
+                    .copyWith(color: ext?.textPrimary),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 10.0),
               Text(
                 'Character Studio customization requires an active Profile session. Select a Profile in Settings to access and customize your characters.',
-                style: CompanionTypography.bodyMedium.copyWith(color: ext?.textSecondary),
+                style: CompanionTypography.bodyMedium
+                    .copyWith(color: ext?.textSecondary),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 24.0),
               if (widget.onNavigateToSettings != null)
                 NeumorphicButton(
                   onPressed: widget.onNavigateToSettings,
-                  icon: const Icon(Icons.settings_outlined, size: 18),
+                  icon: const Icon(LucideIcons.settings, size: 18),
                   child: const Text('Go to Settings'),
                 ),
             ],
@@ -375,12 +433,16 @@ class _StudioScreenState extends State<StudioScreen> {
               SizedBox(
                 width: 12,
                 height: 12,
-                child: CircularProgressIndicator(strokeWidth: 2, color: ext?.accent),
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: ext?.accent,
+                ),
               ),
               const SizedBox(width: 8.0),
               Text(
                 text,
-                style: CompanionTypography.caption.copyWith(color: ext?.textPrimary),
+                style:
+                    CompanionTypography.caption.copyWith(color: ext?.textPrimary),
               ),
             ],
           ),
@@ -403,11 +465,12 @@ class _StudioScreenState extends State<StudioScreen> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.cloud_off_rounded, size: 14, color: ext?.warning),
+              Icon(LucideIcons.wifiOff, size: 14, color: ext?.warning),
               const SizedBox(width: 8.0),
               Text(
                 'Local AI Runtime unreachable — draft preserved locally',
-                style: CompanionTypography.caption.copyWith(color: ext?.textPrimary),
+                style:
+                    CompanionTypography.caption.copyWith(color: ext?.textPrimary),
               ),
             ],
           ),

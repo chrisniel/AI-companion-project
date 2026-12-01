@@ -604,7 +604,9 @@ void main() {
       setupViewport(tester);
       final backend = buildVoiceBackend();
       final audio = _TestVoiceAudioAdapter();
-      final settings = DesktopSettingsController();
+      final settings = DesktopSettingsController(
+        initialDestination: DesktopNavDestination.chat,
+      );
       final coordinator = DesktopLifecycleCoordinator(
         windowAdapter: FakeDesktopWindowAdapter(),
         trayAdapter: FakeDesktopTrayAdapter(),

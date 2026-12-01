@@ -23,6 +23,7 @@ import '../features/settings/settings_sidebar.dart';
 import '../features/tools/desktop_tool_policy_controller.dart';
 import '../features/voice/desktop_voice_controller.dart';
 import '../lifecycle/desktop_lifecycle_coordinator.dart';
+import '../shell/global_ask_pill.dart';
 import '../platform/desktop_client_settings.dart';
 import '../platform/windows_shell_adapter.dart';
 
@@ -267,7 +268,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     return SingleChildScrollView(
       key: Key('settings_pane_${meta.id.name}'),
-      padding: const EdgeInsets.only(bottom: CompanionSpacing.md),
+      padding: const EdgeInsets.only(bottom: kGlobalAskPillBottomInset),
       child: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(

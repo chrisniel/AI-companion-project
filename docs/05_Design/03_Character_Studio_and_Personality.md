@@ -1,7 +1,7 @@
 # Character Studio & Personality Design
 
 > **Document Role:** UX/UI presentation and interaction design specification.  
-> **Status:** Active Baseline (PC V1 — M3 Batch B Implemented & Verified).
+> **Status:** Active Baseline (PC V1 — Pass 2 Two-Mode Game Studio Implemented & Automated-Verified).
 > **Normative Architectural Authority:** [`docs/04_Architecture/01_Domains/characters-personality-and-emotion.md`](../04_Architecture/01_Domains/characters-personality-and-emotion.md), [`ADR-0012`](../04_Architecture/decisions/ADR-0012-d11-persona-and-state-separation.md).
 > **Primary Implementation Components:** [`StudioScreen`](../../frontend/flutter/apps/desktop/lib/screens/studio_screen.dart), [`DesktopStudioController`](../../frontend/flutter/apps/desktop/lib/features/studio/desktop_studio_controller.dart), [`CharacterStagePresenter`](../../frontend/flutter/apps/desktop/lib/features/studio/character_stage_presenter.dart), [`CharacterShowcaseStage`](../../frontend/flutter/apps/desktop/lib/features/studio/character_showcase_stage.dart), [`StudioBackdropLayer`](../../frontend/flutter/apps/desktop/lib/features/studio/studio_backdrop_layer.dart), [`StudioLibraryPanel`](../../frontend/flutter/apps/desktop/lib/features/studio/studio_library_panel.dart), [`StudioInspectorPanel`](../../frontend/flutter/apps/desktop/lib/features/studio/studio_inspector_panel.dart), [`ChatScreen`](../../frontend/flutter/apps/desktop/lib/screens/chat_screen.dart), and [`DesktopChatController`](../../frontend/flutter/apps/desktop/lib/features/chat/desktop_chat_controller.dart).
 
@@ -11,10 +11,11 @@
 
 Character Studio is the dedicated, immersive creative workspace where users craft, tune, and personalize their companion's persona, conversational style, and expressive behavior on Windows Desktop.
 
-The user experience follows a polished character customization presentation inspired by modern character-centric games:
-- An unobstructed, centered **Character Showcase Stage** presents the companion's visual identity.
-- Floating translucent **Soft-Glass Docks** on the flanks house library selection and deep trait tuning without obscuring the companion portrait.
-- Atmospheric **Thematic Backdrops** establish environmental presence while maintaining readability through subtle contrast scrims.
+The user experience follows a two-mode character customization presentation inspired by modern character-centric games:
+- An unobstructed, spacious **Character Showcase Stage** occupies the open viewport with zero left inner sidebar.
+- A calm top-left **Read-Only Status HUD** displays the character's identity badge, live mood intensity, voice assignment, and style tone summary above a subtle **Ambient Mood Halo** (`<= 25%` opacity, yielding cleanly under Low-Impact mode).
+- A single floating translucent **Soft-Glass Right Dock** switches cleanly between **Showcase / Roster Mode** (default character & starter template browsing) and **Edit / Create Mode** (`1.0x -> 1.18x` smooth stage zoom-in with `← Back to Roster` unsaved-changes protection).
+- **Independent Stage Backdrops & Custom 2D/GIF Avatars:** Users may assign per-character 2D static PNG/JPG/WebP/BMP or animated GIF portraits and select Studio backdrops (*Preset*, *Custom* photo, or *Match App* global wallpaper) with a *Backdrop Dim* slider and nested `CompanionMicaScope` glass compositing.
 
 ### Core Architectural Separation
 The design strictly reflects the D11 architectural model:
@@ -23,68 +24,54 @@ The design strictly reflects the D11 architectural model:
 3. **Immutable Neutral Assistant Fallback:** Built-in unalterable baseline (`is_neutral_fallback = True`, all traits strictly `NULL`).
 
 ### Current Scope & Non-Claims
-- **Current Visual Scope:** 2D static portrait presentation using high-resolution 32-bit transparent RGBA PNG assets (`assets/studio/`) with procedural fallback rendering.
-- **Future Renderer Boundary:** The stage architecture isolates visual asset loading through [`CharacterStagePresenter`](../../frontend/flutter/apps/desktop/lib/features/studio/character_stage_presenter.dart), establishing a clean boundary for future 3D/VRM or Live2D companion rendering runtimes. No live 3D rendering, mesh deformation, physics, skeletal rigging, or animation is implemented in PC V1.
+- **Current Visual Scope:** 2D static PNG/JPG/WebP/BMP & animated GIF portraits alongside bundled high-resolution 32-bit transparent RGBA PNG assets (`assets/studio/`) and procedural fallback rendering.
+- **Future Renderer Boundary:** The stage architecture isolates visual asset loading through [`CharacterStagePresenter`](../../frontend/flutter/apps/desktop/lib/features/studio/character_stage_presenter.dart) and surfaces explicit *Post-V1* capability indicators for **Live2D** and **3D VRM**, preserving the clean boundary for future rendering runtimes. No live 3D rendering, mesh deformation, physics, or skeletal rigging is implemented in PC V1.
 - **Stylistic Guidance Non-Claim:** Personality trait sliders modulate prompt framing and stylistic tone instructions; they guide phrasing preferences and conversational delivery, but **do not guarantee a particular LLM response** or override model safety alignments.
-- **Deferred Subsystems:** Persistent emotional decay, acoustic voice synthesis, and relationship progression mechanics remain separate future milestones.
+- **Deferred Subsystems:** Persistent emotional decay cadence tuning, multi-expression sprite packs, and relationship progression mechanics remain outside Pass 2 scope.
 
 ---
 
-## 2. Immersive Studio Layout & Primary Panels
+## 2. Two-Mode Game Studio Layout & Primary Panels
 
-The Character Studio (`StudioScreen`) organizes workspace real estate into layered, coordinated components:
+The Character Studio (`StudioScreen`) coordinates layers into two clean modes sharing one full-bleed stage (`StudioBackdropLayer` + nested `CompanionMicaScope` whenever a non-*Match App* Studio backdrop is active):
 
 ```text
 ┌────────────────────────────────────────────────────────────────────────┐
-│ StudioBackdropLayer (Full Viewport Thematic Backdrop & Atmosphere)    │
+│ StudioBackdropLayer (Preset / Custom Photo / Match App + Backdrop Dim) │
 │                                                                        │
-│  ┌──────────────┐     ┌────────────────────────────┐     ┌───────────┐  │
-│  │ SoftGlass    │     │ CharacterShowcaseStage     │     │ SoftGlass │  │
-│  │ Library Dock │     │ (Center 2D Portrait Stage) │     │ Inspector │  │
-│  │              │     │                            │     │ Dock      │  │
-│  │ • Templates  │     │ • Transparent PNG Portrait │     │ • Identity│  │
-│  │ • Instances  │     │ • On-Screen Zoom & Pan     │     │ • 8 Traits│  │
-│  │ • Neutral    │     │ • Status & Archetype Badges│     │ • Presets │  │
-│  │ • Categories │     │ • Future 3D Renderer Scaff.│     │ • Summary │  │
-│  │              │     │                            │     │ • Editors │  │
-│  │ (300px min)  │     │ (Unobstructed Focus)       │     │ (380px max│  │
-│  └──────────────┘     └────────────────────────────┘     └───────────┘  │
+│  ┌─────────────────────┐                            ┌────────────────┐  │
+│  │ Read-Only Status HUD│                            │ SoftGlass      │  │
+│  │ • Name & Active Pill│   CharacterShowcaseStage   │ Right Dock     │  │
+│  │ • Live Mood & Voice │   (Open 1.0x Showcase /    │ Mode 1: Roster │  │
+│  └─────────────────────┘    1.18x Edit Zoom + Halo) │   OR           │  │
+│                                                     │ Mode 2: Inspect│  │
+│                             [ Ask Companion / ]     │   (← Back)     │  │
+│                           (hidden in Edit Mode)     └────────────────┘  │
 └────────────────────────────────────────────────────────────────────────┘
 ```
 
 ### 2.1 Studio Backdrop Layer (`StudioBackdropLayer`)
-- Renders full-content-area thematic imagery behind the workspace using project-original assets:
-  - `Cozy Studio` (`assets/studio/backdrop_cozy_studio.png`) — Warm ambient interior lighting.
-  - `Cyber Lounge` (`assets/studio/backdrop_cyber_lounge.png`) — Cool neon and modern tech accents.
-  - `Twilight Balcony` (`assets/studio/backdrop_twilight_balcony.png`) — Deep twilight sky and terrace lighting.
-  - `Minimalist Vault` (`assets/studio/backdrop_minimalist_vault.png`) — Monochromatic architectural geometry.
-- **Procedural Atmosphere Fallback:** If backdrop assets are absent or loading fails, [`StudioAtmospherePainter`](../../frontend/flutter/apps/desktop/lib/features/studio/studio_backdrop_layer.dart) renders smooth radial and linear gradients matching theme tokens.
-- **Contrast Scrim:** Semi-transparent dark overlays ensure text and UI controls maintain verified contrast across light and dark themes (automated checks: text $\ge 4.5:1$, controls $\ge 3.0:1$).
+- Supports three backdrop modes persisted in `client_settings.json` (`StudioMediaConfig`):
+  - **Preset:** Full-content-area thematic imagery (`Cozy Studio`, `Cyber Lounge`, `Twilight Balcony`, `Minimalist Vault`) with [`StudioAtmospherePainter`](../../frontend/flutter/apps/desktop/lib/features/studio/studio_backdrop_layer.dart) gradient fallback.
+  - **Custom:** Local backdrop image selected via Win32 COM picker (`filterPreset: "studio_media"`, decoded bounded via `ResizeImage(..., width: 1920)`).
+  - **Match App:** Yields directly to the shell's global `CompanionBackgroundLayer` wallpaper.
+- **Backdrop Dim & Contrast Scrim:** Continuous dim slider (`0.00..0.75`) pairs with nested `CompanionMicaScope` so right-dock controls stay crisp across light and dark themes.
 
 ### 2.2 Character Showcase Stage (`CharacterShowcaseStage`)
-- Centered, unobstructed focal area showcasing the companion's current portrait.
-- **Asset Resolution:** [`CharacterStagePresenter.resolveAvatarPath`](../../frontend/flutter/apps/desktop/lib/features/studio/character_stage_presenter.dart) maps seeded avatar identifiers (`neutral_avatar`, `warm_companion_avatar`, `playful_companion_avatar`, `formal_advisor_avatar`) to bundled 32-bit transparent PNG portraits, with fallback to a neutral companion silhouette for unknown keys.
-- **Interactive Inspection:**
-  - On-screen zoom toolbar controls bounded to $1.0\times$ to $2.0\times$ ($100\%$ to $200\%$, with Zoom In `+`, Zoom Out `-`, and Reset `100%`).
-  - Smooth pan/drag inspection via pointer gestures when zoomed, translating the character sprite.
-  - Status badges for active Profile assignment, baseline template provenance, and legacy placeholder warnings.
+- Unobstructed focal area occupying the full workspace left of the Right Dock.
+- **Asset Resolution:** Supports per-character custom 2D/GIF overrides persisted in `client_settings.json` (`characterAvatarOverrides`) alongside [`CharacterStagePresenter.resolveAvatarPath`](../../frontend/flutter/apps/desktop/lib/features/studio/character_stage_presenter.dart) mappings (`neutral_avatar`, `warm_companion_avatar`, `playful_companion_avatar`, `formal_advisor_avatar`) and procedural silhouette fallback. Static overrides decode bounded at `1400px`, while animated `.gif` overrides decode full-frame cleanly.
+- **Interactive & Mode-Aware Camera:** Smoothly zooms from `1.0×` (Showcase Mode) to `1.18×` in Edit/Create Mode, while preserving manual `1.0×..2.0×` zoom toolbar + pointer pan inspection and compact slide-over dock toggle (`< 740px`).
 
-### 2.3 Left Dock: Library Panel (`StudioLibraryPanel`)
-- Floating translucent dock with backdrop blur (`SoftGlassPanel`).
-- Organizes companion options via category browsing:
-  1. **Starter Templates:** System archetypes available to instantiate. Selecting a starter template begins character creation from that template's baseline.
-  2. **System Fallback:** Direct access to inspect the immutable Neutral Assistant baseline.
-  3. **My Characters:** User-created and customized personas belonging to the active Profile, along with archived records.
-- **Responsive Collapse:** On screens $< 920\text{px}$, automatically collapses into an overlay drawer accessible via header button.
+### 2.3 Mode 1 — Right Roster Dock (`StudioLibraryPanel`, Default)
+- Translucent Cached-Mica dock listing **My Characters**, **Neutral Assistant Fallback**, **Starter Templates**, and collapsible **Archived / Legacy** entries without an extra left sidebar.
+- Selecting items updates the Showcase preview without mutating saved data (`Preview Only` notice for Starter Templates); pinned footer actions provide **Edit** / **Customize Template**, **Inspect Details (Read-Only)** for legacy records, **+ New**, and **Set Active**.
 
-### 2.4 Right Dock: Inspector Panel (`StudioInspectorPanel`)
-- Floating translucent dock housing all customization controls:
-  - **Identity Card:** Name, summary, template provenance version, and active status badge.
-  - **8 Continuous Trait Sliders:** Continuous 0–100 sliders with qualitative band labels and individual trait reset buttons.
-  - **Personality Preset Selector:** 8 identifiers total: 7 named styles plus `custom`, dynamically updating as traits change.
-  - **Illustrative Style Summary:** Real-time presenter preview of expected conversational delivery, register, and interaction dynamics.
-  - **Persona Lore & System Prompt Editors:** Scrollable large-text editors for background lore and system prompt overrides.
-  - **Action Footer:** Dynamic sequential save, activate, and delete controls with unsaved draft notices.
+### 2.4 Mode 2 — Right Inspector Dock (`StudioInspectorPanel`, Edit / Create)
+- Activated cleanly via **Edit**, **+ New**, or **Customize Template**, featuring **`← Back to Roster`** with an unsaved-customizations guard dialog (`Keep Editing` / `Discard Changes` / `Save & Continue`).
+- Organizes deep customization across three segmented tabs:
+  1. **Personality:** Preset chips (7 named presets + single dynamic `custom`), Illustrative Style Summary, and **8 Continuous `CompanionSlider` Controls** (`0–100` with qualitative bands and per-trait reset buttons).
+  2. **Identity & Lore:** Character Name, Summary, System Prompt, Backstory & Lore editors with recommended counters, plus per-character Voice override & preview.
+  3. **Visual & Stage:** *Post-V1* renderer badges (`2D Image / GIF · Active`, `Live2D · Post-V1`, `3D VRM · Post-V1`), Custom 2D/GIF Avatar picker/clear, and Independent Studio Backdrop (`Preset` / `Custom` / `Match App` + `Backdrop Dim` slider).
 
 ---
 

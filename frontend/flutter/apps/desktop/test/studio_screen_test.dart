@@ -129,7 +129,7 @@ void main() {
   });
 
   group('StudioScreen Widget & Responsive Layout Tests', () {
-    testWidgets('Renders wide 3-column layout at >= 1120px content width with zero overflow', (tester) async {
+    testWidgets('Renders Two-Mode Showcase default at >= 1120px with zero left dock and zooms into Edit mode', (tester) async {
       tester.view.devicePixelRatio = 1.0;
       tester.view.physicalSize = const Size(1280, 800);
       addTearDown(() {
@@ -158,12 +158,34 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Zero overflow
+      // Zero overflow & Showcase default (Right Character Roster, Top-Left Status HUD, no Inspector yet)
       expect(tester.takeException(), isNull);
-
-      // Verify Left Library, Center Showcase, Right Inspector are all rendered
-      expect(find.text('Character Library'), findsOneWidget);
+      expect(find.byKey(const Key('studio_status_hud')), findsOneWidget);
+      expect(find.byKey(const Key('studio_roster_dock')), findsOneWidget);
+      expect(find.text('Character Roster'), findsOneWidget);
       expect(find.text('Starter Templates'), findsOneWidget);
+      expect(find.byKey(const Key('studio_inspector_dock')), findsNothing);
+      expect(studio.isEditing, isFalse);
+      expect(studio.zoomLevel, 1.0);
+
+      // Entering Edit/Create mode zooms camera in and swaps Right Dock to Inspector
+      await tester.tap(find.byKey(const Key('studio_create_from_template_button')));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(studio.isEditing, isTrue);
+      expect(studio.visualSpec.isEditing, isTrue);
+      expect(
+        tester.widgetList<Transform>(
+          find.descendant(
+            of: find.byType(CharacterShowcaseStage),
+            matching: find.byType(Transform),
+          ),
+        ).any((t) => (t.transform.getMaxScaleOnAxis() - 1.18).abs() < 0.02),
+        isTrue,
+      );
+      expect(find.byKey(const Key('studio_inspector_dock')), findsOneWidget);
+      expect(find.byKey(const Key('studio_back_to_roster_button')), findsOneWidget);
       expect(find.text('Personality Presets'), findsOneWidget);
       expect(find.text('Illustrative Style Summary'), findsOneWidget);
 
@@ -171,7 +193,7 @@ void main() {
       chat.dispose();
     });
 
-    testWidgets('Renders standard 3-column layout at 920px..1119px (e.g. 1024x640 collapsed rail 952px)', (tester) async {
+    testWidgets('Renders Two-Mode split dock cleanly at 920px..1119px (952x640)', (tester) async {
       tester.view.devicePixelRatio = 1.0;
       tester.view.physicalSize = const Size(952, 640);
       addTearDown(() {
@@ -201,16 +223,20 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
-      expect(find.text('Character Library'), findsOneWidget);
+      expect(find.text('Character Roster'), findsOneWidget);
+
+      studio.enterEditMode();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
       expect(find.text('Personality Presets'), findsOneWidget);
 
       studio.dispose();
       chat.dispose();
     });
 
-    testWidgets('Renders compact mode at < 920px (e.g. 1024x640 expanded rail 784px) with slide-over drawer', (tester) async {
+    testWidgets('Renders compact mode at < 740px (680x640) with slide-over Roster drawer', (tester) async {
       tester.view.devicePixelRatio = 1.0;
-      tester.view.physicalSize = const Size(784, 640);
+      tester.view.physicalSize = const Size(680, 640);
       addTearDown(() {
         tester.view.resetPhysicalSize();
         tester.view.resetDevicePixelRatio();
@@ -239,15 +265,15 @@ void main() {
 
       expect(tester.takeException(), isNull);
 
-      // In compact mode, Library button is rendered on the stage
-      expect(find.text('Library'), findsOneWidget);
+      // In compact Showcase mode, Open Roster icon button is rendered on the stage
+      expect(find.byKey(const Key('studio_compact_library_button')), findsOneWidget);
+      expect(find.byTooltip('Open Roster'), findsOneWidget);
 
-      // Tap Library button to open slide-over drawer
-      await tester.tap(find.text('Library'));
+      // Tap Open Roster button to open slide-over dock
+      await tester.tap(find.byKey(const Key('studio_compact_library_button')));
       await tester.pumpAndSettle();
 
-      // Library dock is now visible in the overlay drawer
-      expect(find.text('Character Library'), findsOneWidget);
+      expect(find.text('Character Roster'), findsOneWidget);
 
       studio.dispose();
       chat.dispose();
@@ -358,6 +384,7 @@ void main() {
       final studio = DesktopStudioController(chat: chat);
       await studio.loadStudioCatalog();
       studio.selectTemplate(studio.templates.first);
+      studio.enterEditMode();
 
       await tester.pumpWidget(
         MaterialApp(
@@ -384,7 +411,7 @@ void main() {
       chat.dispose();
     });
 
-    testWidgets('Editing draft and tapping another item in Library opens Unsaved Customizations dialog', (tester) async {
+    testWidgets('Editing draft and tapping Back to Roster opens Unsaved Customizations dialog', (tester) async {
       tester.view.devicePixelRatio = 1.0;
       tester.view.physicalSize = const Size(1280, 800);
       addTearDown(() {
@@ -402,6 +429,7 @@ void main() {
       final studio = DesktopStudioController(chat: chat);
       await studio.loadStudioCatalog();
       studio.selectTemplate(studio.templates.first);
+      studio.enterEditMode();
 
       await tester.pumpWidget(
         MaterialApp(
@@ -418,8 +446,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Unsaved Changes'), findsOneWidget);
 
-      // Attempt to tap Neutral Assistant in Library
-      await tester.tap(find.text('Neutral Assistant'));
+      // Attempt to return to Character Roster
+      await tester.tap(find.byKey(const Key('studio_back_to_roster_button')));
       await tester.pumpAndSettle();
 
       // Unsaved dialog is displayed
@@ -432,10 +460,10 @@ void main() {
       await tester.tap(find.text('Keep Editing'));
       await tester.pumpAndSettle();
 
-      // Dialog closed, still on dirty draft
+      // Dialog closed, still in Edit Mode with dirty draft
       expect(find.text('Unsaved Studio Customizations'), findsNothing);
       expect(studio.draft!.name, 'Aria Unsaved');
-      expect(studio.isNeutralSelected, isFalse);
+      expect(studio.isEditing, isTrue);
 
       studio.dispose();
       chat.dispose();
@@ -456,6 +484,7 @@ void main() {
       final studio = DesktopStudioController(chat: chat);
       await studio.loadStudioCatalog();
       studio.selectTemplate(studio.templates.first);
+      studio.enterEditMode();
 
       await tester.pumpWidget(
         MaterialApp(
@@ -471,8 +500,8 @@ void main() {
       studio.draft!.updateName('Aria Unsaved');
       await tester.pumpAndSettle();
 
-      // Tap Neutral Assistant to trigger unsaved dialog
-      await tester.tap(find.text('Neutral Assistant'));
+      // Tap Back to Roster to trigger unsaved dialog
+      await tester.tap(find.byKey(const Key('studio_back_to_roster_button')));
       await tester.pumpAndSettle();
       expect(find.text('Unsaved Studio Customizations'), findsOneWidget);
 
@@ -491,7 +520,7 @@ void main() {
       chat.dispose();
     });
 
-    testWidgets('Preset chips contain exactly one Custom chip and individual trait reset works', (tester) async {
+    testWidgets('Preset chips contain exactly one Custom chip, 8 CompanionSliders render, and trait reset works', (tester) async {
       tester.view.physicalSize = const Size(1280, 800);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -528,6 +557,7 @@ void main() {
       final studio = DesktopStudioController(chat: chat);
       await studio.loadStudioCatalog();
       studio.selectTemplate(studio.templates.first);
+      studio.enterEditMode();
 
       await tester.pumpWidget(
         MaterialApp(
@@ -539,8 +569,28 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Verify exactly ONE 'Custom' ChoiceChip is present (no duplicate)
+      // Verify exactly ONE 'Custom' ChoiceChip is present at top of Personality tab
       expect(find.widgetWithText(ChoiceChip, 'Custom'), findsOneWidget);
+
+      // Verify CompanionSliders render cleanly across the Personality list (scroll down to confirm all 8 traits)
+      expect(find.byType(CompanionSlider), findsAtLeastNWidgets(1));
+      final inspectorScroll = find.descendant(
+        of: find.byKey(const Key('studio_inspector_dock')),
+        matching: find.byType(Scrollable),
+      ).first;
+      await tester.scrollUntilVisible(
+        find.text('Verbosity'),
+        140.0,
+        scrollable: inspectorScroll,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Verbosity'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.byTooltip('Reset Warmth to template default'),
+        -140.0,
+        scrollable: inspectorScroll,
+      );
+      await tester.pumpAndSettle();
 
       // Verify individual trait reset icon button
       studio.draft!.updateTrait('warmth', 10);
@@ -604,8 +654,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Tap the legacy instance in the library
+      // Tap the legacy instance in the Roster, then tap Inspect Details (Read-Only)
       await tester.tap(find.text('Spark Historical'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('studio_roster_inspect_legacy_button')));
       await tester.pumpAndSettle();
 
       // Notice banner is displayed
@@ -619,7 +671,7 @@ void main() {
       chat.dispose();
     });
 
-    testWidgets('Save & Continue does not perform switch if newer edits arrived while save was in flight', (tester) async {
+    testWidgets('Save & Continue does not exit Edit mode if newer edits arrived while save was in flight', (tester) async {
       tester.view.physicalSize = const Size(1280, 800);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -640,6 +692,7 @@ void main() {
       final studio = DesktopStudioController(chat: chat);
       await studio.loadStudioCatalog();
       studio.selectTemplate(studio.templates.first);
+      studio.enterEditMode();
 
       await tester.pumpWidget(
         MaterialApp(
@@ -654,7 +707,7 @@ void main() {
       studio.draft!.updateName('Aria V1');
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Neutral Assistant'));
+      await tester.tap(find.byKey(const Key('studio_back_to_roster_button')));
       await tester.pumpAndSettle();
       expect(find.text('Unsaved Studio Customizations'), findsOneWidget);
 
@@ -675,7 +728,7 @@ void main() {
 
       expect(studio.draft!.isDirty, isTrue);
       expect(studio.draft!.name, 'Aria V2 Newer Edit');
-      expect(studio.isNeutralSelected, isFalse);
+      expect(studio.isEditing, isTrue);
 
       studio.dispose();
       chat.dispose();
@@ -746,6 +799,7 @@ void main() {
       final studio = DesktopStudioController(chat: chat);
       await studio.loadStudioCatalog();
       studio.selectInstance(studio.instances.first);
+      studio.enterEditMode();
 
       // Verify DesktopChatController mood badge resolution
       chat.cacheCharacterInstance(studio.instances.first);
@@ -869,6 +923,7 @@ void main() {
       final studio = DesktopStudioController(chat: chat);
       await studio.loadStudioCatalog();
       studio.selectTemplate(studio.templates.first);
+      studio.enterEditMode();
 
       final voice = DesktopVoiceController(
         clientProvider: () => client,
@@ -928,10 +983,75 @@ void main() {
         createdAt: '2026-01-01',
         updatedAt: '2026-01-01',
       ));
+      studio.enterEditMode();
       await tester.pumpAndSettle();
       expect(find.textContaining('Legacy character is read-only'), findsOneWidget);
 
       voice.dispose();
+      studio.dispose();
+      chat.dispose();
+    });
+
+    testWidgets('Visual & Stage tab exposes custom 2D/GIF media pickers and Ambient Mood Halo yields cleanly', (tester) async {
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      // Ambient Mood Halo opacity guard <= 25% and 0.0 in Low-Impact mode
+      expect(
+        CharacterStagePresenter.resolveMoodHaloOpacity(
+          intensity: 100,
+          lowImpactYield: false,
+        ),
+        lessThanOrEqualTo(0.25),
+      );
+      expect(
+        CharacterStagePresenter.resolveMoodHaloOpacity(
+          intensity: 100,
+          lowImpactYield: true,
+        ),
+        equals(0.0),
+      );
+
+      final client = CompanionClient(
+        sessionStore: InMemoryCredentialStore('psk_test'),
+        httpClient: MockClient(handleStudioRequest),
+      );
+      final chat = DesktopChatController(client: client);
+      await chat.checkConnection();
+      final studio = DesktopStudioController(chat: chat);
+      await studio.loadStudioCatalog();
+      studio.selectTemplate(studio.templates.first);
+      studio.enterEditMode();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: CompanionTheme.dark(),
+          home: Scaffold(
+            body: StudioScreen(controller: studio),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Visual & Stage'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Live2D · Post-V1'), findsOneWidget);
+      expect(find.text('3D VRM · Post-V1'), findsOneWidget);
+      expect(find.byKey(const Key('studio_pick_custom_avatar_button')), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('studio_backdrop_dim_slider')),
+        140.0,
+        scrollable: find.descendant(
+          of: find.byKey(const Key('studio_inspector_dock')),
+          matching: find.byType(Scrollable),
+        ).first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('studio_backdrop_dim_slider')), findsOneWidget);
+
       studio.dispose();
       chat.dispose();
     });

@@ -1,8 +1,9 @@
 import 'dart:async';
-import 'dart:ui';
+import 'dart:io';
 import 'package:ai_companion_desktop/features/chat/desktop_chat_controller.dart';
 import 'package:companion_api/companion_api.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import '../../platform/desktop_client_settings.dart';
 import 'character_stage_presenter.dart';
 
 /// Five session states for Desktop Character Studio (Section 3.5.1).
@@ -262,9 +263,13 @@ class PendingUpdateSnapshot {
   final CharacterInstanceOut? baselineInstance;
 }
 
-/// Controller managing Character Studio catalog, session fencing, and mutation locks.
+/// Controller managing Character Studio catalog, session fencing, Two-Mode UX,
+/// and local [StudioMediaConfig] persistence.
 class DesktopStudioController extends ChangeNotifier {
-  DesktopStudioController({required this.chat}) {
+  DesktopStudioController({
+    required this.chat,
+    DesktopClientSettings? clientSettings,
+  }) : _clientSettings = clientSettings {
     _boundProfileEpoch = chat.profileEpoch;
     _boundProfileId = chat.authenticatedProfileId;
     chat.addListener(_onChatChanged);
@@ -273,9 +278,11 @@ class DesktopStudioController extends ChangeNotifier {
       authProfileId: chat.authenticatedProfileId,
       epoch: chat.profileEpoch,
     );
+    _hydrateMediaConfig();
   }
 
   final DesktopChatController chat;
+  DesktopClientSettings? _clientSettings;
 
   int _sessionFenceId = 0;
   int _readGeneration = 0;
@@ -299,6 +306,9 @@ class DesktopStudioController extends ChangeNotifier {
 
   CharacterStudioDraft? _draft;
   bool _isNeutralSelected = false;
+  bool _isEditing = false;
+  String? _stagedNewDraftAvatarPath;
+  StudioMediaConfig _mediaConfig = const StudioMediaConfig();
   bool _isLoading = false;
   String? _error;
   bool _uncertainWriteWarning = false;
@@ -323,6 +333,14 @@ class DesktopStudioController extends ChangeNotifier {
   double get zoomLevel => _zoomLevel;
   Offset get panOffset => _panOffset;
   StudioBackdropPreset get backdropPreset => _backdropPreset;
+  StudioMediaConfig get studioMediaConfig => _mediaConfig;
+  StudioBackdropMode get backdropMode => _mediaConfig.backdropMode;
+  String? get customBackdropPath => _mediaConfig.customBackdropPath;
+  double get backdropDim => _mediaConfig.backdropDim;
+  bool get isEditing => _isEditing;
+  String? get stagedNewDraftAvatarPath => _stagedNewDraftAvatarPath;
+  bool get hasPendingLocalAvatar =>
+      _draft != null && _draft!.isNew && _stagedNewDraftAvatarPath != null;
   bool get showArchived => _showArchived;
 
   List<CharacterTemplateOut> get templates => _templates;
@@ -335,29 +353,119 @@ class DesktopStudioController extends ChangeNotifier {
   bool get isNeutralActive => _activeState?.isNeutralFallback ?? true;
   String? get activeInstanceId => _activeState?.activeCharacterInstanceId;
 
+  String? resolveCustomAvatarPathForDraft() {
+    if (_draft == null || _isNeutralSelected) return null;
+    if (_draft!.isNew) return _stagedNewDraftAvatarPath;
+    final id = _draft!.instanceId;
+    if (id == null) return null;
+    return _mediaConfig.characterAvatarOverrides[id];
+  }
+
+  ImageProvider<Object>? resolveActiveStageAvatarProvider(String fallbackAsset) {
+    final customPath = resolveCustomAvatarPathForDraft();
+    if (customPath != null) {
+      final custom = buildValidatedStudioAvatarProvider(customPath);
+      if (custom != null) return custom;
+    }
+    final assetPath = CharacterStagePresenter.resolveAvatarPath(fallbackAsset);
+    return assetPath != null ? AssetImage(assetPath) : null;
+  }
+
+  ImageProvider<Object>? resolveActiveBackdropImageProvider() {
+    if (_mediaConfig.backdropMode == StudioBackdropMode.custom) {
+      final custom =
+          buildValidatedStudioBackdropProvider(_mediaConfig.customBackdropPath);
+      if (custom != null) return custom;
+    }
+    if (_mediaConfig.backdropMode == StudioBackdropMode.matchApp) {
+      return null;
+    }
+    return AssetImage(_backdropPreset.assetPath);
+  }
+
+  void _hydrateMediaConfig() {
+    final sink = _clientSettings;
+    if (sink == null) return;
+    if (Platform.environment.containsKey('FLUTTER_TEST') &&
+        sink.runtimeType == DesktopClientSettings &&
+        sink.customFilePath == null) {
+      return;
+    }
+    unawaited(sink.readStudioMediaConfig().then((cfg) {
+      if (_isDisposed) return;
+      _mediaConfig = cfg;
+      _backdropPreset = StudioBackdropPreset.values.firstWhere(
+        (p) => p.name == cfg.backdropPresetName,
+        orElse: () => _backdropPreset,
+      );
+      _notify();
+    }).catchError((_) {}));
+  }
+
+  void _persistMediaConfig(StudioMediaConfig next) {
+    _mediaConfig = next;
+    final sink = _clientSettings;
+    if (sink != null) {
+      unawaited(sink.writeStudioMediaConfig(next));
+    }
+    _notify();
+  }
+
   CharacterStageVisualSpec get visualSpec {
     if (_isNeutralSelected || (_draft == null && isNeutralActive)) {
       return CharacterStageVisualSpec(
         avatarAsset: _neutral?.avatarAsset ?? 'avatar_neutral',
         displayName: _neutral?.name ?? 'Neutral Assistant',
-        badgeText: isNeutralActive ? 'Active in Chat' : '',
+        badgeText: isNeutralActive ? 'Active in Chat' : 'System Fallback',
+        voiceLabel: 'Profile Default',
+        styleSummary: 'Impartial & Unmodulated · 2D Portrait',
+        isEditing: false,
         zoomLevel: _zoomLevel,
         panOffset: _panOffset,
         backdropPreset: _backdropPreset,
+        backdropMode: _mediaConfig.backdropMode,
+        customBackdropProvider: resolveActiveBackdropImageProvider(),
+        backdropDim: _mediaConfig.backdropDim,
       );
     }
     if (_draft != null) {
-      final isActive = _draft!.instanceId != null && _draft!.instanceId == activeInstanceId;
+      final isActive =
+          _draft!.instanceId != null && _draft!.instanceId == activeInstanceId;
       final badge = _draft!.isLegacyPlaceholder
           ? 'Legacy (Read-Only)'
-          : (isActive ? 'Active in Chat' : (_draft!.isNew ? 'New Draft' : 'Customizing'));
+          : (isActive ? 'Active in Chat' : (_draft!.isNew ? 'New Draft' : 'Saved'));
+      final matchingInstance = _draft!.instanceId != null
+          ? _instances.where((i) => i.id == _draft!.instanceId).firstOrNull
+          : null;
+      final traits = _draft!.traits;
+      final styleSummary = traits != null
+          ? CharacterStagePresenter.buildIllustrativeStyleSummary(
+              traits,
+              _draft!.presetId,
+            ).toneLabel
+          : null;
+      final customPath = resolveCustomAvatarPathForDraft();
+      final customAvatar = customPath != null
+          ? buildValidatedStudioAvatarProvider(customPath)
+          : null;
+
       return CharacterStageVisualSpec(
         avatarAsset: _draft!.avatarAsset,
-        displayName: _draft!.name.isNotEmpty ? _draft!.name : 'Custom Character',
+        customAvatarProvider: customAvatar,
+        displayName:
+            _draft!.name.isNotEmpty ? _draft!.name : 'Custom Character',
         badgeText: badge,
+        moodLabel: matchingInstance?.moodBadgeText,
+        moodIntensity: matchingInstance?.moodIntensity ?? 50,
+        voiceLabel: _draft!.voiceId ?? 'Profile Default',
+        styleSummary: styleSummary,
+        isEditing: _isEditing && !_draft!.isReadOnly,
         zoomLevel: _zoomLevel,
         panOffset: _panOffset,
         backdropPreset: _backdropPreset,
+        backdropMode: _mediaConfig.backdropMode,
+        customBackdropProvider: resolveActiveBackdropImageProvider(),
+        backdropDim: _mediaConfig.backdropDim,
       );
     }
     return CharacterStageVisualSpec(
@@ -366,6 +474,9 @@ class DesktopStudioController extends ChangeNotifier {
       zoomLevel: _zoomLevel,
       panOffset: _panOffset,
       backdropPreset: _backdropPreset,
+      backdropMode: _mediaConfig.backdropMode,
+      customBackdropProvider: resolveActiveBackdropImageProvider(),
+      backdropDim: _mediaConfig.backdropDim,
     );
   }
 
@@ -400,6 +511,8 @@ class DesktopStudioController extends ChangeNotifier {
     _instances = [];
     _activeState = null;
     _draft = null;
+    _isEditing = false;
+    _stagedNewDraftAvatarPath = null;
     _pendingUpdateSnapshot = null;
     _uncertainCreatePayload = null;
     _isNeutralSelected = false;
@@ -445,6 +558,8 @@ class DesktopStudioController extends ChangeNotifier {
       _instances = [];
       _activeState = null;
       _draft = null;
+      _isEditing = false;
+      _stagedNewDraftAvatarPath = null;
       _pendingUpdateSnapshot = null;
       _uncertainCreatePayload = null;
       _isNeutralSelected = false;
@@ -464,6 +579,8 @@ class DesktopStudioController extends ChangeNotifier {
       _instances = [];
       _activeState = null;
       _draft = null;
+      _isEditing = false;
+      _stagedNewDraftAvatarPath = null;
       _pendingUpdateSnapshot = null;
       _uncertainCreatePayload = null;
       _isNeutralSelected = false;
@@ -610,9 +727,32 @@ class DesktopStudioController extends ChangeNotifier {
         inst.voiceId == baseline.voiceId;
   }
 
+  void enterEditMode() {
+    if (_isNeutralSelected || _draft == null) return;
+    if (!_isEditing) {
+      _isEditing = true;
+      _notify();
+    }
+  }
+
+  void enterCreateFromTemplate(CharacterTemplateOut tmpl) {
+    if (_isMutating) return;
+    selectTemplate(tmpl);
+    _isEditing = true;
+    _notify();
+  }
+
+  void exitEditMode() {
+    if (_isEditing) {
+      _isEditing = false;
+      _notify();
+    }
+  }
+
   void selectTemplate(CharacterTemplateOut tmpl) {
     if (_isMutating) return;
     _isNeutralSelected = false;
+    _stagedNewDraftAvatarPath = null;
     final defaultPreset = tmpl.defaultPresetId ?? 'custom';
     final initialTraits = tmpl.traits ??
         const CharacterTraitVector(
@@ -641,6 +781,7 @@ class DesktopStudioController extends ChangeNotifier {
   void selectInstance(CharacterInstanceOut inst) {
     if (_isMutating) return;
     _isNeutralSelected = false;
+    _stagedNewDraftAvatarPath = null;
     _selectInstanceDirect(inst);
     _notify();
   }
@@ -667,6 +808,8 @@ class DesktopStudioController extends ChangeNotifier {
   void selectNeutral() {
     if (_isMutating) return;
     _isNeutralSelected = true;
+    _isEditing = false;
+    _stagedNewDraftAvatarPath = null;
     _draft = null;
     _notify();
   }
@@ -747,6 +890,15 @@ class DesktopStudioController extends ChangeNotifier {
       }
 
       _readGeneration++;
+      if (_stagedNewDraftAvatarPath != null) {
+        final nextOverrides =
+            Map<String, String>.from(_mediaConfig.characterAvatarOverrides);
+        nextOverrides[saved.id] = _stagedNewDraftAvatarPath!;
+        _stagedNewDraftAvatarPath = null;
+        _persistMediaConfig(
+          _mediaConfig.copyWith(characterAvatarOverrides: nextOverrides),
+        );
+      }
       if (identical(_draft, targetDraft)) {
         _draft!.reconcileSavedInstance(saved, snapshotRevision);
       } else {
@@ -931,7 +1083,17 @@ class DesktopStudioController extends ChangeNotifier {
       _readGeneration++;
       if (_draft?.instanceId == instanceId) {
         _draft = null;
+        _isEditing = false;
+        _stagedNewDraftAvatarPath = null;
         _isNeutralSelected = true;
+      }
+      if (_mediaConfig.characterAvatarOverrides.containsKey(instanceId)) {
+        final nextOverrides =
+            Map<String, String>.from(_mediaConfig.characterAvatarOverrides)
+              ..remove(instanceId);
+        _persistMediaConfig(
+          _mediaConfig.copyWith(characterAvatarOverrides: nextOverrides),
+        );
       }
       _isMutating = false;
       _notify();
@@ -953,22 +1115,108 @@ class DesktopStudioController extends ChangeNotifier {
   }
 
   void setBackdropPreset(StudioBackdropPreset preset) {
-    if (_backdropPreset != preset) {
+    final modeChanged = _mediaConfig.backdropMode != StudioBackdropMode.preset;
+    final presetChanged = _backdropPreset != preset ||
+        _mediaConfig.backdropPresetName != preset.name;
+    if (presetChanged || modeChanged) {
       _backdropPreset = preset;
-      _notify();
+      _persistMediaConfig(
+        _mediaConfig.copyWith(
+          backdropMode: StudioBackdropMode.preset,
+          backdropPresetName: preset.name,
+        ),
+      );
     }
   }
 
-  void updatePan(Offset delta) {
-    if (_zoomLevel <= 1.0) {
+  void setStudioBackdropMode(StudioBackdropMode mode) {
+    if (_mediaConfig.backdropMode != mode) {
+      _persistMediaConfig(_mediaConfig.copyWith(backdropMode: mode));
+    }
+  }
+
+  bool setCustomStudioBackdropPath(String? rawPath) {
+    final validated = validateCustomStudioMediaPath(rawPath, allowGif: false);
+    if (validated == null) return false;
+    _persistMediaConfig(
+      _mediaConfig.copyWith(
+        backdropMode: StudioBackdropMode.custom,
+        customBackdropPath: validated,
+      ),
+    );
+    return true;
+  }
+
+  void clearCustomStudioBackdropPath() {
+    _persistMediaConfig(
+      _mediaConfig.copyWith(
+        backdropMode: StudioBackdropMode.preset,
+        clearCustomBackdropPath: true,
+      ),
+    );
+  }
+
+  void setBackdropDim(double dim) {
+    final clamped = dim.clamp(0.0, 0.75);
+    if ((_mediaConfig.backdropDim - clamped).abs() >= 0.005) {
+      _persistMediaConfig(_mediaConfig.copyWith(backdropDim: clamped));
+    }
+  }
+
+  bool setCustomAvatarPath(String? rawPath) {
+    if (_draft == null || _draft!.isReadOnly || _isNeutralSelected) {
+      return false;
+    }
+    final validated = validateCustomStudioMediaPath(rawPath, allowGif: true);
+    if (validated == null) return false;
+    if (_draft!.isNew) {
+      _stagedNewDraftAvatarPath = validated;
+      _notify();
+      return true;
+    }
+    final id = _draft!.instanceId;
+    if (id == null) return false;
+    final nextOverrides =
+        Map<String, String>.from(_mediaConfig.characterAvatarOverrides);
+    nextOverrides[id] = validated;
+    _persistMediaConfig(
+      _mediaConfig.copyWith(characterAvatarOverrides: nextOverrides),
+    );
+    return true;
+  }
+
+  void clearCustomAvatarPath() {
+    if (_draft == null || _draft!.isReadOnly) return;
+    if (_draft!.isNew) {
+      if (_stagedNewDraftAvatarPath != null) {
+        _stagedNewDraftAvatarPath = null;
+        _notify();
+      }
+      return;
+    }
+    final id = _draft!.instanceId;
+    if (id == null) return;
+    if (_mediaConfig.characterAvatarOverrides.containsKey(id)) {
+      final nextOverrides =
+          Map<String, String>.from(_mediaConfig.characterAvatarOverrides)
+            ..remove(id);
+      _persistMediaConfig(
+        _mediaConfig.copyWith(characterAvatarOverrides: nextOverrides),
+      );
+    }
+  }
+
+  void updatePan(Offset delta, {double? effectiveZoom}) {
+    final scale = effectiveZoom ?? _zoomLevel;
+    if (scale <= 1.0) {
       if (_panOffset != Offset.zero) {
         _panOffset = Offset.zero;
         _notify();
       }
       return;
     }
-    final maxPanX = 180.0 * (_zoomLevel - 1.0);
-    final maxPanY = 240.0 * (_zoomLevel - 1.0);
+    final maxPanX = 180.0 * (scale - 1.0);
+    final maxPanY = 240.0 * (scale - 1.0);
     final nextX = (_panOffset.dx + delta.dx).clamp(-maxPanX, maxPanX);
     final nextY = (_panOffset.dy + delta.dy).clamp(-maxPanY, maxPanY);
     _panOffset = Offset(nextX, nextY);

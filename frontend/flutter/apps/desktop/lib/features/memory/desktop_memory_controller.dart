@@ -73,6 +73,7 @@ class DesktopMemoryController extends ChangeNotifier {
     required String? profileId,
     String? activeCharacterInstanceId,
     bool? memoryExtractionEnabled,
+    bool isConnected = true,
   }) {
     final changed = _profileId != profileId ||
         _activeCharacterInstanceId != activeCharacterInstanceId ||
@@ -85,7 +86,9 @@ class DesktopMemoryController extends ChangeNotifier {
     }
     if (changed) {
       notifyListeners();
-      loadMemories();
+      if (isConnected) {
+        loadMemories();
+      }
     }
   }
 

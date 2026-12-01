@@ -42,6 +42,27 @@ enum InterfaceDensity {
   }
 }
 
+/// Global preset-only text size scaling anchored at `Medium = 1.05x`.
+enum TextSizePreset {
+  small('Small', 0.95),
+  medium('Medium', 1.05),
+  large('Large', 1.18),
+  xl('XL', 1.32),
+  xxl('XXL', 1.46);
+
+  final String label;
+  final double scaleFactor;
+
+  const TextSizePreset(this.label, this.scaleFactor);
+
+  static TextSizePreset fromString(String? value) {
+    return TextSizePreset.values.firstWhere(
+      (e) => e.name == value,
+      orElse: () => TextSizePreset.medium,
+    );
+  }
+}
+
 /// Glass refraction preset tier matching Web `GlassPreset`.
 enum GlassPreset {
   reduced('Reduced'),
@@ -850,6 +871,7 @@ class AppearanceConfig {
   final Color? customAccentColor;
   final EffectIntensity effectIntensity;
   final InterfaceDensity interfaceDensity;
+  final TextSizePreset textSize;
   final AnimationPreference animationPreference;
   final CompanionGlassSettings glassSettings;
   final CompanionBackgroundSettings backgroundSettings;
@@ -860,6 +882,7 @@ class AppearanceConfig {
     this.customAccentColor,
     this.effectIntensity = EffectIntensity.normal,
     this.interfaceDensity = InterfaceDensity.comfortable,
+    this.textSize = TextSizePreset.medium,
     this.animationPreference = AnimationPreference.fluid,
     this.glassSettings = const CompanionGlassSettings(),
     this.backgroundSettings = const CompanionBackgroundSettings(),
@@ -888,6 +911,7 @@ class AppearanceConfig {
           EffectIntensity.fromString(json['effectIntensity'] as String?),
       interfaceDensity:
           InterfaceDensity.fromString(json['interfaceDensity'] as String?),
+      textSize: TextSizePreset.fromString(json['textSize'] as String?),
       animationPreference: AnimationPreference.fromString(
         json['animationPreference'] as String?,
       ),
@@ -906,6 +930,7 @@ class AppearanceConfig {
         'customAccentColor': customAccentColor?.toARGB32(),
         'effectIntensity': effectIntensity.name,
         'interfaceDensity': interfaceDensity.name,
+        'textSize': textSize.name,
         'animationPreference': animationPreference.name,
         'glassSettings': glassSettings.toJson(),
         'backgroundSettings': backgroundSettings.toJson(),
@@ -918,6 +943,7 @@ class AppearanceConfig {
     bool clearCustomAccentColor = false,
     EffectIntensity? effectIntensity,
     InterfaceDensity? interfaceDensity,
+    TextSizePreset? textSize,
     AnimationPreference? animationPreference,
     CompanionGlassSettings? glassSettings,
     CompanionBackgroundSettings? backgroundSettings,
@@ -930,6 +956,7 @@ class AppearanceConfig {
           : (customAccentColor ?? this.customAccentColor),
       effectIntensity: effectIntensity ?? this.effectIntensity,
       interfaceDensity: interfaceDensity ?? this.interfaceDensity,
+      textSize: textSize ?? this.textSize,
       animationPreference: animationPreference ?? this.animationPreference,
       glassSettings: glassSettings ?? this.glassSettings,
       backgroundSettings: backgroundSettings ?? this.backgroundSettings,
@@ -977,6 +1004,7 @@ class AppearanceConfig {
           customAccentColor == other.customAccentColor &&
           effectIntensity == other.effectIntensity &&
           interfaceDensity == other.interfaceDensity &&
+          textSize == other.textSize &&
           animationPreference == other.animationPreference &&
           glassSettings == other.glassSettings &&
           backgroundSettings == other.backgroundSettings;
@@ -988,6 +1016,7 @@ class AppearanceConfig {
         customAccentColor,
         effectIntensity,
         interfaceDensity,
+        textSize,
         animationPreference,
         glassSettings,
         backgroundSettings,

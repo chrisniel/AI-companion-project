@@ -1,5 +1,8 @@
 import 'package:companion_api/companion_api.dart';
+import 'package:companion_design/companion_design.dart';
 import 'package:flutter/material.dart';
+
+import '../../platform/desktop_client_settings.dart';
 
 /// Presentation mode boundary isolating 2D rendering from future 3D/VRM/Live2D engines (ADR-0012).
 enum CharacterStageRenderMode {
@@ -75,20 +78,42 @@ class IllustrativeStyleSummary {
 class CharacterStageVisualSpec {
   final CharacterStageRenderMode renderMode;
   final String avatarAsset;
+  final ImageProvider<Object>? customAvatarProvider;
   final String displayName;
   final String badgeText;
+  final String? moodLabel;
+  final int moodIntensity;
+  final String? voiceLabel;
+  final String? styleSummary;
+  final bool isEditing;
+  final bool lowImpactYield;
+  final AnimationPreference animationPreference;
   final double zoomLevel;
   final Offset panOffset;
   final StudioBackdropPreset backdropPreset;
+  final StudioBackdropMode backdropMode;
+  final ImageProvider<Object>? customBackdropProvider;
+  final double backdropDim;
 
   const CharacterStageVisualSpec({
     this.renderMode = CharacterStageRenderMode.portrait2d,
     required this.avatarAsset,
+    this.customAvatarProvider,
     required this.displayName,
     this.badgeText = '',
+    this.moodLabel,
+    this.moodIntensity = 50,
+    this.voiceLabel,
+    this.styleSummary,
+    this.isEditing = false,
+    this.lowImpactYield = false,
+    this.animationPreference = AnimationPreference.fluid,
     this.zoomLevel = 1.0,
     this.panOffset = Offset.zero,
     this.backdropPreset = StudioBackdropPreset.cozyStudio,
+    this.backdropMode = StudioBackdropMode.preset,
+    this.customBackdropProvider,
+    this.backdropDim = 0.30,
   });
 }
 
@@ -167,5 +192,48 @@ class CharacterStagePresenter {
       dynamicLabel: dynamic,
       autonomyGuardActive: autonomyGuard,
     );
+  }
+
+  /// Resolves subtle Ambient Mood Halo color matching `04_Emotion_and_Visual_Presence.md` §4.
+  static Color resolveMoodHaloColor(
+    String? moodLabel, {
+    required Color fallbackAccent,
+  }) {
+    final normalized = (moodLabel ?? '').trim().toLowerCase();
+    if (normalized.isEmpty) return fallbackAccent;
+    if (normalized.contains('playful') ||
+        normalized.contains('cheerful') ||
+        normalized.contains('excited') ||
+        normalized.contains('warm') ||
+        normalized.contains('happy')) {
+      return const Color(0xFFF59E0B); // Warm amber/gold
+    }
+    if (normalized.contains('thoughtful') ||
+        normalized.contains('curious') ||
+        normalized.contains('reflective') ||
+        normalized.contains('guarded')) {
+      return const Color(0xFF818CF8); // Indigo/violet
+    }
+    if (normalized.contains('empathetic') ||
+        normalized.contains('attentive') ||
+        normalized.contains('concerned') ||
+        normalized.contains('alert')) {
+      return const Color(0xFF10B981); // Emerald/coral-balanced attentive
+    }
+    if (normalized.contains('calm') || normalized.contains('content')) {
+      return const Color(0xFF38BDF8); // Calm azure/cyan
+    }
+    return fallbackAccent;
+  }
+
+  /// Computes Ambient Mood Halo opacity strictly capped at 0.25 (`<= 25%`)
+  /// and yielding cleanly to `lowImpactYield`.
+  static double resolveMoodHaloOpacity({
+    required int intensity,
+    required bool lowImpactYield,
+  }) {
+    if (lowImpactYield) return 0.0;
+    final clamped = intensity.clamp(0, 100) / 100.0;
+    return (0.08 + clamped * 0.17).clamp(0.0, 0.25);
   }
 }

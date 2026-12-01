@@ -6,13 +6,17 @@ import 'package:ai_companion_desktop/features/profiles/desktop_profile_controlle
 import 'package:ai_companion_desktop/features/profiles/profile_selector_header.dart';
 import 'package:ai_companion_desktop/features/schedule/desktop_schedule_controller.dart';
 import 'package:ai_companion_desktop/features/studio/desktop_studio_controller.dart';
+import 'package:ai_companion_desktop/features/studio/studio_library_panel.dart';
 import 'package:ai_companion_desktop/lifecycle/desktop_lifecycle_coordinator.dart';
 import 'package:ai_companion_desktop/platform/windows_toast_adapter.dart';
+import 'package:ai_companion_desktop/screens/home_screen.dart';
+import 'package:ai_companion_desktop/shell/desktop_navigation_rail.dart';
 import 'package:ai_companion_desktop/shell/desktop_shell.dart';
 import 'package:companion_api/companion_api.dart';
 import 'package:companion_design/companion_design.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -28,7 +32,7 @@ void main() {
       });
     }
 
-    testWidgets('renders navigation rail, brand title, and default Chat destination', (tester) async {
+    testWidgets('renders navigation rail, brand title, and default Home destination', (tester) async {
       setupDesktopViewport(tester);
 
       final controller = DesktopSettingsController();
@@ -40,14 +44,21 @@ void main() {
         ),
       );
 
-      // Verify brand title and 5 Option A rail items (no standalone Voice tab)
+      expect(controller.currentDestination, DesktopNavDestination.home);
+      expect(find.byType(HomeScreen), findsOneWidget);
+
+      final railFinder = find.byType(DesktopNavigationRail);
+      expect(railFinder, findsOneWidget);
+
+      // Verify brand title and 6 Pass 2 rail items (no standalone Voice tab)
       expect(find.text('AI Companion'), findsWidgets);
-      expect(find.text('Chat'), findsWidgets);
+      expect(find.descendant(of: railFinder, matching: find.text('Home')), findsOneWidget);
+      expect(find.descendant(of: railFinder, matching: find.text('Chat')), findsOneWidget);
       expect(find.text('Voice'), findsNothing);
-      expect(find.text('Schedule'), findsOneWidget);
-      expect(find.text('Memory'), findsOneWidget);
-      expect(find.text('Studio'), findsOneWidget);
-      expect(find.text('Settings'), findsOneWidget);
+      expect(find.descendant(of: railFinder, matching: find.text('Schedule')), findsOneWidget);
+      expect(find.descendant(of: railFinder, matching: find.text('Memory')), findsOneWidget);
+      expect(find.descendant(of: railFinder, matching: find.text('Studio')), findsOneWidget);
+      expect(find.descendant(of: railFinder, matching: find.text('Settings')), findsOneWidget);
 
       // Verify truthful runtime status & clean consumer nav without milestone clutter
       expect(find.byKey(const Key('shell_top_utility_strip')), findsOneWidget);
@@ -904,7 +915,259 @@ void main() {
         expect(find.byType(BackdropFilter), findsNothing);
       },
     );
+
+    testWidgets(
+      'Tray hide & restore preserves active non-Home tab while cold launch defaults to Home',
+      (tester) async {
+        setupDesktopViewport(tester);
+
+        final coordinator = _TrayPersistenceRecordingCoordinator();
+        final settings = DesktopSettingsController();
+        expect(settings.currentDestination, DesktopNavDestination.home);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: CompanionTheme.dark(),
+            home: DesktopShell(
+              controller: settings,
+              coordinator: coordinator,
+              enableSchedulePolling: false,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          find.descendant(
+            of: find.byType(DesktopNavigationRail),
+            matching: find.text('Schedule'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(settings.currentDestination, DesktopNavDestination.schedule);
+
+        // Hide to tray and restore: must keep active Schedule tab
+        await coordinator.hideToTray();
+        await coordinator.restoreAndFocusWindow();
+        await tester.pumpAndSettle();
+
+        expect(coordinator.hideCalls, 1);
+        expect(coordinator.restoreCalls, 1);
+        expect(settings.currentDestination, DesktopNavDestination.schedule);
+
+        // Fresh launch/restart instance always opens on Home by default
+        final restartedSettings = DesktopSettingsController();
+        expect(restartedSettings.currentDestination, DesktopNavDestination.home);
+
+        settings.dispose();
+        restartedSettings.dispose();
+      },
+    );
+
+    testWidgets(
+      'Global shortcuts Ctrl+1..6, Ctrl+B, Ctrl++/-/0, and slash (/) route and adjust state cleanly',
+      (tester) async {
+        setupDesktopViewport(tester);
+
+        final settings = DesktopSettingsController();
+        addTearDown(settings.dispose);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: CompanionTheme.dark(),
+            home: DesktopShell(
+              controller: settings,
+              enableSchedulePolling: false,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Ctrl+3 -> Schedule (index 2)
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.digit3);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pumpAndSettle();
+        expect(settings.currentDestination, DesktopNavDestination.schedule);
+
+        // Ctrl+B -> toggles navigation rail collapsed state
+        expect(settings.isRailCollapsed, isFalse);
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyB);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pumpAndSettle();
+        expect(settings.isRailCollapsed, isTrue);
+
+        // Ctrl+= / Ctrl+- / Ctrl+0 adjust TextSizePreset globally
+        expect(settings.textSize, TextSizePreset.medium);
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.equal);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pumpAndSettle();
+        expect(settings.textSize, TextSizePreset.large);
+
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.minus);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pumpAndSettle();
+        expect(settings.textSize, TextSizePreset.medium);
+
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.equal);
+        await tester.sendKeyEvent(LogicalKeyboardKey.digit0);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pumpAndSettle();
+        expect(settings.textSize, TextSizePreset.medium);
+
+        // Slash (/) when no TextField is focused jumps to Chat
+        await tester.sendKeyEvent(LogicalKeyboardKey.slash);
+        await tester.pumpAndSettle();
+        expect(settings.currentDestination, DesktopNavDestination.chat);
+
+        // Ctrl+1 jumps back to Home
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.digit1);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pumpAndSettle();
+        expect(settings.currentDestination, DesktopNavDestination.home);
+      },
+    );
+
+    testWidgets(
+      'GlobalAskPill renders on Home & Studio Showcase without overlapping Right Roster at 1024x640 and hides on Chat/Studio Edit',
+      (tester) async {
+        tester.view.devicePixelRatio = 1.0;
+        tester.view.physicalSize = const Size(1024, 640);
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final client = CompanionClient(
+          sessionStore: InMemoryCredentialStore('psk_test'),
+          httpClient: MockClient((req) async {
+            if (req.url.path.endsWith('/health')) {
+              return http.Response('{"status":"healthy"}', 200);
+            }
+            if (req.url.path.endsWith('/me')) {
+              return http.Response('{"id":"p1","expires_at":"2099-01-01T00:00:00Z"}', 200);
+            }
+            if (req.url.path.endsWith('/models')) {
+              return http.Response('{"provider":"llama.cpp","runtime_state":"MODEL_READY"}', 200);
+            }
+            if (req.url.path.endsWith('/characters/presets')) {
+              return http.Response('[]', 200);
+            }
+            if (req.url.path.endsWith('/characters/templates')) {
+              return http.Response(
+                jsonEncode([
+                  {
+                    'id': 'warm-companion',
+                    'template_version': 1,
+                    'name': 'Warm Companion',
+                    'summary': 'Helpful desktop companion.',
+                    'lore': '',
+                    'system_prompt': 'Be warm.',
+                    'avatar_asset': 'warm_companion_avatar',
+                    'default_preset_id': 'warm_companion',
+                    'is_neutral_fallback': false,
+                    'traits': {
+                      'warmth': 80,
+                      'teasing': 30,
+                      'guardedness': 20,
+                      'directness': 70,
+                      'expressiveness': 75,
+                      'affection': 75,
+                      'formality': 25,
+                      'verbosity': 50,
+                    },
+                    'created_at': '2026-01-01',
+                    'updated_at': '2026-01-01',
+                  }
+                ]),
+                200,
+              );
+            }
+            if (req.url.path.endsWith('/characters/neutral')) {
+              return http.Response('{"id":"neutral-assistant","name":"Neutral Assistant","system_prompt":"Be neutral.","avatar_asset":"neutral_avatar","is_neutral_fallback":true,"summary":""}', 200);
+            }
+            if (req.url.path.endsWith('/characters/instances')) {
+              return http.Response('[]', 200);
+            }
+            if (req.url.path.endsWith('/characters/active')) {
+              return http.Response('{"profile_id":"p1","is_neutral_fallback":true,"active_character_id":"neutral-assistant","active_character_instance_id":null,"neutral_fallback":{"id":"neutral-assistant","name":"Neutral Assistant","system_prompt":"Be neutral.","avatar_asset":"neutral_avatar","is_neutral_fallback":true,"summary":""}}', 200);
+            }
+            return http.Response('{}', 200);
+          }),
+        );
+        final chat = DesktopChatController(client: client);
+        await chat.checkConnection();
+        final studio = DesktopStudioController(chat: chat);
+        await studio.loadStudioCatalog();
+
+        final settings = DesktopSettingsController(
+          initialRailCollapsed: true,
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: CompanionTheme.dark(),
+            home: DesktopShell(
+              controller: settings,
+              chatController: chat,
+              studioController: studio,
+              enableSchedulePolling: false,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Visible on Home
+        expect(find.byKey(const Key('global_ask_pill')), findsOneWidget);
+
+        // Visible on Studio Showcase at 1024x640 (collapsed rail -> wide split with Right Roster)
+        settings.requestDestination(DesktopNavDestination.studio);
+        await tester.pumpAndSettle();
+        final pillFinder = find.byKey(const Key('global_ask_pill'));
+        final rosterFinder = find.byType(StudioLibraryPanel);
+        expect(pillFinder, findsOneWidget);
+        expect(rosterFinder, findsOneWidget);
+        final pillRect = tester.getRect(pillFinder);
+        final rosterRect = tester.getRect(rosterFinder);
+        expect(pillRect.right, lessThanOrEqualTo(rosterRect.left + 1.0));
+
+        // Hidden when entering Studio Edit mode
+        studio.selectTemplate(studio.templates.first);
+        studio.enterEditMode();
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('global_ask_pill')), findsNothing);
+
+        // Hidden on Chat tab
+        studio.exitEditMode();
+        settings.requestDestination(DesktopNavDestination.chat);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('global_ask_pill')), findsNothing);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        studio.dispose();
+        chat.dispose();
+        settings.dispose();
+      },
+    );
   });
+}
+
+class _TrayPersistenceRecordingCoordinator extends _RecordingCoordinator {
+  int hideCalls = 0;
+
+  @override
+  bool get isTrayAvailable => true;
+
+  @override
+  Future<bool> hideToTray() async {
+    hideCalls++;
+    return true;
+  }
 }
 
 class _RecordingCoordinator extends Fake implements DesktopLifecycleCoordinator {

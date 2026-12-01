@@ -33,7 +33,7 @@ void main(List<String> args) async {
       : await desktopSettingsStore.readAppearanceConfig();
 
   bool initialRailCollapsed = false;
-  DesktopNavDestination initialDestination = DesktopNavDestination.chat;
+  DesktopNavDestination initialDestination = DesktopNavDestination.home;
   bool initialScrollDiagnostics = false;
   Size? initialSize;
 
@@ -62,6 +62,10 @@ void main(List<String> args) async {
     }
     if (args.contains('--nav-settings')) {
       initialDestination = DesktopNavDestination.settings;
+    } else if (args.contains('--nav-chat')) {
+      initialDestination = DesktopNavDestination.chat;
+    } else if (args.contains('--nav-studio')) {
+      initialDestination = DesktopNavDestination.studio;
     }
     if (args.contains('--scroll-diagnostics')) {
       initialScrollDiagnostics = true;
@@ -240,7 +244,12 @@ class _AiCompanionDesktopAppState extends State<AiCompanionDesktopApp> {
           );
     }
 
-    _studioController = DesktopStudioController(chat: _chatController);
+    _studioController = DesktopStudioController(
+      chat: _chatController,
+      clientSettings: _isFlutterTest && widget.clientSettings == null
+          ? null
+          : _effectiveClientSettings,
+    );
     _initializeRuntime(defaultHostUrl, store);
   }
 
@@ -351,6 +360,15 @@ class _AiCompanionDesktopAppState extends State<AiCompanionDesktopApp> {
           darkTheme: CompanionTheme.dark(config: cfg),
           themeMode: cfg.themeMode,
           themeAnimationDuration: Duration.zero,
+          builder: (context, child) {
+            final mq = MediaQuery.of(context);
+            return MediaQuery(
+              data: mq.copyWith(
+                textScaler: TextScaler.linear(cfg.textSize.scaleFactor),
+              ),
+              child: child ?? const SizedBox.shrink(),
+            );
+          },
           home: DesktopShell(
             controller: _controller,
             coordinator: widget.coordinator,

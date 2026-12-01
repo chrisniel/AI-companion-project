@@ -6,6 +6,7 @@ import '../features/memory/memory_conflict_banner.dart';
 import '../features/memory/memory_filter_bar.dart';
 import '../features/memory/memory_item_card.dart';
 import '../features/memory/memory_tier_sidebar.dart';
+import '../shell/global_ask_pill.dart';
 
 /// Full Desktop Memory Control Center Screen (PC-CLIENT-009).
 class MemoryScreen extends StatefulWidget {
@@ -233,6 +234,7 @@ class _MemoryScreenState extends State<MemoryScreen> {
     }
 
     return ListView.builder(
+      padding: const EdgeInsets.only(bottom: kGlobalAskPillBottomInset),
       itemCount: controller.memories.length,
       itemBuilder: (context, index) {
         final memory = controller.memories[index];

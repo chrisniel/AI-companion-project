@@ -625,6 +625,13 @@ void WindowsShellChannel::HandleMethodCall(
       };
       dialog->SetFileTypes(static_cast<UINT>(sizeof(image_filters) / sizeof(image_filters[0])), image_filters);
       dialog->SetFileTypeIndex(1);
+    } else if (filter_preset == "studio_media") {
+      const COMDLG_FILTERSPEC studio_media_filters[] = {
+          {L"Character Media (*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.gif)", L"*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.gif"},
+          {L"All Files (*.*)", L"*.*"},
+      };
+      dialog->SetFileTypes(static_cast<UINT>(sizeof(studio_media_filters) / sizeof(studio_media_filters[0])), studio_media_filters);
+      dialog->SetFileTypeIndex(1);
     } else {
       const COMDLG_FILTERSPEC model_filters[] = {
           {L"GGUF Model Files (*.gguf)", L"*.gguf"},
