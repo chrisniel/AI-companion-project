@@ -17,7 +17,7 @@ Complete the third and final UI/UX overhaul pass for the Flutter Desktop app (`f
 ### 1.1 Approved Scope (Slices 3A–3E)
 - **Slice 3A — Settings Shell, Sidebar Cleanup, Reset Confirmation & 4-Tab Appearance:**
   - Remove `AVAILABLE` badge spam from 9/10 rows in `SettingsSidebar`; keep only a subtle muted pill for unimplemented/planned sections and soften `SettingsPlannedSection` copy.
-  - Replace the raw `TextField` in `SettingsSidebar` with `CompanionSearchField` (`Key('settings_search_field')`) and register `Ctrl+F` focus support.
+  - Replace the raw `TextField` in `SettingsSidebar` with `CompanionSearchField` (preserving `Key('settings_search_input')`) and register `Ctrl+F` focus support.
   - Organize `SettingsAppearanceSection` into **4 calm sub-tabs** (`Theme`, `Backdrop & Glass`, `Text & Layout`, `Motion & Effects`) while preserving Instant-Apply.
   - Collapse `LiveAppearancePreview` **by default** into a sleek 1-row summary bar showing live values (`Theme`, `Opacity %`, `Blur px`, `Text Size`) and a **`Show Preview` / `Hide Preview`** toggle (`Key('appearance_preview_toggle')`) that expands the interactive glass & button preview card on demand.
   - **QoL #4:** Add a **Reset Appearance** action with a confirmation dialog (`Reset Appearance?`) and a 3-second Top-Center `CompanionToastSeverity.success` toast upon reset.
@@ -29,7 +29,7 @@ Complete the third and final UI/UX overhaul pass for the Flutter Desktop app (`f
 - **Slice 3C — `ScheduleScreen` & `NotificationBacklogDrawer` (Lucide Icons, Consumer Copy, Inline Quick-Add, Subtle Success Toasts):**
   - Unify **57** Material `Icons.*` references to `LucideIcons.*` across `schedule_screen.dart` (33), `notification_backlog_drawer.dart` (8), `schedule_sidebar.dart` (7), `quiet_hours_card.dart` (5), and `schedule_edit_dialogs.dart` (4).
   - Replace robotic/placeholder empty and disconnected copy with `CompanionEmptyState` and calm consumer language.
-  - Fix remaining raw error leaks (`desktop_schedule_controller.dart` ×3, `quiet_hours_card.dart` ×1, `schedule_edit_dialogs.dart` ×1) via `formatCompanionError(...)`.
+  - Fix remaining raw error leaks (`quiet_hours_card.dart` ×1, `schedule_edit_dialogs.dart` ×1) via `formatCompanionError(...)` (`desktop_schedule_controller.dart` already delegates `_formatError` to `formatCompanionError`).
   - **QoL #1:** Add an **Inline Quick-Add Task Bar** in `Schedule > Tasks` (`Key('schedule_quick_add_field')` + `Key('schedule_quick_add_submit')`) so users can create a task in one Enter press without opening a modal.
   - **QoL #2:** Emit subtle 3-second Top-Center `CompanionToastSeverity.success` toasts via `CompanionToastScope.maybeOf(context)` on key Schedule mutations (quick-add task, task toggle/delete, quiet hours save, reminder actions).
 - **Slice 3D — `MemoryScreen` (Calm Card Hierarchy, Lucide Icons, `CompanionToggle`, Search & Clear Filters):**
@@ -38,9 +38,9 @@ Complete the third and final UI/UX overhaul pass for the Flutter Desktop app (`f
   - Upgrade `MemoryFilterBar` search to `CompanionSearchField` (`Key('memory_search_field')`) and add a **1-click Clear Filters** pill (`Key('memory_clear_filters_button')`) when search or non-default filters are active.
   - **QoL #6:** Flip `MemoryItemCard` visual hierarchy so the **memory statement text comes first**, with calm metadata underneath, reserving colored status pills only for actionable/notable states (`Needs Review`, `Conflict`, `Expires…`, and Core `★`), and replace techy tier subtitles in `MemoryTierSidebar` with plain English.
 - **Slice 3E — Global `Ctrl+F` Search Focus, `--preview-ui` Enrichment & Pass 3 Visual Evidence:**
-  - **QoL #3:** Extend `DesktopShell` and `DesktopShortcutsDialog` so `Ctrl+F` focuses the active tab's search input on **Memory** (`memory_search_field`) and **Settings** (`settings_search_field`) in addition to existing tabs.
-  - **QoL #7 (Integrated across 3A–3D):** Complete the remaining **176** Material `Icons.*` → `LucideIcons.*` unifications and **9** raw error string cleanups across Schedule, Memory, and Settings.
-  - Enrich `PreviewUiSeedBundle` (`--preview-ui` harness) with realistic Pass 3 seeded states for Settings, Schedule, and Memory, add Pass 3 captures to `frontend/flutter/apps/desktop/tool/visual_evidence_runner.dart`, and verify Light/Dark + `1024×640` `XXL (1.46×)` zero-overflow across all 6 tabs.
+  - **QoL #3:** Add a new `Ctrl+F` shortcut in `DesktopShell` (and document it in `DesktopShortcutsDialog`) that focuses the active tab's search input on **Memory** (`memory_search_field`) and **Settings** (`settings_search_input`).
+  - **QoL #7 (Integrated across 3A–3D):** Complete the remaining **176** Material `Icons.*` → `LucideIcons.*` unifications and **7** UI-facing raw error string cleanups across Schedule and Settings.
+  - Enrich `PreviewUiSeedBundle` (`frontend/flutter/apps/desktop/lib/harness/preview_ui_harness.dart`) with realistic Pass 3 seeded states for Settings, Schedule, and Memory, add Pass 3 captures to `frontend/flutter/apps/desktop/lib/harness/visual_evidence_runner.dart`, and verify Light/Dark + `1024×640` `XXL (1.46×)` zero-overflow across all 6 tabs.
 
 ### 1.2 Explicit Out-of-Scope Boundaries
 - **Zero edits** to `backend/`, database migrations, `packages/companion_api/`, `android/`, `frontend/web/`, or `pubspec.*`.
@@ -53,9 +53,9 @@ Complete the third and final UI/UX overhaul pass for the Flutter Desktop app (`f
 ## 2. Canonical Alignment & Reference Ownership
 
 - [`docs/04_Architecture/SYSTEM_BASELINE.md`](../../04_Architecture/SYSTEM_BASELINE.md): Desktop client owns presentation and local user preferences while respecting backend-authoritative state and D9 tool safety semantics.
-- [`docs/04_Architecture/01_PC_Desktop_Shell_and_Tray.md`](../../04_Architecture/01_PC_Desktop_Shell_and_Tray.md): Desktop shell navigation, keyboard shortcut dispatch (`Ctrl+F`), and `DesktopShortcutsDialog` documentation.
-- [`docs/04_Architecture/05_Voice_Mode_and_Audio_Controls.md`](../../04_Architecture/05_Voice_Mode_and_Audio_Controls.md): Consumer-readable audio/voice readiness labels without altering underlying audio pipeline contracts.
-- [`docs/04_Architecture/06_Notifications_and_Backlog_Activity.md`](../../04_Architecture/06_Notifications_and_Backlog_Activity.md): Schedule, quiet hours, and notification backlog drawer UX + toast feedback alignment.
+- [`docs/05_Design/01_PC_Desktop_Shell_and_Tray.md`](../../05_Design/01_PC_Desktop_Shell_and_Tray.md): Desktop shell navigation, keyboard shortcut dispatch (`Ctrl+F`), and `DesktopShortcutsDialog` documentation.
+- [`docs/05_Design/05_Voice_Mode_and_Audio_Controls.md`](../../05_Design/05_Voice_Mode_and_Audio_Controls.md): Consumer-readable audio/voice readiness labels without altering underlying audio pipeline contracts.
+- [`docs/05_Design/06_Notifications_and_Backlog_Activity.md`](../../05_Design/06_Notifications_and_Backlog_Activity.md): Schedule, quiet hours, and notification backlog drawer UX + toast feedback alignment.
 
 ---
 
@@ -65,9 +65,9 @@ Complete the third and final UI/UX overhaul pass for the Flutter Desktop app (`f
 | :--- | :--- | :---: | :---: | :--- |
 | **3A: Settings Shell & Appearance** | `settings_screen.dart`, `settings_sidebar.dart`, `settings_planned_section.dart`, `settings_appearance_section.dart`, `live_appearance_preview.dart` | 3 (sidebar/planned) + `0` needed in appearance (already Lucide) | 0 | Drop `AVAILABLE` spam, `CompanionSearchField`, 4 Appearance sub-tabs, collapsed-default summary bar + `Show Preview` toggle, Reset Appearance dialog + 3s toast |
 | **3B: Other 9 Settings Sections** | `settings_section.dart`, `settings_tools_section.dart`, `settings_voice_section.dart`, `settings_storage_section.dart`, `settings_runtime_section.dart`, `settings_performance_section.dart`, `settings_general_section.dart`, `settings_notifications_section.dart`, `settings_profiles_section.dart` | 96 | 5 (`general` ×1, `performance` ×1, `runtime` ×2, `storage` ×1) | Lucide icons, consumer copy, collapsible Technical Details panels, `formatCompanionError` |
-| **3C: Schedule & Notifications** | `schedule_screen.dart`, `notification_backlog_drawer.dart`, `schedule_sidebar.dart`, `quiet_hours_card.dart`, `schedule_edit_dialogs.dart`, `desktop_schedule_controller.dart` | 57 | 5 (`controller` ×3, `quiet_hours` ×1, `dialogs` ×1) | Lucide icons, `CompanionEmptyState`, consumer copy, Inline Quick-Add Task bar, 3s Top-Center success toasts, `formatCompanionError` |
+| **3C: Schedule & Notifications** | `schedule_screen.dart`, `notification_backlog_drawer.dart`, `schedule_sidebar.dart`, `quiet_hours_card.dart`, `schedule_edit_dialogs.dart` | 57 | 2 (`quiet_hours` ×1, `dialogs` ×1) | Lucide icons, `CompanionEmptyState`, consumer copy, Inline Quick-Add Task bar, 3s Top-Center success toasts, `formatCompanionError` |
 | **3D: Memory** | `memory_screen.dart`, `memory_tier_sidebar.dart`, `memory_filter_bar.dart`, `memory_item_card.dart`, `memory_conflict_banner.dart` | 20 | 0 | Lucide icons, `CompanionToggle`, `CompanionSearchField` + Clear Filters pill, text-first card hierarchy, plain-English tier subtitles |
-| **3E: Shell Shortcuts, Preview & Evidence** | `desktop_shell.dart`, `desktop_shortcuts_dialog.dart`, `preview_ui_seed.dart`, `visual_evidence_runner.dart` | 0 | 0 | `Ctrl+F` focus wiring for Memory & Settings, enriched `--preview-ui` data, Pass 3 visual capture scenarios |
+| **3E: Shell Shortcuts, Preview & Evidence** | `desktop_shell.dart`, `desktop_shortcuts_dialog.dart`, `lib/harness/preview_ui_harness.dart`, `lib/harness/visual_evidence_runner.dart` | 0 | 0 | New `Ctrl+F` focus wiring for Memory & Settings, enriched `--preview-ui` data, Pass 3 visual capture scenarios |
 
 ---
 
@@ -75,7 +75,7 @@ Complete the third and final UI/UX overhaul pass for the Flutter Desktop app (`f
 
 ### 4.1 Slice 3A — Settings Shell & 4-Tab Appearance
 1. **`SettingsSidebar` (`settings_sidebar.dart`) & `SettingsPlannedSection` (`settings_planned_section.dart`):**
-   - Replace the raw `TextField` with `CompanionSearchField` (`key: const Key('settings_search_field')`, optional `FocusNode` passed from `SettingsScreen`).
+   - Replace the raw `TextField` with `CompanionSearchField` (preserving `key: const Key('settings_search_input')`, optional `FocusNode` passed from `SettingsScreen`).
    - Remove the green `AVAILABLE` pill (`_buildStatusBadge`) from implemented sections; keep only a muted `Coming Soon` / `Planned` indicator for planned sections (`SettingsPlannedSection` rewritten with calm consumer wording instead of `PLANNED • M5+` / `Architecture Status`).
    - Replace remaining Material `Icons.*` in `settings_sidebar.dart` (3) and `settings_planned_section.dart` (1) with `LucideIcons.*`.
 2. **`LiveAppearancePreview` (`live_appearance_preview.dart`):**
@@ -101,7 +101,7 @@ Complete the third and final UI/UX overhaul pass for the Flutter Desktop app (`f
 
 ### 4.3 Slice 3C — `ScheduleScreen` & `NotificationBacklogDrawer`
 1. **Icon & Copy Polish:** Replace all 57 Material `Icons.*` with `LucideIcons.*`; adopt `CompanionEmptyState` for empty schedules/reminders/notifications; soften robotic status banners.
-2. **Error Sanitization:** Route all 5 raw error spots (`desktop_schedule_controller.dart` ×3, `quiet_hours_card.dart` ×1, `schedule_edit_dialogs.dart` ×1) through `formatCompanionError(...)`.
+2. **Error Sanitization:** Route both remaining UI-facing raw error spots (`quiet_hours_card.dart` ×1, `schedule_edit_dialogs.dart` ×1) through `formatCompanionError(...)`.
 3. **Inline Quick-Add Task Bar (QoL #1):** Add a compact inline bar at the top of `Schedule > Tasks` with `TextField` (`Key('schedule_quick_add_field')`, placeholder e.g. `"Add a task and press Enter..."`) and submit button (`Key('schedule_quick_add_submit')`) wired to the existing task creation controller method.
 4. **Subtle Success Toasts (QoL #2):** Trigger 3-second Top-Center `CompanionToastSeverity.success` toasts via `CompanionToastScope.maybeOf(context)` on quick-add, task completion/delete, and quiet-hours save.
 
@@ -112,8 +112,8 @@ Complete the third and final UI/UX overhaul pass for the Flutter Desktop app (`f
 4. **Plain-English Tier Subtitles:** Update `MemoryTierSidebar` subtitles (`Knowledge & Profile`, `Long-Term Memories`, `Short-Term Context`) to warm consumer descriptions.
 
 ### 4.5 Slice 3E — `Ctrl+F` Shortcuts, `--preview-ui` & Visual Evidence
-1. **`Ctrl+F` Search Focus (QoL #3):** Wire `FocusNode` callbacks from `MemoryScreen` (`memory_search_field`) and `SettingsScreen` (`settings_search_field`) into `DesktopShell` and document them in `DesktopShortcutsDialog`.
-2. **`--preview-ui` & `visual_evidence_runner.dart`:** Enrich `PreviewUiSeedBundle` so Settings, Schedule, and Memory render realistic Pass 3 states in `--preview-ui` mode, and add Pass 3 screenshot captures (Light/Dark + `1024×640` `XXL (1.46×)`).
+1. **`Ctrl+F` Search Focus (QoL #3):** Add a new `Ctrl+F` shortcut handler in `DesktopShell` that wires `FocusNode` callbacks from `MemoryScreen` (`memory_search_field`) and `SettingsScreen` (`settings_search_input`), and document it in `DesktopShortcutsDialog`.
+2. **`--preview-ui` & `visual_evidence_runner.dart`:** Enrich `PreviewUiSeedBundle` (`frontend/flutter/apps/desktop/lib/harness/preview_ui_harness.dart`) so Settings, Schedule, and Memory render realistic Pass 3 states in `--preview-ui` mode, and add Pass 3 screenshot captures in `frontend/flutter/apps/desktop/lib/harness/visual_evidence_runner.dart` (Light/Dark + `1024×640` `XXL (1.46×)`).
 
 ---
 
@@ -132,6 +132,7 @@ Complete the third and final UI/UX overhaul pass for the Flutter Desktop app (`f
 - **Toast Animation Safeguard:** Any widget test inside `DesktopShell` that triggers a 3s toast activates `_ToastCard`'s `AnimationController.reverse()`. Tests verifying mid-flight toast visibility MUST use `await tester.pump(const Duration(milliseconds: 150))` and MUST NOT call `pumpAndSettle()` (which advances past 3s and auto-dismisses the toast).
 - **Existing Test Alignment:**
   - `desktop_appearance_parity_test.dart`: Update test steps to tap `Key('appearance_preview_toggle')` before asserting `'Click to Press'` / `'Pressed State Active'`, and tap the corresponding 4 Appearance sub-tabs (`Theme`, `Backdrop & Glass`, `Text & Layout`, `Motion & Effects`) before asserting controls inside each tab.
+  - `desktop_settings_revamp_test.dart`: Preserve `Key('settings_search_input')` and update any planned/unavailable section copy assertions if wording is softened.
   - `memory_screen_test.dart`: Preserve semantic state labels/test keys while aligning assertions with the text-first `MemoryItemCard` layout and `CompanionToggle`.
 - **Automated Verification Commands (Phase 2):**
   ```powershell
@@ -139,7 +140,7 @@ Complete the third and final UI/UX overhaul pass for the Flutter Desktop app (`f
   flutter test
   ```
 - **Visual Evidence Gate (Phase 2/3):**
-  - Run `visual_evidence_runner.dart` across Pass 3 Settings, Schedule, and Memory screens at `1280×800` (Light & Dark) and `1024×640` with `XXL (1.46×)` text scale, confirming zero `RenderFlex` overflow errors.
+  - Run `flutter test test/visual_evidence_test.dart` (invoking `lib/harness/visual_evidence_runner.dart`) or `flutter run -d windows -t lib/harness/visual_evidence_runner.dart` across Pass 3 Settings, Schedule, and Memory screens at `1280×800` (Light & Dark) and `1024×640` with `XXL (1.46×)` text scale, confirming zero `RenderFlex` overflow errors.
 
 ---
 
