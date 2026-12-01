@@ -311,6 +311,8 @@ void main() {
 
       await tester.tap(find.byKey(const Key('settings_nav_runtime')));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('runtime_tab_connection')));
+      await tester.pumpAndSettle();
 
       final urlFinder = find.byKey(const Key('runtime_host_url_input'));
       expect(urlFinder, findsOneWidget);

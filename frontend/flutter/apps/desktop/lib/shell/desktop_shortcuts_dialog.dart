@@ -23,6 +23,7 @@ class _DesktopShortcutsDialog extends StatelessWidget {
   static const _navigationShortcuts = <_ShortcutItem>[
     _ShortcutItem('Switch Workspaces', 'Ctrl + 1–6'),
     _ShortcutItem('Jump to Ask Chat', '/'),
+    _ShortcutItem('Focus Search (Memory / Settings)', 'Ctrl + F'),
     _ShortcutItem('New Conversation', 'Ctrl + N'),
     _ShortcutItem('Collapse / Expand Sidebar', 'Ctrl + B'),
     _ShortcutItem('Chat History Drawer', 'Ctrl + H'),

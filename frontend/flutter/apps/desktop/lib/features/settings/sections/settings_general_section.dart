@@ -33,6 +33,7 @@ class _SettingsGeneralSectionState extends State<SettingsGeneralSection> {
   AutostartStatusOut? _autostartStatus;
   bool _isLoadingAutostart = false;
   bool _isUpdatingAutostart = false;
+  bool _technicalDetailsExpanded = false;
   String? _autostartMessage;
 
   @override
@@ -301,29 +302,47 @@ class _SettingsGeneralSectionState extends State<SettingsGeneralSection> {
               ),
               if (autostart?.command != null) ...[
                 const SizedBox(height: CompanionSpacing.xs),
-                ExpansionTile(
-                  tilePadding: EdgeInsets.zero,
-                  childrenPadding: const EdgeInsets.only(bottom: 4),
-                  title: Text(
-                    'Technical Details',
-                    style: CompanionTypography.caption.copyWith(
-                      color: ext?.textSecondary,
-                      fontWeight: FontWeight.w600,
+                InkWell(
+                  borderRadius: BorderRadius.circular(CompanionRadius.sm),
+                  onTap: () => setState(
+                    () => _technicalDetailsExpanded = !_technicalDetailsExpanded,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Row(
+                      children: [
+                        Text(
+                          'Technical Details',
+                          style: CompanionTypography.caption.copyWith(
+                            color: ext?.textSecondary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const Spacer(),
+                        Icon(
+                          _technicalDetailsExpanded
+                              ? LucideIcons.chevronUp
+                              : LucideIcons.chevronDown,
+                          size: 15,
+                          color: ext?.textMuted,
+                        ),
+                      ],
                     ),
                   ),
-                  children: [
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: SelectableText(
-                        'Startup command: ${autostart!.command}',
-                        style: CompanionTypography.caption.copyWith(
-                          color: ext?.textMuted,
-                          fontFamily: 'monospace',
-                        ),
+                ),
+                if (_technicalDetailsExpanded) ...[
+                  const SizedBox(height: 4),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: SelectableText(
+                      'Startup command: ${autostart!.command}',
+                      style: CompanionTypography.caption.copyWith(
+                        color: ext?.textMuted,
+                        fontFamily: 'monospace',
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ],
               if (_autostartMessage != null) ...[
                 const SizedBox(height: CompanionSpacing.xs),

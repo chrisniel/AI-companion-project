@@ -183,7 +183,7 @@ class ProfileAccessCard extends StatelessWidget {
                         ),
                       ),
                       if (isDefault)
-                        CompanionBadge(
+                        const CompanionBadge(
                           label: 'Personal / Default',
                           variant: CompanionBadgeVariant.accent,
                           size: CompanionBadgeSize.sm,

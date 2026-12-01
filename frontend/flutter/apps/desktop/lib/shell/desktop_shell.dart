@@ -115,6 +115,8 @@ class _DesktopShellState extends State<DesktopShell> {
   String? _lastShownChatError;
   late DesktopNavDestination _lastDestination;
   final CompanionToastController _toastController = CompanionToastController();
+  final FocusNode _memorySearchFocusNode = FocusNode();
+  final FocusNode _settingsSearchFocusNode = FocusNode();
   final ValueNotifier<ResourcePolicyStatusOut?> _resourcePolicyNotifier =
       ValueNotifier<ResourcePolicyStatusOut?>(null);
 
@@ -794,6 +796,19 @@ class _DesktopShellState extends State<DesktopShell> {
         unawaited(_jumpToAskChat(createNewConversation: true));
         return true;
       }
+      if (event.logicalKey == LogicalKeyboardKey.keyF) {
+        final dest = widget.controller.currentDestination;
+        if (dest == DesktopNavDestination.memory &&
+            _memorySearchFocusNode.canRequestFocus) {
+          _memorySearchFocusNode.requestFocus();
+          return true;
+        }
+        if (dest == DesktopNavDestination.settings &&
+            _settingsSearchFocusNode.canRequestFocus) {
+          _settingsSearchFocusNode.requestFocus();
+          return true;
+        }
+      }
       if (event.logicalKey == LogicalKeyboardKey.equal ||
           event.logicalKey == LogicalKeyboardKey.add ||
           event.logicalKey == LogicalKeyboardKey.numpadAdd) {
@@ -939,6 +954,8 @@ class _DesktopShellState extends State<DesktopShell> {
     widget.chatController?.removeListener(_handleChatErrorToast);
     _toolPolicyController?.removeListener(_handleToolPolicyChange);
     _toastController.dispose();
+    _memorySearchFocusNode.dispose();
+    _settingsSearchFocusNode.dispose();
     if (_ownsStudioController) {
       _studioController?.dispose();
     }
@@ -1447,6 +1464,7 @@ class _DesktopShellState extends State<DesktopShell> {
         return MemoryScreen(
           key: const ValueKey('memory_screen'),
           controller: _memoryController,
+          searchFocusNode: _memorySearchFocusNode,
         );
       case DesktopNavDestination.studio:
         final studio = _studioController;
@@ -1479,6 +1497,7 @@ class _DesktopShellState extends State<DesktopShell> {
           shellAdapter: widget.shellAdapter ?? const WindowsShellAdapter(),
           resourceStatusListenable: _resourcePolicyNotifier,
           onResourcePolicyChanged: _syncTrayFromResourcePolicy,
+          searchFocusNode: _settingsSearchFocusNode,
         );
     }
   }

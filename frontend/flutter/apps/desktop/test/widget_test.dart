@@ -66,7 +66,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Close & Startup Settings...'));
     await tester.pumpAndSettle();
-    expect(find.text('System Tray: Active (Close-to-Tray Active)'), findsOneWidget);
+    expect(find.text('System Tray: Active (closing the window minimizes to tray)'), findsOneWidget);
 
     // Tap "Minimize to System Tray" from Rail power menu
     await tester.tap(find.byKey(const Key('rail_power_menu_button')));
@@ -127,7 +127,7 @@ void main() {
     // Check General & Lifecycle section reports tray unavailability without duplicate buttons
     await tester.tap(find.byKey(const Key('settings_nav_general')));
     await tester.pumpAndSettle();
-    expect(find.text('System Tray: Unavailable (Close Exits App)'), findsOneWidget);
+    expect(find.text('System Tray: Unavailable (closing the window exits the app)'), findsOneWidget);
     expect(find.text('Hide to Tray'), findsNothing);
     expect(find.text('Exit Companion'), findsNothing);
 

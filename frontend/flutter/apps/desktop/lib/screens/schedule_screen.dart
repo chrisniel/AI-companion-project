@@ -1420,12 +1420,14 @@ class ScheduleScreen extends StatelessWidget {
     required String subtitle,
   }) {
     return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 400),
-        child: CompanionEmptyState(
-          icon: Icon(icon),
-          title: title,
-          description: subtitle,
+      child: SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 400),
+          child: CompanionEmptyState(
+            icon: Icon(icon),
+            title: title,
+            description: subtitle,
+          ),
         ),
       ),
     );

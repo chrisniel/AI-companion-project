@@ -61,7 +61,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Incomplete Shutdown'), findsOneWidget);
-      expect(find.textContaining('quiescence deadline'), findsOneWidget);
+      expect(find.textContaining('Background saves or active replies'), findsOneWidget);
 
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();

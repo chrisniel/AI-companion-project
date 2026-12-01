@@ -184,12 +184,14 @@ void main() {
         await tester.tap(find.text('Settings'));
         await tester.pumpAndSettle();
 
-        await tester.tap(find.byKey(const Key('settings_nav_storage')));
+        await tester.tap(find.byKey(const Key('settings_nav_health')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('settings_subtab_storage')));
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
         expect(find.text('Storage Diagnostics'), findsOneWidget);
-        expect(find.text('Client Fail-Closed Inspection'), findsOneWidget);
+        expect(find.text('Local Path Check'), findsOneWidget);
         expect(find.text('Bootstrap Locator'), findsOneWidget);
         expect(find.text('Default Storage Root (DATA)'), findsOneWidget);
         expect(find.text('Application Install (APP_INSTALL)'), findsOneWidget);
@@ -221,7 +223,9 @@ void main() {
         expect(find.byKey(const Key('rail_power_menu_button')), findsOneWidget);
         expect(find.text('Appearance & Theme'), findsOneWidget);
 
-        await tester.tap(find.byKey(const Key('settings_nav_storage')));
+        await tester.tap(find.byKey(const Key('settings_nav_health')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('settings_subtab_storage')));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         expect(find.text('Storage Diagnostics'), findsOneWidget);
@@ -232,6 +236,8 @@ void main() {
         expect(find.text('Window & Tray Lifecycle'), findsOneWidget);
 
         await tester.tap(find.byKey(const Key('settings_nav_runtime')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('runtime_tab_connection')));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         expect(find.text('Runtime Connection & Pairing'), findsOneWidget);

@@ -1535,7 +1535,7 @@ void main() {
       expect(find.text('Search past conversations...'), findsOneWidget);
 
       // Close button exists in drawer
-      final closeBtn = find.byIcon(Icons.close_rounded);
+      final closeBtn = find.byIcon(LucideIcons.x);
       expect(closeBtn, findsOneWidget);
 
       // Tap close button
