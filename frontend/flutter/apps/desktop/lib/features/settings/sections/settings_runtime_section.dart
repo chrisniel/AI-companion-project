@@ -803,8 +803,8 @@ class _SettingsRuntimeSectionState extends State<SettingsRuntimeSection> {
             ? '${updatedStatus.contextSize} ctx'
             : '${updatedStatus.contextSize} ctx (${updatedStatus.requestedContextMode})';
         _modelActionMessage = updatedStatus.modelLoaded
-            ? 'Performance updated (${updatedStatus.requestedProfile.toUpperCase()} Â· $ctxLabel).'
-            : 'Performance updated (${updatedStatus.requestedProfile.toUpperCase()} Â· $ctxLabel). Click Load Model to apply.';
+            ? 'Performance updated (${updatedStatus.requestedProfile.toUpperCase()} · $ctxLabel).'
+            : 'Performance updated (${updatedStatus.requestedProfile.toUpperCase()} · $ctxLabel). Click Load Model to apply.';
       });
       widget.chatController?.updateModelStatus(updatedStatus);
     } catch (e) {
@@ -1110,8 +1110,8 @@ class _SettingsRuntimeSectionState extends State<SettingsRuntimeSection> {
                           borderRadius: CompanionRadius.borderSm,
                         ),
                         child: Text(
-                          '${status!.hostGpuName ?? 'GPU'} Â· ${status.hostVramGb!.toStringAsFixed(0)} GB VRAM'
-                          '${status.hostRamGb != null ? ' Â· ${status.hostRamGb!.toStringAsFixed(0)} GB RAM' : ''}',
+                          '${status!.hostGpuName ?? 'GPU'} · ${status.hostVramGb!.toStringAsFixed(0)} GB VRAM'
+                          '${status.hostRamGb != null ? ' · ${status.hostRamGb!.toStringAsFixed(0)} GB RAM' : ''}',
                           style: CompanionTypography.caption.copyWith(
                             color: ext?.accent,
                             fontWeight: FontWeight.w600,
@@ -1154,9 +1154,9 @@ class _SettingsRuntimeSectionState extends State<SettingsRuntimeSection> {
                         const SizedBox(height: 2),
                         Text(
                           'Profile: ${(status.appliedProfile ?? status.requestedProfile).toUpperCase()} '
-                          'Â· ${status.appliedContextSize ?? status.contextSize} ctx '
-                          'Â· ${status.appliedGpuLayers ?? status.gpuLayers} GPU layers '
-                          'Â· Vision ${(status.appliedMmprojOffload ?? status.requestedMmprojOffload) ? 'GPU' : 'CPU'}',
+                          '· ${status.appliedContextSize ?? status.contextSize} ctx '
+                          '· ${status.appliedGpuLayers ?? status.gpuLayers} GPU layers '
+                          '· Vision ${(status.appliedMmprojOffload ?? status.requestedMmprojOffload) ? 'GPU' : 'CPU'}',
                           style: CompanionTypography.caption.copyWith(
                             color: ext?.textMuted,
                             fontSize: 11,
@@ -1195,9 +1195,9 @@ class _SettingsRuntimeSectionState extends State<SettingsRuntimeSection> {
             runSpacing: CompanionSpacing.xs,
             children: [
               for (final option in const [
-                ('eco', 'Eco Â· 2K ctx Â· Low VRAM / CPU'),
-                ('balanced', 'Balanced Â· 4K ctx Â· GPU'),
-                ('maximum', 'Maximum Â· 8K ctx Â· High VRAM'),
+                ('eco', 'Eco · 2K ctx · Low VRAM / CPU'),
+                ('balanced', 'Balanced · 4K ctx · GPU'),
+                ('maximum', 'Maximum · 8K ctx · High VRAM'),
               ])
                 ChoiceChip(
                   key: Key('profile_chip_${option.$1}'),
@@ -1514,7 +1514,7 @@ class _SettingsRuntimeSectionState extends State<SettingsRuntimeSection> {
                               }
                               if (cand.expectsVisionProjector) {
                                 return _buildInfoChip(
-                                  'Vision model â€” mmproj missing',
+                                  'Vision model — mmproj missing',
                                   ext,
                                 );
                               }
@@ -1855,7 +1855,7 @@ class _SettingsRuntimeSectionState extends State<SettingsRuntimeSection> {
           if (subtitleParts.isNotEmpty) ...[
             const SizedBox(height: 2),
             Text(
-              subtitleParts.join(' Â· '),
+              subtitleParts.join(' · '),
               style: CompanionTypography.caption
                   .copyWith(color: ext?.textSecondary),
               overflow: TextOverflow.ellipsis,
@@ -2057,7 +2057,7 @@ class _SettingsRuntimeSectionState extends State<SettingsRuntimeSection> {
         ],
         const SizedBox(height: CompanionSpacing.sm),
         Text(
-          'Lifecycle Invariant: Closing the window (Ã—) hides to system tray and leaves the background runtime running. Exiting Companion performs authenticated cooperative shutdown of the host runtime.',
+          'Lifecycle Invariant: Closing the window (×) hides to system tray and leaves the background runtime running. Exiting Companion performs authenticated cooperative shutdown of the host runtime.',
           style: CompanionTypography.caption.copyWith(
             color: ext?.textMuted,
             fontStyle: FontStyle.italic,
@@ -2480,7 +2480,7 @@ class _SettingsRuntimeSectionState extends State<SettingsRuntimeSection> {
     return [
       ContextOptionAssessmentOut(
         mode: 'profile',
-        label: 'Auto (${p[0].toUpperCase()}${p.substring(1)} Â· $autoK)',
+        label: 'Auto (${p[0].toUpperCase()}${p.substring(1)} · $autoK)',
         contextTokens: autoTok,
         estimatedVramGb: 3.0,
         status: 'good_fit',
@@ -2584,7 +2584,7 @@ class _SettingsRuntimeSectionState extends State<SettingsRuntimeSection> {
     String statusBadge(ContextOptionAssessmentOut opt) {
       if (opt.exceedsModelMax) return 'Exceeds Model Max';
       if (opt.status == 'blocked') return 'Overflow Risk';
-      if (opt.status == 'tight') return 'Tight Â· Slower';
+      if (opt.status == 'tight') return 'Tight · Slower';
       return 'Good Fit';
     }
 
@@ -2606,7 +2606,7 @@ class _SettingsRuntimeSectionState extends State<SettingsRuntimeSection> {
                 Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
-                    '${opt.label} â€” ${statusBadge(opt)}',
+                    '${opt.label} — ${statusBadge(opt)}',
                     style: CompanionTypography.bodySmall
                         .copyWith(color: ext?.textPrimary),
                     overflow: TextOverflow.ellipsis,
@@ -2675,7 +2675,7 @@ class _SettingsRuntimeSectionState extends State<SettingsRuntimeSection> {
           const SizedBox(width: CompanionSpacing.sm),
           Flexible(
             child: Text(
-              'Allow larger experimental memory window (may slow down on â‰¤ 8 GB GPUs)',
+              'Allow larger experimental memory window (may slow down on ≤ 8 GB GPUs)',
               style: CompanionTypography.caption
                   .copyWith(color: ext?.textSecondary),
             ),
@@ -2760,7 +2760,7 @@ class _SettingsRuntimeSectionState extends State<SettingsRuntimeSection> {
               : (opt.status == 'tight' ? 'Tight' : 'Overflow'));
       parts.add('${modeKey.toUpperCase()}: $shortTag');
     }
-    return parts.isEmpty ? null : 'CTX Fit â€” ${parts.join(' Â· ')}';
+    return parts.isEmpty ? null : 'CTX Fit — ${parts.join(' · ')}';
   }
 
   Widget _buildInfoChip(

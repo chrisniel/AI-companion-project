@@ -20,31 +20,31 @@ class ScheduleSidebar extends StatelessWidget {
       _SectionNavItem(
         section: ScheduleSection.tasks,
         label: 'Tasks',
-        icon: Icons.check_circle_outline_rounded,
+        icon: LucideIcons.circleCheck,
         count: controller.tasks.length,
       ),
       _SectionNavItem(
         section: ScheduleSection.reminders,
         label: 'Reminders',
-        icon: Icons.notifications_active_outlined,
+        icon: LucideIcons.bellRing,
         count: controller.reminders.length,
       ),
       _SectionNavItem(
         section: ScheduleSection.alarms,
         label: 'Alarms',
-        icon: Icons.alarm_rounded,
+        icon: LucideIcons.alarmClock,
         count: controller.alarms.length,
       ),
       _SectionNavItem(
         section: ScheduleSection.routines,
         label: 'Routines',
-        icon: Icons.repeat_rounded,
+        icon: LucideIcons.repeat,
         count: controller.routines.length,
       ),
       _SectionNavItem(
         section: ScheduleSection.notifications,
         label: 'Notifications',
-        icon: Icons.inbox_rounded,
+        icon: LucideIcons.inbox,
         count: controller.unreadCount,
         highlightBadge: controller.unreadCount > 0 || controller.missedCount > 0,
       ),
@@ -91,8 +91,8 @@ class ScheduleSidebar extends StatelessWidget {
               children: [
                 Icon(
                   controller.quietHours.quietHoursEnabled
-                      ? Icons.bedtime_rounded
-                      : Icons.bedtime_off_outlined,
+                      ? LucideIcons.moon
+                      : LucideIcons.moon,
                   size: 15,
                   color: controller.quietHours.quietHoursEnabled
                       ? (ext?.accent ?? CompanionColors.lightAccent)

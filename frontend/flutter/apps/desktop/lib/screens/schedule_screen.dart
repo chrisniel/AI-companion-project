@@ -1,3 +1,4 @@
+import 'package:companion_api/companion_api.dart';
 import 'package:companion_design/companion_design.dart';
 import 'package:flutter/material.dart';
 
@@ -40,6 +41,44 @@ String _formatRecurrenceDays(List<int> days) {
       .where((d) => d >= 0 && d < _kWeekdayShort.length)
       .map((d) => _kWeekdayShort[d])
       .join(', ');
+}
+
+String _formatScheduleStatus(String status) {
+  return switch (status.toLowerCase()) {
+    'suppressed_quiet_hours' => 'Quiet Hours',
+    'missed_catchup' => 'Missed',
+    'acknowledged' => 'Done',
+    'completed' => 'Completed',
+    'dismissed' => 'Dismissed',
+    'delivered' => 'Delivered',
+    'pending' => 'Pending',
+    'scheduled' => 'Scheduled',
+    'unread' => 'Unread',
+    'fired' => 'Triggered',
+    'ringing' => 'Ringing',
+    'armed' => 'Armed',
+    'snoozed' => 'Snoozed',
+    _ => status.replaceAll('_', ' ').toUpperCase(),
+  };
+}
+
+String _formatSourceType(String sourceType) {
+  return switch (sourceType.toLowerCase()) {
+    'task_reminder' => 'Task Reminder',
+    'routine' => 'Check-In Routine',
+    'alarm' => 'Alarm',
+    'reminder' => 'Reminder',
+    _ => sourceType.replaceAll('_', ' '),
+  };
+}
+
+String _formatDeliveryPolicy(String policy) {
+  return switch (policy.toLowerCase()) {
+    'quiet_hours_suppressed' => 'Silenced by Quiet Hours',
+    'bypass_quiet_hours' => 'Always Alert',
+    'normal' => 'Standard',
+    _ => policy.replaceAll('_', ' '),
+  };
 }
 
 /// Primary Schedule & Routines workspace for PC V1 (Option 2A 5-section layout).
@@ -141,7 +180,7 @@ class ScheduleScreen extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.calendar_month_rounded, size: 44, color: ext?.accent),
+                Icon(LucideIcons.calendar, size: 44, color: ext?.accent),
                 const SizedBox(height: CompanionSpacing.md),
                 Text(
                   'Schedule & Routines',
@@ -160,7 +199,7 @@ class ScheduleScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: CompanionSpacing.sm),
                 Text(
-                  'No active schedule controller is attached to this desktop shell.',
+                  'Connect to the local AI engine to manage your tasks, reminders, and routines.',
                   style: CompanionTypography.bodyMedium.copyWith(
                     color: ext?.textSecondary,
                   ),
@@ -170,7 +209,7 @@ class ScheduleScreen extends StatelessWidget {
                   const SizedBox(height: CompanionSpacing.lg),
                   FilledButton.icon(
                     onPressed: onNavigateToSettings,
-                    icon: const Icon(Icons.settings_rounded, size: 16),
+                    icon: const Icon(LucideIcons.settings, size: 16),
                     label: const Text('Open Settings'),
                   ),
                 ],
@@ -194,7 +233,7 @@ class ScheduleScreen extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.cloud_off_rounded, size: 44, color: ext?.textMuted),
+              Icon(LucideIcons.cloudOff, size: 44, color: ext?.textMuted),
               const SizedBox(height: CompanionSpacing.md),
               Text(
                 'Connect & Select Profile to Manage Schedule',
@@ -215,7 +254,7 @@ class ScheduleScreen extends StatelessWidget {
                 const SizedBox(height: CompanionSpacing.lg),
                 FilledButton.icon(
                   onPressed: onNavigateToSettings,
-                  icon: const Icon(Icons.settings_rounded, size: 16),
+                  icon: const Icon(LucideIcons.settings, size: 16),
                   label: const Text('Open Connection & Profile Settings'),
                 ),
               ],
@@ -289,7 +328,7 @@ class ScheduleScreen extends StatelessWidget {
                       ctrl.isLoading)
                   ? null
                   : ctrl.refreshAll,
-              icon: const Icon(Icons.refresh_rounded, size: 16),
+              icon: const Icon(LucideIcons.refreshCw, size: 16),
               label: const Text('Refresh'),
             ),
             if (canCreate)
@@ -298,7 +337,7 @@ class ScheduleScreen extends StatelessWidget {
                 onPressed: ctrl.isMutating
                     ? null
                     : () => _openCreateDialog(context, ctrl),
-                icon: const Icon(Icons.add_rounded, size: 18),
+                icon: const Icon(LucideIcons.plus, size: 18),
                 label: Text(createLabel),
               ),
           ],
@@ -325,7 +364,7 @@ class ScheduleScreen extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(Icons.error_outline_rounded, size: 18, color: danger),
+          Icon(LucideIcons.circleAlert, size: 18, color: danger),
           const SizedBox(width: CompanionSpacing.sm),
           Expanded(
             child: Text(
@@ -421,6 +460,10 @@ class ScheduleScreen extends StatelessWidget {
           ],
         ),
         const SizedBox(height: CompanionSpacing.md),
+        if (!ctrl.showTrashTasks) ...[
+          _InlineQuickAddTaskBar(ctrl: ctrl),
+          const SizedBox(height: CompanionSpacing.md),
+        ],
         Expanded(
           child: ctrl.showTrashTasks
               ? _buildTrashList(ctrl, ext)
@@ -438,7 +481,7 @@ class ScheduleScreen extends StatelessWidget {
     if (ctrl.tasks.isEmpty) {
       return _buildEmptyState(
         ext,
-        icon: Icons.task_alt_rounded,
+        icon: LucideIcons.circleCheck,
         title: 'No active tasks yet',
         subtitle: 'Create a task with an optional due date and reminder trigger.',
       );
@@ -475,7 +518,16 @@ class ScheduleScreen extends StatelessWidget {
                     value: isCompleted,
                     onChanged: ctrl.isMutating
                         ? null
-                        : (_) => ctrl.toggleTaskCompletion(task),
+                        : (_) async {
+                            final ok = await ctrl.toggleTaskCompletion(task);
+                            if (ok && context.mounted) {
+                              CompanionToastScope.maybeOf(context)?.show(
+                                title: isCompleted ? 'Task reopened' : 'Task completed',
+                                message: task.title,
+                                severity: CompanionToastSeverity.success,
+                              );
+                            }
+                          },
                   ),
                   Expanded(
                     child: Text(
@@ -517,13 +569,13 @@ class ScheduleScreen extends StatelessWidget {
                   children: [
                     if (task.dueDate != null)
                       _MetaChip(
-                        icon: Icons.event_outlined,
+                        icon: LucideIcons.calendar,
                         text: 'Due ${_formatLocalDateTime(task.dueDate)}',
                         ext: ext,
                       ),
                     if (task.reminderAt != null)
                       _MetaChip(
-                        icon: Icons.notifications_active_outlined,
+                        icon: LucideIcons.bellRing,
                         text: 'Reminder ${_formatLocalDateTime(task.reminderAt)}',
                         ext: ext,
                       ),
@@ -545,7 +597,7 @@ class ScheduleScreen extends StatelessWidget {
                               controller: ctrl,
                               existing: task,
                             ),
-                    icon: const Icon(Icons.edit_outlined, size: 16),
+                    icon: const Icon(LucideIcons.pencil, size: 16),
                     label: const Text('Edit'),
                   ),
                   TextButton.icon(
@@ -554,7 +606,7 @@ class ScheduleScreen extends StatelessWidget {
                         ? null
                         : () => ctrl.deleteTask(task.id),
                     icon: Icon(
-                      Icons.delete_outline_rounded,
+                      LucideIcons.trash2,
                       size: 16,
                       color: ext?.danger ?? CompanionColors.danger,
                     ),
@@ -579,7 +631,7 @@ class ScheduleScreen extends StatelessWidget {
     if (ctrl.trashTasks.isEmpty) {
       return _buildEmptyState(
         ext,
-        icon: Icons.delete_sweep_outlined,
+        icon: LucideIcons.trash2,
         title: 'Trash is empty',
         subtitle: 'Deleted tasks stay recoverable for 30 days.',
       );
@@ -629,7 +681,7 @@ class ScheduleScreen extends StatelessWidget {
                     onPressed: ctrl.isMutating
                         ? null
                         : () => ctrl.restoreTask(item.id),
-                    icon: const Icon(Icons.restore_from_trash_rounded, size: 16),
+                    icon: const Icon(LucideIcons.rotateCcw, size: 16),
                     label: const Text('Restore'),
                   ),
                   TextButton.icon(
@@ -638,7 +690,7 @@ class ScheduleScreen extends StatelessWidget {
                         ? null
                         : () => ctrl.permanentDeleteTask(item.id),
                     icon: Icon(
-                      Icons.delete_forever_outlined,
+                      LucideIcons.trash,
                       size: 16,
                       color: ext?.danger ?? CompanionColors.danger,
                     ),
@@ -677,7 +729,7 @@ class ScheduleScreen extends StatelessWidget {
           child: ctrl.reminders.isEmpty
               ? _buildEmptyState(
                   ext,
-                  icon: Icons.notifications_active_outlined,
+                  icon: LucideIcons.bellRing,
                   title: 'No reminders scheduled',
                   subtitle: 'Create standalone reminders or attach reminders to tasks.',
                 )
@@ -739,14 +791,14 @@ class ScheduleScreen extends StatelessWidget {
                             runSpacing: CompanionSpacing.xs,
                             children: [
                               _MetaChip(
-                                icon: Icons.schedule_rounded,
+                                icon: LucideIcons.clock,
                                 text:
                                     '${_formatLocalDateTime(r.scheduledAt)} (${r.timezone})',
                                 ext: ext,
                               ),
                               if (r.snoozedUntil != null)
                                 _MetaChip(
-                                  icon: Icons.snooze_rounded,
+                                  icon: LucideIcons.alarmClockOff,
                                   text:
                                       'Snoozed until ${_formatLocalDateTime(r.snoozedUntil)}',
                                   ext: ext,
@@ -805,7 +857,7 @@ class ScheduleScreen extends StatelessWidget {
                                           controller: ctrl,
                                           existing: r,
                                         ),
-                                icon: const Icon(Icons.edit_outlined, size: 16),
+                                icon: const Icon(LucideIcons.pencil, size: 16),
                                 label: const Text('Edit'),
                               ),
                               TextButton.icon(
@@ -813,7 +865,7 @@ class ScheduleScreen extends StatelessWidget {
                                     ? null
                                     : () => ctrl.deleteReminder(r.id),
                                 icon: Icon(
-                                  Icons.delete_outline_rounded,
+                                  LucideIcons.trash2,
                                   size: 16,
                                   color: ext?.danger ?? CompanionColors.danger,
                                 ),
@@ -857,7 +909,7 @@ class ScheduleScreen extends StatelessWidget {
           child: ctrl.alarms.isEmpty
               ? _buildEmptyState(
                   ext,
-                  icon: Icons.alarm_rounded,
+                  icon: LucideIcons.alarmClock,
                   title: 'No alarms configured',
                   subtitle:
                       'Alarms bypass quiet hours by default and trigger prominent Windows Action Center alerts.',
@@ -908,25 +960,24 @@ class ScheduleScreen extends StatelessWidget {
                                 color: statusColor,
                               ),
                               const SizedBox(width: CompanionSpacing.sm),
-                              Switch(
+                              CompanionToggle(
                                 key: Key('alarm_enable_switch_${a.id}'),
                                 value: a.enabled,
-                                onChanged: ctrl.isMutating
-                                    ? null
-                                    : (v) => ctrl.toggleAlarmEnabled(a, v),
+                                disabled: ctrl.isMutating,
+                                onChanged: (v) => ctrl.toggleAlarmEnabled(a, v),
                               ),
                             ],
                           ),
                           const SizedBox(height: 4),
                           _MetaChip(
-                            icon: Icons.alarm_on_rounded,
+                            icon: LucideIcons.alarmClockCheck,
                             text: scheduleSummary,
                             ext: ext,
                           ),
                           if (a.snoozedUntil != null) ...[
                             const SizedBox(height: 4),
                             _MetaChip(
-                              icon: Icons.snooze_rounded,
+                              icon: LucideIcons.alarmClockOff,
                               text:
                                   'Snoozed until ${_formatLocalDateTime(a.snoozedUntil)}',
                               ext: ext,
@@ -968,7 +1019,7 @@ class ScheduleScreen extends StatelessWidget {
                                           controller: ctrl,
                                           existing: a,
                                         ),
-                                icon: const Icon(Icons.edit_outlined, size: 16),
+                                icon: const Icon(LucideIcons.pencil, size: 16),
                                 label: const Text('Edit'),
                               ),
                               TextButton.icon(
@@ -976,7 +1027,7 @@ class ScheduleScreen extends StatelessWidget {
                                     ? null
                                     : () => ctrl.deleteAlarm(a.id),
                                 icon: Icon(
-                                  Icons.delete_outline_rounded,
+                                  LucideIcons.trash2,
                                   size: 16,
                                   color: ext?.danger ?? CompanionColors.danger,
                                 ),
@@ -1017,7 +1068,7 @@ class ScheduleScreen extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          'Routines dispatch deterministic check-in messages on schedule without autonomous model/tool execution.',
+          'Routines send scheduled check-in messages automatically at the times you choose.',
           style: CompanionTypography.caption.copyWith(color: ext?.textMuted),
         ),
         const SizedBox(height: CompanionSpacing.md),
@@ -1025,7 +1076,7 @@ class ScheduleScreen extends StatelessWidget {
           child: ctrl.routines.isEmpty
               ? _buildEmptyState(
                   ext,
-                  icon: Icons.repeat_rounded,
+                  icon: LucideIcons.repeat,
                   title: 'No check-in routines yet',
                   subtitle:
                       'Create a recurring morning or evening check-in routine.',
@@ -1065,12 +1116,11 @@ class ScheduleScreen extends StatelessWidget {
                                         CompanionColors.lightTextMuted),
                               ),
                               const SizedBox(width: CompanionSpacing.sm),
-                              Switch(
+                              CompanionToggle(
                                 key: Key('routine_enable_switch_${r.id}'),
                                 value: r.enabled,
-                                onChanged: ctrl.isMutating
-                                    ? null
-                                    : (v) => ctrl.toggleRoutineEnabled(r, v),
+                                disabled: ctrl.isMutating,
+                                onChanged: (v) => ctrl.toggleRoutineEnabled(r, v),
                               ),
                             ],
                           ),
@@ -1080,14 +1130,14 @@ class ScheduleScreen extends StatelessWidget {
                             runSpacing: CompanionSpacing.xs,
                             children: [
                               _MetaChip(
-                                icon: Icons.repeat_rounded,
+                                icon: LucideIcons.repeat,
                                 text:
                                     '${formatHhMm12h(r.timeOfDay)} · ${_formatRecurrenceDays(r.recurrenceDays)} (${r.timezone})',
                                 ext: ext,
                               ),
                               if (r.nextRunAt != null)
                                 _MetaChip(
-                                  icon: Icons.upcoming_outlined,
+                                  icon: LucideIcons.calendarClock,
                                   text:
                                       'Next: ${_formatLocalDateTime(r.nextRunAt)}',
                                   ext: ext,
@@ -1122,7 +1172,7 @@ class ScheduleScreen extends StatelessWidget {
                                 onPressed: ctrl.isMutating
                                     ? null
                                     : () => ctrl.runRoutineNow(r.id),
-                                icon: const Icon(Icons.play_arrow_rounded, size: 16),
+                                icon: const Icon(LucideIcons.play, size: 16),
                                 label: const Text('Run Now'),
                               ),
                               TextButton.icon(
@@ -1133,7 +1183,7 @@ class ScheduleScreen extends StatelessWidget {
                                           controller: ctrl,
                                           existing: r,
                                         ),
-                                icon: const Icon(Icons.edit_outlined, size: 16),
+                                icon: const Icon(LucideIcons.pencil, size: 16),
                                 label: const Text('Edit'),
                               ),
                               TextButton.icon(
@@ -1141,7 +1191,7 @@ class ScheduleScreen extends StatelessWidget {
                                     ? null
                                     : () => ctrl.deleteRoutine(r.id),
                                 icon: Icon(
-                                  Icons.delete_outline_rounded,
+                                  LucideIcons.trash2,
                                   size: 16,
                                   color: ext?.danger ?? CompanionColors.danger,
                                 ),
@@ -1211,7 +1261,7 @@ class ScheduleScreen extends StatelessWidget {
                     key: const Key('notifications_mark_all_read_button'),
                     onPressed:
                         ctrl.isMutating ? null : ctrl.markAllNotificationsRead,
-                    icon: const Icon(Icons.done_all_rounded, size: 16),
+                    icon: const Icon(LucideIcons.checkCheck, size: 16),
                     label: const Text('Mark All Read'),
                   ),
               ],
@@ -1245,7 +1295,7 @@ class ScheduleScreen extends StatelessWidget {
           child: items.isEmpty
               ? _buildEmptyState(
                   ext,
-                  icon: Icons.notifications_none_rounded,
+                  icon: LucideIcons.bell,
                   title: 'No notification events',
                   subtitle:
                       'Triggered reminders, alarms, check-in routines, and suppressed Quiet Hours alerts appear here.',
@@ -1284,7 +1334,7 @@ class ScheduleScreen extends StatelessWidget {
                                 ),
                               ),
                               _StatusPill(
-                                label: ev.status.toUpperCase(),
+                                label: _formatScheduleStatus(ev.status),
                                 color: statusColor,
                               ),
                             ],
@@ -1300,7 +1350,7 @@ class ScheduleScreen extends StatelessWidget {
                           ],
                           const SizedBox(height: 6),
                           Text(
-                            '${ev.sourceType} · ${ev.deliveryPolicy} · ${_formatLocalDateTime(ev.triggeredAt)}',
+                            '${_formatSourceType(ev.sourceType)} · ${_formatDeliveryPolicy(ev.deliveryPolicy)} · ${_formatLocalDateTime(ev.triggeredAt)}',
                             style: CompanionTypography.caption.copyWith(
                               color: ext?.textMuted,
                             ),
@@ -1372,27 +1422,10 @@ class ScheduleScreen extends StatelessWidget {
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 400),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 40, color: ext?.textMuted),
-            const SizedBox(height: CompanionSpacing.sm),
-            Text(
-              title,
-              style: CompanionTypography.titleMedium.copyWith(
-                color: ext?.textPrimary,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: CompanionSpacing.xs),
-            Text(
-              subtitle,
-              style: CompanionTypography.bodySmall.copyWith(
-                color: ext?.textSecondary,
-              ),
-              textAlign: TextAlign.center,
-            ),
-          ],
+        child: CompanionEmptyState(
+          icon: Icon(icon),
+          title: title,
+          description: subtitle,
         ),
       ),
     );
@@ -1466,6 +1499,88 @@ class _MetaChip extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _InlineQuickAddTaskBar extends StatefulWidget {
+  const _InlineQuickAddTaskBar({required this.ctrl});
+
+  final DesktopScheduleController ctrl;
+
+  @override
+  State<_InlineQuickAddTaskBar> createState() => _InlineQuickAddTaskBarState();
+}
+
+class _InlineQuickAddTaskBarState extends State<_InlineQuickAddTaskBar> {
+  final TextEditingController _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final title = _controller.text.trim();
+    if (title.isEmpty || widget.ctrl.isMutating) return;
+    final ok = await widget.ctrl.createTask(TaskCreate(title: title));
+    if (!mounted) return;
+    if (ok) {
+      _controller.clear();
+      CompanionToastScope.maybeOf(context)?.show(
+        title: 'Task added',
+        message: title,
+        severity: CompanionToastSeverity.success,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ext = Theme.of(context).extension<CompanionThemeExtension>();
+
+    return NeumorphicSurface(
+      surfaceType: NeumorphicSurfaceType.recessed,
+      borderRadius: CompanionRadius.borderMd,
+      padding: const EdgeInsets.symmetric(
+        horizontal: CompanionSpacing.md,
+        vertical: 6,
+      ),
+      child: Row(
+        children: [
+          Icon(LucideIcons.plus, size: 16, color: ext?.accent),
+          const SizedBox(width: CompanionSpacing.sm),
+          Expanded(
+            child: TextField(
+              key: const Key('schedule_quick_add_field'),
+              controller: _controller,
+              enabled: !widget.ctrl.isMutating,
+              style: CompanionTypography.bodySmall.copyWith(
+                color: ext?.textPrimary,
+              ),
+              decoration: InputDecoration(
+                hintText: 'Quick-add a task and press Enter...',
+                hintStyle: CompanionTypography.bodySmall.copyWith(
+                  color: ext?.textMuted,
+                ),
+                border: InputBorder.none,
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(vertical: 6),
+              ),
+              onSubmitted: (_) => _submit(),
+            ),
+          ),
+          const SizedBox(width: CompanionSpacing.xs),
+          CompanionButton(
+            key: const Key('schedule_quick_add_submit'),
+            size: CompanionButtonSize.sm,
+            variant: CompanionButtonVariant.secondary,
+            onPressed: widget.ctrl.isMutating ? null : _submit,
+            child: const Text('Add'),
+          ),
+        ],
+      ),
     );
   }
 }

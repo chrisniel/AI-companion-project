@@ -277,7 +277,7 @@ class _StudioInspectorPanelState extends State<StudioInspectorPanel> {
             ),
             child: Row(
               children: [
-                Icon(Icons.warning_amber_rounded, size: 16, color: ext?.warning),
+                Icon(LucideIcons.triangleAlert, size: 16, color: ext?.warning),
                 const SizedBox(width: 8.0),
                 Expanded(
                   child: Text(
@@ -327,7 +327,7 @@ class _StudioInspectorPanelState extends State<StudioInspectorPanel> {
             children: [
               Row(
                 children: [
-                  Icon(Icons.shield_outlined, size: 24, color: ext?.accent),
+                  Icon(LucideIcons.shield, size: 24, color: ext?.accent),
                   const SizedBox(width: 10.0),
                   Expanded(
                     child: Text(
@@ -343,7 +343,7 @@ class _StudioInspectorPanelState extends State<StudioInspectorPanel> {
               ),
               const SizedBox(height: 10.0),
               Text(
-                'Neutral Assistant is the immutable system fallback. It operates strictly under DEFAULT_PERSONA with zero personality modulation or trait bias.',
+                'Neutral Assistant is the built-in default persona with a balanced, unstyled tone.',
                 style: CompanionTypography.bodyMedium.copyWith(color: ext?.textSecondary),
               ),
               const SizedBox(height: 12.0),
@@ -381,14 +381,14 @@ class _StudioInspectorPanelState extends State<StudioInspectorPanel> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.history_toggle_off_rounded, size: 20, color: ext?.textSecondary),
+                Icon(LucideIcons.archive, size: 20, color: ext?.textSecondary),
                 const SizedBox(width: 8.0),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Legacy Placeholder (Read-Only)',
+                        'Archived Legacy Character (Read-Only)',
                         style: CompanionTypography.bodyMedium.copyWith(
                           color: ext?.textPrimary,
                           fontWeight: FontWeight.w600,
@@ -396,7 +396,7 @@ class _StudioInspectorPanelState extends State<StudioInspectorPanel> {
                       ),
                       const SizedBox(height: 4.0),
                       Text(
-                        'This character was created prior to continuous trait modulation and is preserved for historical conversation continuity. Continuous personality sliders, activation, and editing are disabled for legacy placeholders.',
+                        'This earlier character is preserved so you can read past conversations, but its personality sliders and editing are disabled.',
                         style: CompanionTypography.caption.copyWith(color: ext?.textSecondary),
                       ),
                     ],
@@ -432,7 +432,7 @@ class _StudioInspectorPanelState extends State<StudioInspectorPanel> {
             children: [
               Row(
                 children: [
-                  Icon(Icons.auto_awesome_rounded, size: 16, color: ext?.accent),
+                  Icon(LucideIcons.sparkles, size: 16, color: ext?.accent),
                   const SizedBox(width: 6.0),
                   Expanded(
                     child: Text(
@@ -457,7 +457,7 @@ class _StudioInspectorPanelState extends State<StudioInspectorPanel> {
                 _buildBadgeRow('Guard', summary.autonomyGuardText, isWarning: true),
               const SizedBox(height: 6.0),
               Text(
-                'Illustrative local preview of slider tendencies. Authoritative prompt modulation is compiled by the local Python runtime during chat turns.',
+                'Preview of how these traits shape tone and style during chat.',
                 style: CompanionTypography.caption.copyWith(color: ext?.textSecondary, fontSize: 10),
               ),
             ],
@@ -774,7 +774,7 @@ class _StudioInspectorPanelState extends State<StudioInspectorPanel> {
                     onPressed: canPreview
                         ? () => voiceCtrl.previewVoice(selectedVoiceId)
                         : null,
-                    icon: const Icon(Icons.volume_up_rounded),
+                    icon: const Icon(LucideIcons.volume2),
                   ),
                 ),
               ),

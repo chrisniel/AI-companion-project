@@ -313,13 +313,11 @@ class ScheduleEditDialogs {
                   ],
                   if (reminderMode != _TaskReminderMode.none) ...[
                     const SizedBox(height: CompanionSpacing.xs),
-                    SwitchListTile(
-                      key: const Key('task_dialog_center_popup_switch'),
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Center Pop-Up Alert'),
-                      subtitle: const Text(
-                        'Show a centered pop-up card when due; turn off for a compact top banner.',
-                      ),
+                    _ToggleTileRow(
+                      toggleKey: const Key('task_dialog_center_popup_switch'),
+                      title: 'Center Pop-Up Alert',
+                      subtitle:
+                          'Show a centered pop-up card when due; turn off for a compact top banner.',
                       value: reminderCenterPopup,
                       onChanged: (v) =>
                           setModalState(() => reminderCenterPopup = v),
@@ -561,20 +559,17 @@ class ScheduleEditDialogs {
                         setModalState(() => timezone = v),
                   ),
                   const SizedBox(height: CompanionSpacing.xs),
-                  SwitchListTile(
-                    key: const Key('reminder_dialog_center_popup_switch'),
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Center Pop-Up Alert'),
-                    subtitle: const Text(
-                      'Show a centered pop-up card when due; turn off for a compact top banner.',
-                    ),
+                  _ToggleTileRow(
+                    toggleKey: const Key('reminder_dialog_center_popup_switch'),
+                    title: 'Center Pop-Up Alert',
+                    subtitle:
+                        'Show a centered pop-up card when due; turn off for a compact top banner.',
                     value: centerPopup,
                     onChanged: (v) => setModalState(() => centerPopup = v),
                   ),
                   const SizedBox(height: CompanionSpacing.xs),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Bypass Quiet Hours'),
+                  _ToggleTileRow(
+                    title: 'Bypass Quiet Hours',
                     value: bypassQuietHours,
                     onChanged: (v) => setModalState(() => bypassQuietHours = v),
                   ),
@@ -878,12 +873,10 @@ class ScheduleEditDialogs {
                         setModalState(() => timezone = v),
                   ),
                   const SizedBox(height: CompanionSpacing.xs),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Bypass Quiet Hours (Recommended)'),
-                    subtitle: const Text(
-                      'Alarms bypass quiet hours by default to ensure wakefulness.',
-                    ),
+                  _ToggleTileRow(
+                    title: 'Bypass Quiet Hours (Recommended)',
+                    subtitle:
+                        'Alarms bypass quiet hours by default to ensure wakefulness.',
                     value: bypassQuietHours,
                     onChanged: (v) => setModalState(() => bypassQuietHours = v),
                   ),
@@ -1041,7 +1034,7 @@ class ScheduleEditDialogs {
                     key: const Key('routine_dialog_message_field'),
                     controller: fallbackCtrl,
                     decoration: const InputDecoration(
-                      labelText: 'Deterministic Check-In Message',
+                      labelText: 'Check-In Message',
                       border: OutlineInputBorder(),
                     ),
                     maxLines: 2,
@@ -1154,9 +1147,8 @@ class ScheduleEditDialogs {
                         setModalState(() => timezone = v),
                   ),
                   const SizedBox(height: CompanionSpacing.xs),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Bypass Quiet Hours'),
+                  _ToggleTileRow(
+                    title: 'Bypass Quiet Hours',
                     value: bypassQuietHours,
                     onChanged: (v) => setModalState(() => bypassQuietHours = v),
                   ),
@@ -1186,7 +1178,7 @@ class ScheduleEditDialogs {
                       if (title.isEmpty || fallback.isEmpty) {
                         setModalState(
                           () => validationError =
-                              'Title and deterministic check-in message are required.',
+                              'Title and check-in message are required.',
                         );
                         return;
                       }
@@ -1308,7 +1300,7 @@ class _TimePillPickerButton extends StatelessWidget {
         ),
         alignment: Alignment.centerLeft,
       ),
-      icon: Icon(Icons.access_time_rounded, size: 18, color: ext?.accent),
+      icon: Icon(LucideIcons.clock, size: 18, color: ext?.accent),
       label: Text(
         formatTimeOfDay12h(time.hour, time.minute),
         style: CompanionTypography.titleMedium.copyWith(
@@ -1376,7 +1368,7 @@ class _DateTimePickerRow extends StatelessWidget {
                 ),
               );
             },
-            icon: const Icon(Icons.calendar_today_outlined, size: 16),
+            icon: const Icon(LucideIcons.calendar, size: 16),
             label: Text(dateText, overflow: TextOverflow.ellipsis),
           ),
         ),
@@ -1401,7 +1393,7 @@ class _DateTimePickerRow extends StatelessWidget {
                 ),
               );
             },
-            icon: const Icon(Icons.schedule_rounded, size: 16),
+            icon: const Icon(LucideIcons.clock, size: 16),
             label: Text(timeText, overflow: TextOverflow.ellipsis),
           ),
         ),
@@ -1437,7 +1429,7 @@ class _AdvancedTimezonePicker extends StatelessWidget {
       children: [
         Row(
           children: [
-            Icon(Icons.public_rounded, size: 15, color: ext?.textMuted),
+            Icon(LucideIcons.globe, size: 15, color: ext?.textMuted),
             const SizedBox(width: CompanionSpacing.xs),
             Expanded(
               child: Text(
@@ -1474,6 +1466,64 @@ class _AdvancedTimezonePicker extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+class _ToggleTileRow extends StatelessWidget {
+  const _ToggleTileRow({
+    this.toggleKey,
+    required this.title,
+    this.subtitle,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final Key? toggleKey;
+  final String title;
+  final String? subtitle;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final ext = Theme.of(context).extension<CompanionThemeExtension>();
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: CompanionTypography.bodyMedium.copyWith(
+                    color: ext?.textPrimary,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                if (subtitle != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle!,
+                    style: CompanionTypography.caption.copyWith(
+                      color: ext?.textSecondary,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: CompanionSpacing.md),
+          CompanionToggle(
+            key: toggleKey,
+            value: value,
+            onChanged: onChanged,
+          ),
+        ],
+      ),
     );
   }
 }

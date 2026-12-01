@@ -134,7 +134,7 @@ class StudioLibraryPanel extends StatelessWidget {
                 const SizedBox(height: 14.0),
 
                 // 2. SYSTEM FALLBACK
-                _buildSectionHeader(context, 'System Fallback'),
+                _buildSectionHeader(context, 'Built-in Default'),
                 const SizedBox(height: 6.0),
                 _buildItemCard(
                   context: context,

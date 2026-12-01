@@ -56,7 +56,7 @@ class NotificationBacklogDrawer extends StatelessWidget {
                   Row(
                     children: [
                       Icon(
-                        Icons.notifications_rounded,
+                        LucideIcons.bell,
                         size: 20,
                         color: ext?.accent,
                       ),
@@ -73,7 +73,7 @@ class NotificationBacklogDrawer extends StatelessWidget {
                       IconButton(
                         key: const Key('backlog_drawer_close_button'),
                         tooltip: 'Close Notification Center',
-                        icon: const Icon(Icons.close_rounded, size: 18),
+                        icon: const Icon(LucideIcons.x, size: 18),
                         onPressed: onClose,
                       ),
                     ],
@@ -114,7 +114,7 @@ class NotificationBacklogDrawer extends StatelessWidget {
                           onPressed: controller.isMutating
                               ? null
                               : controller.markAllNotificationsRead,
-                          icon: const Icon(Icons.done_all_rounded, size: 16),
+                          icon: const Icon(LucideIcons.checkCheck, size: 16),
                           label: const Text('Mark All Read'),
                         ),
                       if (onOpenHistory != null)
@@ -124,7 +124,7 @@ class NotificationBacklogDrawer extends StatelessWidget {
                             onClose();
                             onOpenHistory?.call();
                           },
-                          icon: const Icon(Icons.history_rounded, size: 16),
+                          icon: const Icon(LucideIcons.history, size: 16),
                           label: const Text('History'),
                         ),
                     ],
@@ -146,7 +146,7 @@ class NotificationBacklogDrawer extends StatelessWidget {
                       child: Row(
                         children: [
                           Icon(
-                            Icons.history_toggle_off_rounded,
+                            LucideIcons.history,
                             size: 18,
                             color: ext?.warning ?? CompanionColors.warning,
                           ),
@@ -226,10 +226,10 @@ class NotificationBacklogDrawer extends StatelessWidget {
             children: [
               Icon(
                 isUrgent
-                    ? Icons.alarm_on_rounded
+                    ? LucideIcons.alarmClockCheck
                     : isRoutine
-                        ? Icons.auto_awesome_outlined
-                        : Icons.notifications_none_rounded,
+                        ? LucideIcons.sparkles
+                        : LucideIcons.bell,
                 size: 16,
                 color: statusColor,
               ),
@@ -250,7 +250,7 @@ class NotificationBacklogDrawer extends StatelessWidget {
                   borderRadius: CompanionRadius.borderSm,
                 ),
                 child: Text(
-                  event.status.toUpperCase(),
+                  _formatDrawerStatus(event.status),
                   style: CompanionTypography.caption.copyWith(
                     color: statusColor,
                     fontWeight: FontWeight.w700,
@@ -277,7 +277,7 @@ class NotificationBacklogDrawer extends StatelessWidget {
                   ? '${formatDateTime12h(triggeredLocal)} · '
                   : '';
               return Text(
-                '$whenLabel${event.sourceType} · ${event.deliveryPolicy}',
+                '$whenLabel${_formatDrawerSource(event.sourceType)} · ${_formatDrawerPolicy(event.deliveryPolicy)}',
                 style: CompanionTypography.caption.copyWith(
                   color: ext?.textMuted,
                 ),
@@ -347,5 +347,37 @@ class NotificationBacklogDrawer extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  static String _formatDrawerStatus(String status) {
+    return switch (status.toLowerCase()) {
+      'suppressed_quiet_hours' => 'Quiet Hours',
+      'missed_catchup' => 'Missed',
+      'acknowledged' => 'Done',
+      'dismissed' => 'Dismissed',
+      'delivered' => 'Delivered',
+      'pending' => 'Pending',
+      'unread' => 'Unread',
+      _ => status.replaceAll('_', ' ').toUpperCase(),
+    };
+  }
+
+  static String _formatDrawerSource(String sourceType) {
+    return switch (sourceType.toLowerCase()) {
+      'task_reminder' => 'Task Reminder',
+      'routine' => 'Check-In Routine',
+      'alarm' => 'Alarm',
+      'reminder' => 'Reminder',
+      _ => sourceType.replaceAll('_', ' '),
+    };
+  }
+
+  static String _formatDrawerPolicy(String policy) {
+    return switch (policy.toLowerCase()) {
+      'quiet_hours_suppressed' => 'Silenced by Quiet Hours',
+      'bypass_quiet_hours' => 'Always Alert',
+      'normal' => 'Standard',
+      _ => policy.replaceAll('_', ' '),
+    };
   }
 }

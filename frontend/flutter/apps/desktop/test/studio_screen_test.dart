@@ -663,7 +663,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Notice banner is displayed
-      expect(find.text('Legacy Placeholder (Read-Only)'), findsOneWidget);
+      expect(find.text('Archived Legacy Character (Read-Only)'), findsOneWidget);
 
       // Save button says Read-Only and is disabled
       final readOnlyBtn = find.widgetWithText(NeumorphicButton, 'Read-Only');

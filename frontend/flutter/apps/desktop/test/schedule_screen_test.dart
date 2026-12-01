@@ -646,12 +646,7 @@ void main() {
           const Offset(0, -300),
         );
         await tester.pumpAndSettle();
-        await tester.tap(
-          find.descendant(
-            of: remCenterSwitch,
-            matching: find.byType(Switch),
-          ),
-        );
+        await tester.tap(remCenterSwitch);
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('reminder_dialog_save_button')));
         await tester.pumpAndSettle();

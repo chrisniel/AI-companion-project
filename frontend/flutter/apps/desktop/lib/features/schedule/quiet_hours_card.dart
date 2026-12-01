@@ -2,6 +2,7 @@ import 'package:companion_api/companion_api.dart';
 import 'package:companion_design/companion_design.dart';
 import 'package:flutter/material.dart';
 
+import '../../shell/companion_toast_overlay.dart';
 import 'desktop_schedule_controller.dart';
 
 /// Shared helper to launch Flutter's TimePicker consistently in 12-hour AM/PM mode.
@@ -211,6 +212,15 @@ class _QuietHoursSettingsCardState extends State<QuietHoursSettingsCard> {
         _qhIsError = true;
       }
     });
+    if (ok && mounted) {
+      CompanionToastScope.maybeOf(context)?.show(
+        title: 'Quiet hours updated',
+        message: _qhEnabled
+            ? '${formatHhMm12h(_toWireHhMm(_qhStartTime))} – ${formatHhMm12h(_toWireHhMm(_qhEndTime))}'
+            : 'Quiet hours turned off',
+        severity: CompanionToastSeverity.success,
+      );
+    }
   }
 
   @override
@@ -246,7 +256,7 @@ class _QuietHoursSettingsCardState extends State<QuietHoursSettingsCard> {
                     child: Row(
                       children: [
                         Icon(
-                          Icons.bedtime_outlined,
+                          LucideIcons.moon,
                           size: 20,
                           color: ext?.accent,
                         ),
@@ -310,7 +320,7 @@ class _QuietHoursSettingsCardState extends State<QuietHoursSettingsCard> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Suppress routine check-ins and non-bypass reminders during quiet windows.',
+                          'Pause routine check-ins and standard reminders during quiet hours.',
                           style: CompanionTypography.bodySmall.copyWith(
                             color: ext?.textSecondary,
                           ),
@@ -319,12 +329,11 @@ class _QuietHoursSettingsCardState extends State<QuietHoursSettingsCard> {
                     ),
                   ),
                   const SizedBox(width: CompanionSpacing.md),
-                  Switch(
+                  CompanionToggle(
                     key: const Key('quiet_hours_enabled_switch'),
                     value: _qhEnabled,
-                    onChanged: canEdit && !_qhSaving
-                        ? (v) => setState(() => _qhEnabled = v)
-                        : null,
+                    disabled: !(canEdit && !_qhSaving),
+                    onChanged: (v) => setState(() => _qhEnabled = v),
                   ),
                 ],
               ),
@@ -357,11 +366,11 @@ class _QuietHoursSettingsCardState extends State<QuietHoursSettingsCard> {
                   OutlinedButton.icon(
                     key: const Key('test_alert_sound_button'),
                     onPressed: _testingSound ? null : _playTestSound,
-                    icon: const Icon(Icons.volume_up_outlined, size: 16),
+                    icon: const Icon(LucideIcons.volume2, size: 16),
                     label: Text(_testingSound ? 'Playing...' : 'Test Sound'),
                   ),
                   const SizedBox(width: CompanionSpacing.sm),
-                  Switch(
+                  CompanionToggle(
                     key: const Key('alert_sound_enabled_switch'),
                     value: widget.controller.alertSoundEnabled,
                     onChanged: widget.controller.setAlertSoundEnabled,
@@ -397,7 +406,7 @@ class _QuietHoursSettingsCardState extends State<QuietHoursSettingsCard> {
               const SizedBox(height: CompanionSpacing.md),
               Row(
                 children: [
-                  Icon(Icons.public_rounded, size: 16, color: ext?.textMuted),
+                  Icon(LucideIcons.globe, size: 16, color: ext?.textMuted),
                   const SizedBox(width: CompanionSpacing.xs),
                   Expanded(
                     child: Text(
@@ -482,7 +491,7 @@ class _QuietHoursSettingsCardState extends State<QuietHoursSettingsCard> {
                           height: 14,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Icon(Icons.save_outlined, size: 16),
+                      : const Icon(LucideIcons.save, size: 16),
                   label: Text(_qhSaving ? 'Saving...' : 'Save Quiet Hours'),
                 ),
               ),
@@ -519,7 +528,7 @@ class _TimePickerTile extends StatelessWidget {
         decoration: InputDecoration(
           labelText: label,
           border: const OutlineInputBorder(),
-          suffixIcon: const Icon(Icons.schedule_rounded, size: 18),
+          suffixIcon: const Icon(LucideIcons.clock, size: 18),
         ),
         child: Text(
           value,

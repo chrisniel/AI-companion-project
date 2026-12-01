@@ -462,7 +462,7 @@ class DesktopStudioController extends ChangeNotifier {
       return CharacterStageVisualSpec(
         avatarAsset: _neutral?.avatarAsset ?? 'avatar_neutral',
         displayName: _neutral?.name ?? 'Neutral Assistant',
-        badgeText: isNeutralActive ? 'Active in Chat' : 'System Fallback',
+        badgeText: isNeutralActive ? 'Active in Chat' : 'Built-in Default',
         voiceLabel: 'Profile Default',
         styleSummary: 'Impartial & Unmodulated · 2D Portrait',
         isEditing: false,
@@ -1049,7 +1049,7 @@ class DesktopStudioController extends ChangeNotifier {
     if (_isMutating) return false;
     final inst = _instances.where((i) => i.id == instanceId).firstOrNull;
     if (inst?.isLegacyPlaceholder == true) {
-      _error = 'Legacy placeholders cannot be activated.';
+      _error = 'Archived legacy characters cannot be activated.';
       _notify();
       return false;
     }
@@ -1083,7 +1083,7 @@ class DesktopStudioController extends ChangeNotifier {
         _handleAuthorizationLoss();
         return false;
       }
-      _error = 'Failed to activate character: $e';
+      _error = 'Failed to activate character: ${formatCompanionError(e)}';
       _notify();
       return false;
     }
@@ -1121,7 +1121,7 @@ class DesktopStudioController extends ChangeNotifier {
         _handleAuthorizationLoss();
         return false;
       }
-      _error = 'Failed to reset to neutral: $e';
+      _error = 'Failed to reset to neutral: ${formatCompanionError(e)}';
       _notify();
       return false;
     }
@@ -1131,7 +1131,7 @@ class DesktopStudioController extends ChangeNotifier {
     if (_isMutating) return false;
     final inst = _instances.where((i) => i.id == instanceId).firstOrNull;
     if (inst?.isLegacyPlaceholder == true) {
-      _error = 'Legacy placeholders cannot be archived.';
+      _error = 'Archived legacy characters cannot be archived.';
       _notify();
       return false;
     }
@@ -1184,7 +1184,7 @@ class DesktopStudioController extends ChangeNotifier {
         _handleAuthorizationLoss();
         return false;
       }
-      _error = 'Failed to archive character: $e';
+      _error = 'Failed to archive character: ${formatCompanionError(e)}';
       _notify();
       return false;
     }
