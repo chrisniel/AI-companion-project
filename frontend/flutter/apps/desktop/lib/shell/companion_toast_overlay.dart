@@ -22,6 +22,7 @@ class CompanionToastEntry {
     required this.duration,
     this.actionLabel,
     this.onAction,
+    this.onDismissed,
   });
 
   final String id;
@@ -31,6 +32,7 @@ class CompanionToastEntry {
   final Duration duration;
   final String? actionLabel;
   final VoidCallback? onAction;
+  final VoidCallback? onDismissed;
 }
 
 class _ToastTimerState {
@@ -44,6 +46,7 @@ class _ToastTimerState {
   int? startedAtEpochMs;
   Timer? timer;
   bool paused = false;
+  bool notifiedDismissed = false;
 }
 
 /// Manages a bounded stack (up to 3) of auto-dismissing, pause-on-hover toasts.
@@ -61,11 +64,10 @@ class CompanionToastController extends ChangeNotifier {
     switch (severity) {
       case CompanionToastSeverity.info:
       case CompanionToastSeverity.success:
-        return const Duration(seconds: 4);
+        return const Duration(seconds: 3);
       case CompanionToastSeverity.warning:
-        return const Duration(seconds: 6);
       case CompanionToastSeverity.error:
-        return const Duration(seconds: 7);
+        return const Duration(seconds: 4);
     }
   }
 
@@ -76,6 +78,7 @@ class CompanionToastController extends ChangeNotifier {
     Duration? duration,
     String? actionLabel,
     VoidCallback? onAction,
+    VoidCallback? onDismissed,
   }) {
     if (_disposed) return '';
     final normalizedMsg = message.trim();
@@ -89,6 +92,7 @@ class CompanionToastController extends ChangeNotifier {
     while (_items.length >= maxVisibleToasts) {
       final oldest = _items.removeAt(0);
       oldest.timer?.cancel();
+      _notifyDismissedOnce(oldest);
     }
 
     final id = 'toast_${_nextId++}';
@@ -101,6 +105,7 @@ class CompanionToastController extends ChangeNotifier {
       duration: effectiveDuration,
       actionLabel: actionLabel,
       onAction: onAction,
+      onDismissed: onDismissed,
     );
     final state = _ToastTimerState(
       entry: entry,
@@ -110,6 +115,12 @@ class CompanionToastController extends ChangeNotifier {
     _armTimer(state);
     notifyListeners();
     return id;
+  }
+
+  void _notifyDismissedOnce(_ToastTimerState state) {
+    if (state.notifiedDismissed) return;
+    state.notifiedDismissed = true;
+    state.entry.onDismissed?.call();
   }
 
   void _armTimer(_ToastTimerState state) {
@@ -137,7 +148,7 @@ class CompanionToastController extends ChangeNotifier {
     if (state.startedAtEpochMs != null) {
       final elapsed =
           DateTime.now().millisecondsSinceEpoch - state.startedAtEpochMs!;
-      state.remainingMs = (state.remainingMs - elapsed).clamp(500, 60000);
+      state.remainingMs = (state.remainingMs - elapsed).clamp(300, 60000);
     }
     state.startedAtEpochMs = null;
   }
@@ -156,6 +167,7 @@ class CompanionToastController extends ChangeNotifier {
     if (idx < 0) return;
     final removed = _items.removeAt(idx);
     removed.timer?.cancel();
+    _notifyDismissedOnce(removed);
     if (!_disposed) {
       notifyListeners();
     }
@@ -187,16 +199,16 @@ class CompanionToastScope extends InheritedNotifier<CompanionToastController> {
   }
 }
 
-/// Floating bottom-right glass stack rendering [CompanionToastController] items.
+/// Floating top-center glass stack rendering [CompanionToastController] items.
 class CompanionToastOverlay extends StatelessWidget {
   const CompanionToastOverlay({
     super.key,
     required this.controller,
-    this.bottomOffset = 20.0,
+    this.topOffset = 16.0,
   });
 
   final CompanionToastController controller;
-  final double bottomOffset;
+  final double topOffset;
 
   @override
   Widget build(BuildContext context) {
@@ -209,23 +221,28 @@ class CompanionToastOverlay extends StatelessWidget {
           return const SizedBox.shrink();
         }
         return Positioned(
-          right: 20.0,
-          bottom: bottomOffset,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 400),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                for (var i = 0; i < items.length; i++) ...[
-                  if (i > 0) const SizedBox(height: CompanionSpacing.sm),
-                  _ToastCard(
-                    entry: items[i],
-                    ext: ext,
-                    controller: controller,
-                  ),
+          top: topOffset,
+          left: 16.0,
+          right: 16.0,
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var i = 0; i < items.length; i++) ...[
+                    if (i > 0) const SizedBox(height: CompanionSpacing.sm),
+                    _ToastCard(
+                      key: ValueKey<String>(items[i].id),
+                      entry: items[i],
+                      ext: ext,
+                      controller: controller,
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         );
@@ -234,8 +251,9 @@ class CompanionToastOverlay extends StatelessWidget {
   }
 }
 
-class _ToastCard extends StatelessWidget {
+class _ToastCard extends StatefulWidget {
   const _ToastCard({
+    super.key,
     required this.entry,
     required this.ext,
     required this.controller,
@@ -246,7 +264,46 @@ class _ToastCard extends StatelessWidget {
   final CompanionToastController controller;
 
   @override
+  State<_ToastCard> createState() => _ToastCardState();
+}
+
+class _ToastCardState extends State<_ToastCard>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _progressController;
+  bool _started = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _progressController = AnimationController(
+      vsync: this,
+      duration: widget.entry.duration,
+      value: 1.0,
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_started) {
+      _started = true;
+      if (!MediaQuery.disableAnimationsOf(context) &&
+          widget.entry.duration.inMilliseconds > 0) {
+        _progressController.reverse();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _progressController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final entry = widget.entry;
+    final ext = widget.ext;
     final (IconData icon, Color tint) = switch (entry.severity) {
       CompanionToastSeverity.info => (
           LucideIcons.info,
@@ -267,87 +324,130 @@ class _ToastCard extends StatelessWidget {
     };
 
     return MouseRegion(
-      onEnter: (_) => controller.pause(entry.id),
-      onExit: (_) => controller.resume(entry.id),
-      child: SoftGlassPanel(
-        key: Key('companion_toast_${entry.id}'),
-        elevated: true,
-        borderColor: tint.withValues(alpha: 0.42),
+      onEnter: (_) {
+        widget.controller.pause(entry.id);
+        _progressController.stop();
+      },
+      onExit: (_) {
+        widget.controller.resume(entry.id);
+        if (!MediaQuery.disableAnimationsOf(context) &&
+            _progressController.value > 0) {
+          _progressController.reverse();
+        }
+      },
+      child: ClipRRect(
         borderRadius: CompanionRadius.borderLg,
-        padding: const EdgeInsets.symmetric(
-          horizontal: CompanionSpacing.md,
-          vertical: CompanionSpacing.sm,
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Icon(icon, size: 17, color: tint),
-            ),
-            const SizedBox(width: CompanionSpacing.sm),
-            Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    entry.title,
-                    style: CompanionTypography.bodySmall.copyWith(
-                      color: ext?.textPrimary,
-                      fontWeight: FontWeight.w700,
+        child: SoftGlassPanel(
+          key: Key('companion_toast_${entry.id}'),
+          elevated: true,
+          borderColor: tint.withValues(alpha: 0.42),
+          borderRadius: CompanionRadius.borderLg,
+          padding: EdgeInsets.zero,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: CompanionSpacing.md,
+                  vertical: CompanionSpacing.sm,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.max,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Icon(icon, size: 17, color: tint),
                     ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    entry.message,
-                    style: CompanionTypography.caption.copyWith(
-                      color: ext?.textSecondary,
+                    const SizedBox(width: CompanionSpacing.sm),
+                    Expanded(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            entry.title,
+                            style: CompanionTypography.bodySmall.copyWith(
+                              color: ext?.textPrimary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            entry.message,
+                            style: CompanionTypography.caption.copyWith(
+                              color: ext?.textSecondary,
+                            ),
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          if (entry.actionLabel != null &&
+                              entry.onAction != null) ...[
+                            const SizedBox(height: 6),
+                            TextButton(
+                              key: Key('companion_toast_action_${entry.id}'),
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
+                                ),
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              onPressed: () {
+                                final action = entry.onAction;
+                                widget.controller.dismiss(entry.id);
+                                action?.call();
+                              },
+                              child: Text(
+                                entry.actionLabel!,
+                                style: CompanionTypography.caption.copyWith(
+                                  color: tint,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  if (entry.actionLabel != null && entry.onAction != null) ...[
-                    const SizedBox(height: 6),
-                    TextButton(
-                      key: Key('companion_toast_action_${entry.id}'),
-                      style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
-                        ),
-                        minimumSize: Size.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      onPressed: () {
-                        final action = entry.onAction;
-                        controller.dismiss(entry.id);
-                        action?.call();
-                      },
-                      child: Text(
-                        entry.actionLabel!,
-                        style: CompanionTypography.caption.copyWith(
-                          color: tint,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
+                    const SizedBox(width: 4),
+                    IconButton(
+                      key: Key('companion_toast_close_${entry.id}'),
+                      tooltip: 'Dismiss',
+                      onPressed: () => widget.controller.dismiss(entry.id),
+                      icon: Icon(LucideIcons.x, size: 14, color: ext?.textMuted),
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints:
+                          const BoxConstraints(minWidth: 24, minHeight: 24),
                     ),
                   ],
-                ],
+                ),
               ),
-            ),
-            const SizedBox(width: 4),
-            IconButton(
-              key: Key('companion_toast_close_${entry.id}'),
-              tooltip: 'Dismiss',
-              onPressed: () => controller.dismiss(entry.id),
-              icon: Icon(LucideIcons.x, size: 14, color: ext?.textMuted),
-              visualDensity: VisualDensity.compact,
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-            ),
-          ],
+              SizedBox(
+                height: 2.5,
+                child: ColoredBox(
+                  color: tint.withValues(alpha: 0.14),
+                  child: AnimatedBuilder(
+                    animation: _progressController,
+                    builder: (context, _) {
+                      return Align(
+                        alignment: Alignment.centerLeft,
+                        child: FractionallySizedBox(
+                          key: Key('companion_toast_progress_${entry.id}'),
+                          widthFactor: _progressController.value.clamp(0.0, 1.0),
+                          heightFactor: 1.0,
+                          child: ColoredBox(color: tint.withValues(alpha: 0.85)),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

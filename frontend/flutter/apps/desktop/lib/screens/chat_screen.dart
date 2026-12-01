@@ -14,6 +14,7 @@ import '../features/voice/desktop_voice_controller.dart';
 import '../features/voice/live_voice_stage_panel.dart';
 import '../features/voice/voice_shortcut_recorder.dart';
 import '../platform/desktop_client_settings.dart';
+import '../shell/companion_toast_overlay.dart';
 import '../shell/global_ask_pill.dart';
 
 class ChatScreen extends StatefulWidget {
@@ -622,24 +623,26 @@ class _ChatScreenState extends State<ChatScreen> {
                             : _buildMessageList(context, chatCtrl, ext, isDark),
                       ),
 
-                      if (chatCtrl.errorMessage != null && !chatCtrl.isGenerating) ...[
-                        const SizedBox(height: CompanionSpacing.sm),
-                        _buildErrorBanner(context, chatCtrl.errorMessage!, ext),
+                      if (CompanionToastScope.maybeOf(context) == null) ...[
+                        if (chatCtrl.errorMessage != null && !chatCtrl.isGenerating) ...[
+                          const SizedBox(height: CompanionSpacing.sm),
+                          _buildErrorBanner(context, chatCtrl.errorMessage!, ext),
+                        ],
+                        if (widget.voiceController != null)
+                          ListenableBuilder(
+                            listenable: widget.voiceController!,
+                            builder: (context, _) {
+                              final vc = widget.voiceController!;
+                              if (vc.isLiveVoiceActive || vc.errorMessage == null) {
+                                return const SizedBox.shrink();
+                              }
+                              return Padding(
+                                padding: const EdgeInsets.only(top: CompanionSpacing.sm),
+                                child: _buildVoiceErrorBanner(context, vc, ext),
+                              );
+                            },
+                          ),
                       ],
-                      if (widget.voiceController != null)
-                        ListenableBuilder(
-                          listenable: widget.voiceController!,
-                          builder: (context, _) {
-                            final vc = widget.voiceController!;
-                            if (vc.isLiveVoiceActive || vc.errorMessage == null) {
-                              return const SizedBox.shrink();
-                            }
-                            return Padding(
-                              padding: const EdgeInsets.only(top: CompanionSpacing.sm),
-                              child: _buildVoiceErrorBanner(context, vc, ext),
-                            );
-                          },
-                        ),
 
                       const SizedBox(height: CompanionSpacing.lg),
 

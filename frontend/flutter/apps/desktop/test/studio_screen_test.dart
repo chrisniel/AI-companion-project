@@ -1187,5 +1187,84 @@ void main() {
       studio.dispose();
       chat.dispose();
     });
+
+    testWidgets('Cancelling Create Character (+ New) returns directly to Roster in 1 click without staying in Edit mode', (tester) async {
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.physicalSize = const Size(1280, 800);
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final activeInstance = {
+        'id': 'inst-lyra',
+        'profile_id': 'profile-1',
+        'is_legacy_placeholder': false,
+        'legacy_character_id': null,
+        'template_id': 'warm-companion',
+        'source_template_version': 1,
+        'name': 'Lyra',
+        'summary': 'Warm daily companion',
+        'lore': '',
+        'system_prompt': 'Be warm.',
+        'avatar_asset': 'warm_companion_avatar',
+        'preset_id': 'warm_companion',
+        'traits': {
+          'warmth': 85, 'teasing': 35, 'guardedness': 25, 'directness': 60,
+          'expressiveness': 70, 'affection': 80, 'formality': 30, 'verbosity': 60,
+        },
+        'status': 'active',
+        'created_at': '2026-01-01',
+        'updated_at': '2026-01-01',
+      };
+      (mockServerState['instances'] as List).add(activeInstance);
+      mockServerState['activeState'] = {
+        'profile_id': 'profile-1',
+        'active_character_id': 'inst-lyra',
+        'active_character_instance_id': 'inst-lyra',
+        'neutral_fallback': mockServerState['neutral'],
+        'active_instance': activeInstance,
+        'is_neutral_fallback': false,
+      };
+
+      final client = CompanionClient(
+        sessionStore: InMemoryCredentialStore('psk_test'),
+        httpClient: MockClient(handleStudioRequest),
+      );
+      final chat = DesktopChatController(client: client);
+      await chat.checkConnection();
+      final studio = DesktopStudioController(chat: chat);
+      await studio.loadStudioCatalog();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: CompanionTheme.dark(),
+          home: Scaffold(
+            body: StudioScreen(controller: studio),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('studio_roster_dock')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('studio_roster_new_button')));
+      await tester.pumpAndSettle();
+
+      expect(studio.isEditing, isTrue);
+      expect(studio.draft?.isNew, isTrue);
+      expect(find.byKey(const Key('studio_inspector_dock')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('studio_back_to_roster_button')));
+      await tester.pumpAndSettle();
+
+      // Directly returns to Character Roster in 1 click, restoring active character on stage.
+      expect(studio.isEditing, isFalse);
+      expect(studio.draft?.instanceId, equals('inst-lyra'));
+      expect(find.byKey(const Key('studio_roster_dock')), findsOneWidget);
+      expect(find.byKey(const Key('studio_inspector_dock')), findsNothing);
+
+      studio.dispose();
+      chat.dispose();
+    });
   });
 }

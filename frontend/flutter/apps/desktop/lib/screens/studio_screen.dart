@@ -141,9 +141,8 @@ class _StudioScreenState extends State<StudioScreen> {
             } else {
               ctrl.selectNeutral();
             }
-          } else {
-            ctrl.exitEditMode();
           }
+          ctrl.exitEditMode();
         }),
         onSave: ctrl.saveDraft,
         onActivate: ctrl.activateCharacter,

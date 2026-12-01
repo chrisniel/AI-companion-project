@@ -1329,8 +1329,11 @@ class PreviewOfflineCompanionClient extends CompanionClient {
         ),
       ]);
 
+  VoiceSettingsOut? _voiceSettings;
+
   @override
-  Future<VoiceSettingsOut> getVoiceSettings() async => VoiceSettingsOut(
+  Future<VoiceSettingsOut> getVoiceSettings() async =>
+      _voiceSettings ??= VoiceSettingsOut(
         profileId: 'preview-default',
         bargeInPolicy: 'smart_auto',
         vadSensitivity: 'medium',
@@ -1343,6 +1346,48 @@ class PreviewOfflineCompanionClient extends CompanionClient {
         cloudTtsEnabled: false,
         updatedAt: seed.now.toUtc(),
       );
+
+  @override
+  Future<VoiceSettingsOut> updateVoiceSettings(
+    VoiceSettingsUpdate payload,
+  ) async {
+    final cur = await getVoiceSettings();
+    _voiceSettings = VoiceSettingsOut(
+      profileId: cur.profileId,
+      bargeInPolicy: payload.bargeInPolicy ?? cur.bargeInPolicy,
+      vadSensitivity: payload.vadSensitivity ?? cur.vadSensitivity,
+      sttLanguage: payload.sttLanguage ?? cur.sttLanguage,
+      ttsSpeed: payload.ttsSpeed ?? cur.ttsSpeed,
+      defaultVoiceId: payload.defaultVoiceId ?? cur.defaultVoiceId,
+      autoReadReplies: payload.autoReadReplies ?? cur.autoReadReplies,
+      proactiveSpeechEnabled:
+          payload.proactiveSpeechEnabled ?? cur.proactiveSpeechEnabled,
+      cloudSttEnabled: payload.cloudSttEnabled ?? cur.cloudSttEnabled,
+      cloudTtsEnabled: payload.cloudTtsEnabled ?? cur.cloudTtsEnabled,
+      updatedAt: DateTime.now().toUtc(),
+    );
+    return _voiceSettings!;
+  }
+
+  @override
+  Future<VoiceSynthesizeOut> synthesizeSpeech(
+    VoiceSynthesizeRequest payload,
+  ) async {
+    throw const CompanionApiException(
+      statusCode: 503,
+      message: "Voice playback isn't available in offline preview mode.",
+    );
+  }
+
+  @override
+  Future<VoiceTranscribeOut> transcribeAudio(
+    VoiceTranscribeRequest payload,
+  ) async {
+    throw const CompanionApiException(
+      statusCode: 503,
+      message: "Voice dictation isn't available in offline preview mode.",
+    );
+  }
 
   @override
   void close() {}

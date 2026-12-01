@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:companion_api/companion_api.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../platform/companion_error_formatter.dart';
 import '../../platform/windows_toast_adapter.dart';
 
 enum ScheduleSection { tasks, reminders, alarms, routines, notifications }
@@ -1244,22 +1245,7 @@ class DesktopScheduleController extends ChangeNotifier {
     _safeNotify();
   }
 
-  String _formatError(Object error) {
-    if (error is CompanionApiException) {
-      return error.message;
-    }
-    if (error is TimeoutException) {
-      return 'Request timed out while talking to the local runtime.';
-    }
-    final raw = error.toString();
-    if (raw.contains('SocketException') ||
-        raw.contains('ClientException') ||
-        raw.contains('errno = 1225') ||
-        raw.contains('refused the network connection')) {
-      return 'Could not reach the local runtime. Make sure it is running and try again.';
-    }
-    return raw;
-  }
+  String _formatError(Object error) => formatCompanionError(error);
 
   @override
   void dispose() {

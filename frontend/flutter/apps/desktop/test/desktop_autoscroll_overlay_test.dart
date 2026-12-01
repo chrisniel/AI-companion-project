@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:ai_companion_desktop/harness/preview_ui_harness.dart';
+import 'package:ai_companion_desktop/platform/companion_error_formatter.dart';
 import 'package:ai_companion_desktop/screens/chat_screen.dart';
 import 'package:ai_companion_desktop/screens/home_screen.dart';
 import 'package:ai_companion_desktop/screens/studio_screen.dart';
@@ -240,6 +243,65 @@ void main() {
       final updated = seed.messagesByConversation['conv-preview-1']!;
       expect(updated.last.status, equals('completed'));
       expect(updated[updated.length - 2].status, equals('completed'));
+    });
+
+    test('PreviewOfflineCompanionClient voice overrides & formatCompanionError return friendly non-technical messages', () async {
+      final client = PreviewOfflineCompanionClient(seed: PreviewUiSeedBundle());
+      addTearDown(client.close);
+
+      await expectLater(
+        () => client.synthesizeSpeech(
+          const VoiceSynthesizeRequest(text: 'Hello'),
+        ),
+        throwsA(
+          isA<CompanionApiException>().having(
+            (e) => e.message,
+            'message',
+            contains('offline preview mode'),
+          ),
+        ),
+      );
+      await expectLater(
+        () => client.transcribeAudio(
+          const VoiceTranscribeRequest(
+            audioBase64: 'AAAA',
+            format: 'pcm16',
+            sampleRate: 16000,
+          ),
+        ),
+        throwsA(
+          isA<CompanionApiException>().having(
+            (e) => e.message,
+            'message',
+            contains('offline preview mode'),
+          ),
+        ),
+      );
+
+      final updatedSettings = await client.updateVoiceSettings(
+        const VoiceSettingsUpdate(autoReadReplies: true),
+      );
+      expect(updatedSettings.autoReadReplies, isTrue);
+
+      final socketMsg = formatCompanionError(
+        Exception(
+          'ClientException with SocketException: The remote computer refused the network connection (errno = 1225), uri=http://127.0.0.1:8000/api/v1/voice/synthesize',
+        ),
+      );
+      expect(socketMsg, isNot(contains('SocketException')));
+      expect(socketMsg, isNot(contains('127.0.0.1')));
+      expect(socketMsg, contains("Can't reach AI Companion right now"));
+
+      final timeoutMsg = formatCompanionError(TimeoutException('timed out'));
+      expect(timeoutMsg, contains('longer than expected'));
+
+      final apiMsg = formatCompanionError(
+        const CompanionApiException(
+          statusCode: 503,
+          message: 'Local AI model unavailable (503)',
+        ),
+      );
+      expect(apiMsg, equals('Local AI model unavailable (503)'));
     });
   });
 }

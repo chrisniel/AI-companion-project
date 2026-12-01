@@ -234,3 +234,16 @@ Following manual Windows live QA on `--preview-ui`, six localized refinements ar
 6. **Flexible Independent Media Slots (Item 6):**
    - Restructure Studio Visual tab into independent **Stage Visual (Main Canvas)**, **Chat & Notification Icon (Optional)**, and **Studio Stage Backdrop** sections so 2D/GIF/Post-V1 renderers, icons, and backdrops compose freely.
 7. **Deferred to Pass 3:** `Settings > Appearance` 4-category sub-tabs (`Theme`, `Backdrop & Glass`, `Text & Layout`, `Motion & Effects`) saved to Synapse for Pass 3.
+
+---
+
+## 8. Final Live QA Polish Addendum (Approved 2026-12-01 — Studio 1-Click Cancel & Top-Center Unified Toast)
+
+1. **Studio 1-Click `<- Back to Roster` on Creation (`studio_screen.dart`):**
+   - Exiting `+ New` or `Create from Template` restores the Showcase stage to the active character (or Neutral) **and** unconditionally calls `ctrl.exitEditMode()` so the right dock returns directly to Character Roster / Library in a single click instead of dropping into Edit mode on the active character.
+2. **Top-Center `CompanionToastOverlay` with Sliding Progress Bar & Short Timers (`companion_toast_overlay.dart`, `desktop_shell.dart`, `chat_screen.dart`):**
+   - Anchor `CompanionToastOverlay` at **Top-Center** (`topOffset: 16.0`) with shortened timeouts (**3s** for Info/Success, **4s** for Warning/Error), a smooth **2.5px bottom sliding progress bar** that pauses on hover (with **no numeric seconds countdown text**), and `onDismissed` callback support.
+   - Route transient Chat and Voice errors into Top-Center `CompanionToastOverlay` inside `DesktopShell`, hiding the sticky inline Chat composer error banners when hosted inside `CompanionToastScope` (preserving isolated inline banners in standalone widget tests).
+3. **Shared Plain-English Error Humanizer & Offline Preview Voice Handlers (`companion_error_formatter.dart`, `preview_ui_harness.dart`):**
+   - Extract `formatCompanionError(...)` to translate raw transport/socket exceptions (`SocketException`, `ClientException`, `errno = 1225`, `TimeoutException`) into plain, non-technical consumer English across Voice, Schedule, Studio, Memory, and Chat UI notices without altering backend logs or runtime behavior.
+   - Override `updateVoiceSettings`, `synthesizeSpeech`, and `transcribeAudio` in `PreviewOfflineCompanionClient` so `--preview-ui` Read Aloud / Dictate clicks surface a clean `"Voice playback/dictation isn't available in offline preview mode."` info toast instead of hitting `127.0.0.1:8000`.

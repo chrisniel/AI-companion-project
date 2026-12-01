@@ -660,14 +660,15 @@ void main() {
       await tester.pumpAndSettle();
       expect(voice.isAudioMuted, isFalse);
 
-      // Tapping Chat header mute toggle mutes cleanly; voice error banner appears outside Live Voice with Unmute
+      // Tapping Chat header mute toggle mutes cleanly; voice error toast appears at Top-Center with Unmute
       await tester.tap(find.byKey(const Key('chat_header_mute_toggle')));
       await tester.pumpAndSettle();
       expect(voice.isAudioMuted, isTrue);
       await voice.startDictation();
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('chat_voice_error_banner')), findsOneWidget);
-      await tester.tap(find.byKey(const Key('chat_voice_error_unmute')));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.byKey(const Key('chat_voice_error_banner')), findsNothing);
+      expect(find.text('Audio Muted'), findsOneWidget);
+      await tester.tap(find.text('Unmute'));
       await tester.pumpAndSettle();
       expect(voice.isAudioMuted, isFalse);
 

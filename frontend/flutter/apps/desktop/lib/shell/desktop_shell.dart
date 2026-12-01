@@ -21,6 +21,7 @@ import '../features/tools/desktop_tool_policy_controller.dart';
 import '../features/voice/desktop_voice_controller.dart';
 import '../features/voice/voice_shortcut_recorder.dart';
 import '../lifecycle/desktop_lifecycle_coordinator.dart';
+import '../platform/companion_error_formatter.dart';
 import '../platform/desktop_audio_adapter.dart';
 import '../platform/desktop_client_settings.dart';
 import '../platform/host_admin_secret_store.dart';
@@ -109,6 +110,8 @@ class _DesktopShellState extends State<DesktopShell> {
   bool _isBacklogDrawerOpen = false;
   bool _isShortcutsDialogOpen = false;
   String? _lastShownScheduleError;
+  String? _lastShownVoiceError;
+  String? _lastShownChatError;
   late DesktopNavDestination _lastDestination;
   final CompanionToastController _toastController = CompanionToastController();
   final ValueNotifier<ResourcePolicyStatusOut?> _resourcePolicyNotifier =
@@ -261,6 +264,8 @@ class _DesktopShellState extends State<DesktopShell> {
     widget.profileController?.addListener(_handleProfileChange);
     widget.chatController?.addListener(_handleProfileChange);
     _scheduleController?.addListener(_handleScheduleErrorToast);
+    _voiceController?.addListener(_handleVoiceErrorToast);
+    widget.chatController?.addListener(_handleChatErrorToast);
     widget.controller.navigationGuard = _handleNavigationGuard;
     _initScheduleActivation();
     if (_ownsVoiceController && _shouldPollSchedule) {
@@ -665,12 +670,76 @@ class _DesktopShellState extends State<DesktopShell> {
     _toastController.show(
       severity: CompanionToastSeverity.error,
       title: 'Schedule & Notification Sync',
-      message: err,
+      message: formatCompanionError(err),
       actionLabel: 'Retry',
       onAction: () {
         ctrl?.clearError();
         unawaited(ctrl?.refreshAll() ?? Future<void>.value());
       },
+    );
+  }
+
+  void _handleVoiceErrorToast() {
+    if (!mounted) return;
+    final vc = _voiceController;
+    if (vc == null || vc.isLiveVoiceActive) return;
+    final err = vc.errorMessage;
+    if (err == null || err.trim().isEmpty) {
+      _lastShownVoiceError = null;
+      return;
+    }
+    if (err == _lastShownVoiceError) return;
+    _lastShownVoiceError = err;
+    final formatted = formatCompanionError(err);
+    final isPreviewNotice = formatted.contains('offline preview');
+    final isMutedNotice = vc.isAudioMuted;
+    _toastController.show(
+      severity: isMutedNotice
+          ? CompanionToastSeverity.warning
+          : (isPreviewNotice
+              ? CompanionToastSeverity.info
+              : CompanionToastSeverity.error),
+      title: isMutedNotice
+          ? 'Audio Muted'
+          : (isPreviewNotice ? 'Offline Preview' : 'Voice Unavailable'),
+      message: formatted,
+      actionLabel: isMutedNotice ? 'Unmute' : null,
+      onAction: isMutedNotice ? () => unawaited(vc.setMuted(false)) : null,
+      onDismissed: () {
+        if (vc.errorMessage == err) {
+          vc.clearError();
+        }
+      },
+    );
+  }
+
+  void _handleChatErrorToast() {
+    if (!mounted) return;
+    final chat = widget.chatController;
+    if (chat == null || chat.isGenerating) return;
+    final err = chat.errorMessage;
+    if (err == null || err.trim().isEmpty) {
+      _lastShownChatError = null;
+      return;
+    }
+    if (err == _lastShownChatError) return;
+    _lastShownChatError = err;
+    final formatted = formatCompanionError(err);
+    final isSelectionError = formatted.contains('Settings') ||
+        formatted.contains('MODEL_SELECTION_REQUIRED');
+    _toastController.show(
+      severity: isSelectionError
+          ? CompanionToastSeverity.warning
+          : CompanionToastSeverity.error,
+      title: isSelectionError ? 'Model Setup Needed' : 'Chat Error',
+      message: formatted,
+      actionLabel: isSelectionError ? 'Open Settings' : null,
+      onAction: isSelectionError
+          ? () => unawaited(
+                widget.controller
+                    .requestOpenSettingsSection(SettingsSectionId.runtime),
+              )
+          : null,
     );
   }
 
@@ -855,6 +924,8 @@ class _DesktopShellState extends State<DesktopShell> {
     widget.profileController?.removeListener(_handleProfileChange);
     widget.chatController?.removeListener(_handleProfileChange);
     _scheduleController?.removeListener(_handleScheduleErrorToast);
+    _voiceController?.removeListener(_handleVoiceErrorToast);
+    widget.chatController?.removeListener(_handleChatErrorToast);
     _toolPolicyController?.removeListener(_handleToolPolicyChange);
     _toastController.dispose();
     if (_ownsStudioController) {
@@ -1147,36 +1218,10 @@ class _DesktopShellState extends State<DesktopShell> {
                                           },
                                         ),
                                       ),
-                                    if (_studioController != null)
-                                      ListenableBuilder(
-                                        listenable: _studioController,
-                                        builder: (context, _) {
-                                          final isStudioEdit = currentDest ==
-                                                  DesktopNavDestination
-                                                      .studio &&
-                                              _studioController.isEditing;
-                                          return CompanionToastOverlay(
-                                            controller: _toastController,
-                                            bottomOffset: (currentDest !=
-                                                        DesktopNavDestination
-                                                            .chat &&
-                                                    !isStudioEdit &&
-                                                    !_isBacklogDrawerOpen)
-                                                ? 84.0
-                                                : 20.0,
-                                          );
-                                        },
-                                      )
-                                    else
-                                      CompanionToastOverlay(
-                                        controller: _toastController,
-                                        bottomOffset: (currentDest !=
-                                                    DesktopNavDestination
-                                                        .chat &&
-                                                !_isBacklogDrawerOpen)
-                                            ? 84.0
-                                            : 20.0,
-                                      ),
+                                    CompanionToastOverlay(
+                                      controller: _toastController,
+                                      topOffset: 16.0,
+                                    ),
                                     if (_scheduleController != null)
                                       Positioned.fill(
                                         child: ListenableBuilder(

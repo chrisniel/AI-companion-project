@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:ai_companion_desktop/features/chat/desktop_chat_controller.dart';
 import 'package:companion_api/companion_api.dart';
 import 'package:flutter/material.dart';
+import '../../platform/companion_error_formatter.dart';
 import '../../platform/desktop_client_settings.dart';
 import 'character_stage_presenter.dart';
 
@@ -734,7 +735,7 @@ class DesktopStudioController extends ChangeNotifier {
           _handleAuthorizationLoss();
           return;
         }
-        _error = 'Failed to load Character Studio: $e';
+        _error = formatCompanionError(e);
       }
     } finally {
       if (_isSessionValid(fenceSession, fenceProfile) && _readGeneration == readGen) {
@@ -1020,7 +1021,7 @@ class DesktopStudioController extends ChangeNotifier {
           unawaited(loadStudioCatalog(reconcileUncertainWrite: true));
         }
       } else {
-        _error = 'Failed to save changes: $e';
+        _error = formatCompanionError(e);
         _notify();
       }
       return false;

@@ -7,6 +7,8 @@ import 'package:ai_companion_desktop/features/profiles/profile_selector_header.d
 import 'package:ai_companion_desktop/features/schedule/desktop_schedule_controller.dart';
 import 'package:ai_companion_desktop/features/studio/desktop_studio_controller.dart';
 import 'package:ai_companion_desktop/features/studio/studio_library_panel.dart';
+import 'package:ai_companion_desktop/features/voice/desktop_voice_controller.dart';
+import 'package:ai_companion_desktop/harness/preview_ui_harness.dart';
 import 'package:ai_companion_desktop/lifecycle/desktop_lifecycle_coordinator.dart';
 import 'package:ai_companion_desktop/platform/windows_toast_adapter.dart';
 import 'package:ai_companion_desktop/screens/home_screen.dart';
@@ -1208,11 +1210,20 @@ void main() {
     );
 
     testWidgets(
-      'CompanionToastOverlay displays transient toasts, supports manual close and auto-dismiss',
+      'CompanionToastOverlay renders top-center with sliding progress bar (no seconds label), manual close and 3s/4s auto-dismiss',
       (tester) async {
         setupDesktopViewport(tester);
         final toastCtrl = CompanionToastController();
         addTearDown(toastCtrl.dispose);
+
+        expect(
+          CompanionToastController.defaultDurationFor(CompanionToastSeverity.info),
+          equals(const Duration(seconds: 3)),
+        );
+        expect(
+          CompanionToastController.defaultDurationFor(CompanionToastSeverity.error),
+          equals(const Duration(seconds: 4)),
+        );
 
         await tester.pumpWidget(
           MaterialApp(
@@ -1233,24 +1244,37 @@ void main() {
           severity: CompanionToastSeverity.error,
           title: 'Sync Failed',
           message: 'Could not reach the local runtime.',
-          duration: const Duration(seconds: 3),
+          duration: const Duration(seconds: 4),
         );
-        await tester.pumpAndSettle();
+        await tester.pump(const Duration(milliseconds: 200));
         expect(find.text('Sync Failed'), findsOneWidget);
         expect(find.byKey(Key('companion_toast_close_$firstId')), findsOneWidget);
+        expect(find.byKey(Key('companion_toast_progress_$firstId')), findsOneWidget);
+        expect(find.textContaining('4.0s'), findsNothing);
+        expect(find.textContaining('3.8s'), findsNothing);
+
+        final toastPos = tester.widget<Positioned>(
+          find
+              .ancestor(
+                of: find.byKey(Key('companion_toast_$firstId')),
+                matching: find.byType(Positioned),
+              )
+              .first,
+        );
+        expect(toastPos.top, equals(16.0));
+        expect(toastPos.bottom, isNull);
 
         await tester.tap(find.byKey(Key('companion_toast_close_$firstId')));
         await tester.pumpAndSettle();
         expect(find.text('Sync Failed'), findsNothing);
 
-        // Second toast auto-dismisses when duration elapses
+        // Second toast auto-dismisses when shortened 3s duration elapses
         toastCtrl.show(
           severity: CompanionToastSeverity.info,
           title: 'Saved',
           message: 'Preferences updated.',
-          duration: const Duration(seconds: 2),
         );
-        await tester.pumpAndSettle();
+        await tester.pump(const Duration(milliseconds: 200));
         expect(find.text('Saved'), findsOneWidget);
         await tester.pump(const Duration(seconds: 3));
         await tester.pumpAndSettle();
@@ -1306,7 +1330,7 @@ void main() {
     );
 
     testWidgets(
-      'DesktopScheduleController error shows sanitized CompanionToastOverlay with Retry and adjusts bottomOffset in Studio Edit mode',
+      'DesktopScheduleController error shows sanitized Top-Center CompanionToastOverlay with Retry and clears inline',
       (tester) async {
         setupDesktopViewport(tester);
 
@@ -1400,53 +1424,30 @@ void main() {
 
         // Trigger a raw ClientException / SocketException during schedule refresh.
         await schedCtrl.refreshAll();
-        await tester.pumpAndSettle();
+        await tester.pump(const Duration(milliseconds: 200));
 
         expect(find.text('Schedule & Notification Sync'), findsOneWidget);
         expect(find.textContaining('SocketException'), findsNothing);
         expect(find.textContaining('127.0.0.1'), findsNothing);
-        expect(find.text('Could not reach the local runtime. Make sure it is running and try again.'), findsOneWidget);
+        expect(
+          find.text(
+            "Can't reach AI Companion right now. Make sure the local service is running and try again.",
+          ),
+          findsOneWidget,
+        );
         expect(find.text('Retry'), findsOneWidget);
         expect(tester.takeException(), isNull);
 
-        Positioned toastPositioned() => tester.widget<Positioned>(
-              find
-                  .ancestor(
-                    of: find.text('Schedule & Notification Sync'),
-                    matching: find.byType(Positioned),
-                  )
-                  .first,
-            );
-
-        expect(toastPositioned().bottom, equals(84.0));
-
-        // Navigate to Studio and enter Edit mode -> bottomOffset reacts to Studio controller.
-        settingsCtrl.setDestination(DesktopNavDestination.studio);
-        await tester.pumpAndSettle();
-        studioCtrl.selectTemplate(
-          const CharacterTemplateOut(
-            id: 'tmpl-1',
-            templateVersion: 1,
-            name: 'Serene',
-            summary: 'Calm guide',
-            lore: '',
-            systemPrompt: 'Be calm.',
-            avatarAsset: 'neutral_avatar',
-            defaultPresetId: 'warm_companion',
-            isNeutralFallback: false,
-            createdAt: '2026-01-01',
-            updatedAt: '2026-01-01',
-          ),
+        final toastPos = tester.widget<Positioned>(
+          find
+              .ancestor(
+                of: find.text('Schedule & Notification Sync'),
+                matching: find.byType(Positioned),
+              )
+              .first,
         );
-        studioCtrl.enterEditMode();
-        await tester.pumpAndSettle();
-        expect(toastPositioned().bottom, equals(20.0));
-        expect(tester.takeException(), isNull);
-
-        // Exit Edit mode -> clears Ask Pill clearance back to 84.0.
-        studioCtrl.exitEditMode();
-        await tester.pumpAndSettle();
-        expect(toastPositioned().bottom, equals(84.0));
+        expect(toastPos.top, equals(16.0));
+        expect(toastPos.bottom, isNull);
 
         // Tapping Retry clears error and re-fetches cleanly.
         failReminders = false;
@@ -1457,6 +1458,58 @@ void main() {
         expect(schedCtrl.errorMessage, isNull);
         expect(find.text('Schedule & Notification Sync'), findsNothing);
         expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'Voice offline preview notice in ChatScreen routes to Top-Center CompanionToastOverlay without inline error banner',
+      (tester) async {
+        setupDesktopViewport(tester);
+
+        final seed = PreviewUiSeedBundle();
+        final previewClient = PreviewOfflineCompanionClient(seed: seed);
+        addTearDown(previewClient.close);
+
+        final chatCtrl = DesktopChatController(client: previewClient);
+        await chatCtrl.checkConnection();
+        await chatCtrl.loadConversations();
+
+        final voiceCtrl = DesktopVoiceController(clientProvider: () => previewClient);
+
+        final settingsCtrl = DesktopSettingsController(
+          initialDestination: DesktopNavDestination.chat,
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: CompanionTheme.dark(),
+            home: DesktopShell(
+              controller: settingsCtrl,
+              chatController: chatCtrl,
+              voiceController: voiceCtrl,
+              enableSchedulePolling: false,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await voiceCtrl.speakMessage(messageId: 'msg-2', text: 'Hello Lyra');
+        await tester.pump(const Duration(milliseconds: 200));
+
+        expect(find.byKey(const Key('chat_voice_error_banner')), findsNothing);
+        expect(find.text('Offline Preview'), findsOneWidget);
+        expect(
+          find.text("Voice playback isn't available in offline preview mode."),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+
+        await tester.pump(const Duration(seconds: 4));
+        await tester.pumpAndSettle();
+        expect(find.text('Offline Preview'), findsNothing);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        voiceCtrl.dispose();
+        chatCtrl.dispose();
       },
     );
   });

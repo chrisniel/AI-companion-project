@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:companion_api/companion_api.dart';
 import 'package:flutter/foundation.dart';
+import '../../platform/companion_error_formatter.dart';
 
 /// State management controller for the Desktop Memory Control Center (PC-CLIENT-009).
 class DesktopMemoryController extends ChangeNotifier {
@@ -185,7 +186,7 @@ class DesktopMemoryController extends ChangeNotifier {
       _isLoading = false;
       notifyListeners();
     } catch (e) {
-      _errorMessage = e.toString();
+      _errorMessage = formatCompanionError(e);
       _isLoading = false;
       notifyListeners();
     }
@@ -201,7 +202,7 @@ class DesktopMemoryController extends ChangeNotifier {
       await loadMemories();
       return true;
     } catch (e) {
-      _errorMessage = e.toString();
+      _errorMessage = formatCompanionError(e);
       notifyListeners();
       return false;
     }
@@ -222,7 +223,7 @@ class DesktopMemoryController extends ChangeNotifier {
       await loadMemories();
       return true;
     } catch (e) {
-      _errorMessage = e.toString();
+      _errorMessage = formatCompanionError(e);
       notifyListeners();
       return false;
     }
@@ -235,7 +236,7 @@ class DesktopMemoryController extends ChangeNotifier {
       await loadMemories();
       return true;
     } catch (e) {
-      _errorMessage = e.toString();
+      _errorMessage = formatCompanionError(e);
       notifyListeners();
       return false;
     }
@@ -248,7 +249,7 @@ class DesktopMemoryController extends ChangeNotifier {
       await loadMemories();
       return true;
     } catch (e) {
-      _errorMessage = e.toString();
+      _errorMessage = formatCompanionError(e);
       notifyListeners();
       return false;
     }
@@ -261,7 +262,7 @@ class DesktopMemoryController extends ChangeNotifier {
       await loadMemories();
       return true;
     } catch (e) {
-      _errorMessage = e.toString();
+      _errorMessage = formatCompanionError(e);
       notifyListeners();
       return false;
     }
@@ -283,7 +284,7 @@ class DesktopMemoryController extends ChangeNotifier {
       await loadMemories();
       return true;
     } catch (e) {
-      _errorMessage = e.toString();
+      _errorMessage = formatCompanionError(e);
       notifyListeners();
       return false;
     }
@@ -298,7 +299,7 @@ class DesktopMemoryController extends ChangeNotifier {
       await loadMemories();
       return true;
     } catch (e) {
-      _errorMessage = e.toString();
+      _errorMessage = formatCompanionError(e);
       notifyListeners();
       return false;
     }
@@ -326,7 +327,7 @@ class DesktopMemoryController extends ChangeNotifier {
       await loadMemories();
       return true;
     } catch (e) {
-      _errorMessage = e.toString();
+      _errorMessage = formatCompanionError(e);
       notifyListeners();
       return false;
     }
@@ -346,7 +347,7 @@ class DesktopMemoryController extends ChangeNotifier {
       notifyListeners();
       return true;
     } catch (e) {
-      _errorMessage = e.toString();
+      _errorMessage = formatCompanionError(e);
       notifyListeners();
       return false;
     }
