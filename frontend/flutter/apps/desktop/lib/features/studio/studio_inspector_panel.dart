@@ -3,6 +3,7 @@ import 'package:companion_design/companion_design.dart';
 import 'package:flutter/material.dart';
 import '../../platform/desktop_client_settings.dart';
 import '../../platform/windows_shell_adapter.dart';
+import '../../shell/companion_toast_overlay.dart';
 import '../voice/desktop_voice_controller.dart';
 import 'character_stage_presenter.dart';
 import 'desktop_studio_controller.dart';
@@ -42,8 +43,6 @@ class StudioInspectorPanel extends StatefulWidget {
 }
 
 class _StudioInspectorPanelState extends State<StudioInspectorPanel> {
-  StudioInspectorTab _currentTab = StudioInspectorTab.personality;
-
   late final TextEditingController _nameController;
   late final TextEditingController _summaryController;
   late final TextEditingController _promptController;
@@ -103,23 +102,54 @@ class _StudioInspectorPanelState extends State<StudioInspectorPanel> {
           if (controller.isNeutralSelected)
             Expanded(child: _buildNeutralAssistantView(context))
           else if (controller.draft != null) ...[
-            // Tab Selector
-            Center(
-              child: NeumorphicSegmentedControl<StudioInspectorTab>(
-                selected: _currentTab,
-                onChanged: (tab) => setState(() => _currentTab = tab),
-                segments: const [
-                  NeumorphicSegment(value: StudioInspectorTab.personality, label: 'Personality', icon: LucideIcons.slidersHorizontal),
-                  NeumorphicSegment(value: StudioInspectorTab.identity, label: 'Identity & Lore', icon: LucideIcons.fileText),
-                  NeumorphicSegment(value: StudioInspectorTab.visual, label: 'Visual & Stage', icon: LucideIcons.palette),
-                ],
-              ),
+            // Tab Selector (persisted on controller so backdrop switches never reset tab)
+            Builder(
+              builder: (context) {
+                final currentTab = StudioInspectorTab.values[
+                    controller.activeInspectorTab.clamp(
+                  0,
+                  StudioInspectorTab.values.length - 1,
+                )];
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Center(
+                      child: NeumorphicSegmentedControl<StudioInspectorTab>(
+                        selected: currentTab,
+                        onChanged: (tab) =>
+                            controller.setActiveInspectorTab(tab.index),
+                        segments: const [
+                          NeumorphicSegment(
+                            value: StudioInspectorTab.personality,
+                            label: 'Personality',
+                            icon: LucideIcons.slidersHorizontal,
+                          ),
+                          NeumorphicSegment(
+                            value: StudioInspectorTab.identity,
+                            label: 'Identity',
+                            icon: LucideIcons.fileText,
+                          ),
+                          NeumorphicSegment(
+                            value: StudioInspectorTab.visual,
+                            label: 'Visual',
+                            icon: LucideIcons.palette,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
             const SizedBox(height: 12.0),
 
             // Tab Content
             Expanded(
-              child: switch (_currentTab) {
+              child: switch (StudioInspectorTab.values[
+                  controller.activeInspectorTab.clamp(
+                0,
+                StudioInspectorTab.values.length - 1,
+              )]) {
                 StudioInspectorTab.personality => _buildPersonalityTab(context),
                 StudioInspectorTab.identity => _buildIdentityTab(context),
                 StudioInspectorTab.visual => _buildVisualTab(context),
@@ -161,7 +191,7 @@ class _StudioInspectorPanelState extends State<StudioInspectorPanel> {
     final moodBadge = selectedInstance?.moodBadgeText;
 
     final isDirty = (draft != null && draft.isDirty) ||
-        controller.hasPendingLocalAvatar;
+        controller.hasPendingLocalMedia;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -774,22 +804,103 @@ class _StudioInspectorPanelState extends State<StudioInspectorPanel> {
 
   String? _mediaErrorText;
 
+  void _reportMediaError(String? message) {
+    final toastCtrl = CompanionToastScope.maybeOf(context);
+    if (message != null && toastCtrl != null) {
+      toastCtrl.show(
+        severity: CompanionToastSeverity.error,
+        title: 'Invalid Studio Media',
+        message: message,
+      );
+      if (_mediaErrorText != null) {
+        setState(() => _mediaErrorText = null);
+      }
+      return;
+    }
+    setState(() => _mediaErrorText = message);
+  }
+
   Widget _buildVisualTab(BuildContext context) {
     final ext = Theme.of(context).extension<CompanionThemeExtension>();
     final controller = widget.controller;
     final draft = controller.draft!;
     final adapter = widget.shellAdapter;
     final customAvatarPath = controller.resolveCustomAvatarPathForDraft();
+    final customIconPath = controller.resolveCustomIconPathForDraft();
     final customBackdropPath = controller.customBackdropPath;
+    final resolvedIconProvider = controller.resolveCharacterIconProvider(
+      instanceId: draft.isNew ? null : draft.instanceId,
+      fallbackAsset: draft.avatarAsset,
+    );
+    final stagedCustomStageProvider = customAvatarPath != null
+        ? buildValidatedStudioAvatarProvider(customAvatarPath)
+        : null;
+    final previewIconProvider =
+        (draft.isNew && customIconPath != null
+                ? buildValidatedStudioAvatarProvider(customIconPath)
+                : null) ??
+            (!draft.isNew ? resolvedIconProvider : null) ??
+            stagedCustomStageProvider ??
+            resolvedIconProvider;
 
     return ListView(
       children: [
+        // Section A: Stage Visual (Main Canvas)
         Text(
-          'Avatar Renderer & Media',
+          'Stage Visual (Main Canvas)',
           style: CompanionTypography.caption.copyWith(
             color: ext?.textSecondary,
             fontWeight: FontWeight.w600,
           ),
+        ),
+        const SizedBox(height: 4.0),
+        Text(
+          'Shown on the full Studio stage. Choose built-in art or upload a 2D Image / GIF; 3D & Live2D slots remain independent.',
+          style: CompanionTypography.caption.copyWith(
+            color: ext?.textMuted,
+            fontSize: 11,
+          ),
+        ),
+        const SizedBox(height: 8.0),
+        Wrap(
+          spacing: 8.0,
+          runSpacing: 8.0,
+          children: [
+            CompanionButton(
+              key: const Key('studio_pick_custom_avatar_button'),
+              size: CompanionButtonSize.sm,
+              variant: CompanionButtonVariant.secondary,
+              leftIcon: const Icon(LucideIcons.upload),
+              onPressed: (draft.isReadOnly || adapter == null)
+                  ? null
+                  : () async {
+                      final files = await adapter.pickStudioMediaFiles(
+                        title: 'Select Stage Portrait or Animated GIF',
+                        allowMultiple: false,
+                      );
+                      if (files.isEmpty || !mounted) return;
+                      final ok = controller.setCustomAvatarPath(files.first);
+                      _reportMediaError(
+                        ok
+                            ? null
+                            : 'Select a valid PNG, JPG, WebP, BMP, or GIF under 20 MiB.',
+                      );
+                    },
+              child: const Text('Choose 2D / GIF...'),
+            ),
+            if (customAvatarPath != null && !draft.isReadOnly)
+              CompanionButton(
+                key: const Key('studio_clear_custom_avatar_button'),
+                size: CompanionButtonSize.sm,
+                variant: CompanionButtonVariant.ghost,
+                leftIcon: const Icon(LucideIcons.rotateCcw),
+                onPressed: () {
+                  _reportMediaError(null);
+                  controller.clearCustomAvatarPath();
+                },
+                child: const Text('Use Built-In Art'),
+              ),
+          ],
         ),
         const SizedBox(height: 8.0),
         const Wrap(
@@ -813,51 +924,10 @@ class _StudioInspectorPanelState extends State<StudioInspectorPanel> {
             ),
           ],
         ),
-        const SizedBox(height: 10.0),
-        Wrap(
-          spacing: 8.0,
-          runSpacing: 8.0,
-          children: [
-            CompanionButton(
-              key: const Key('studio_pick_custom_avatar_button'),
-              size: CompanionButtonSize.sm,
-              variant: CompanionButtonVariant.secondary,
-              leftIcon: const Icon(LucideIcons.upload),
-              onPressed: (draft.isReadOnly || adapter == null)
-                  ? null
-                  : () async {
-                      final files = await adapter.pickStudioMediaFiles(
-                        title: 'Select Character Portrait or Animated GIF',
-                        allowMultiple: false,
-                      );
-                      if (files.isEmpty || !mounted) return;
-                      final ok = controller.setCustomAvatarPath(files.first);
-                      setState(() {
-                        _mediaErrorText = ok
-                            ? null
-                            : 'Select a valid PNG, JPG, WebP, BMP, or GIF under 20 MiB.';
-                      });
-                    },
-              child: const Text('Choose Image / GIF...'),
-            ),
-            if (customAvatarPath != null && !draft.isReadOnly)
-              CompanionButton(
-                key: const Key('studio_clear_custom_avatar_button'),
-                size: CompanionButtonSize.sm,
-                variant: CompanionButtonVariant.ghost,
-                leftIcon: const Icon(LucideIcons.rotateCcw),
-                onPressed: () {
-                  setState(() => _mediaErrorText = null);
-                  controller.clearCustomAvatarPath();
-                },
-                child: const Text('Reset Avatar'),
-              ),
-          ],
-        ),
         if (customAvatarPath != null) ...[
           const SizedBox(height: 6.0),
           Text(
-            'Custom portrait: $customAvatarPath',
+            'Stage portrait: $customAvatarPath',
             style: CompanionTypography.caption.copyWith(
               color: ext?.textMuted,
               fontSize: 10.5,
@@ -877,7 +947,7 @@ class _StudioInspectorPanelState extends State<StudioInspectorPanel> {
         ],
         const SizedBox(height: 12.0),
         Text(
-          'Built-In Archetype Portraits',
+          'Built-In Portrait Art',
           style: CompanionTypography.caption.copyWith(
             color: ext?.textSecondary,
             fontWeight: FontWeight.w600,
@@ -888,17 +958,33 @@ class _StudioInspectorPanelState extends State<StudioInspectorPanel> {
           spacing: 8.0,
           runSpacing: 8.0,
           children: [
-            ('warm_companion_avatar', 'Warm Companion'),
-            ('playful_companion_avatar', 'Playful'),
-            ('formal_advisor_avatar', 'Formal Advisor'),
-            ('neutral_avatar', 'Neutral Assistant'),
+            ('warm_companion_avatar', 'Serene'),
+            ('playful_companion_avatar', 'Lively'),
+            ('formal_advisor_avatar', 'Sage'),
+            ('neutral_avatar', 'Minimal'),
           ].map((item) {
             final isSelected = customAvatarPath == null &&
                 (draft.avatarAsset == item.$1 ||
                     draft.avatarAsset == item.$1.replaceAll('_avatar', '') ||
                     draft.avatarAsset ==
                         'avatar_${item.$1.replaceAll('_avatar', '')}');
+            final thumbPath = CharacterStagePresenter.resolveAvatarPath(item.$1);
             return ChoiceChip(
+              avatar: thumbPath != null
+                  ? ClipOval(
+                      child: Image.asset(
+                        thumbPath,
+                        width: 18,
+                        height: 18,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => Icon(
+                          LucideIcons.sparkles,
+                          size: 12,
+                          color: isSelected ? ext?.accent : ext?.textMuted,
+                        ),
+                      ),
+                    )
+                  : null,
               label: Text(item.$2),
               selected: isSelected,
               onSelected: draft.isReadOnly
@@ -911,6 +997,126 @@ class _StudioInspectorPanelState extends State<StudioInspectorPanel> {
           }).toList(),
         ),
         const SizedBox(height: 18.0),
+
+        // Section B: Optional Chat & Notification Icon
+        Text(
+          'Chat & Notification Icon (Optional)',
+          style: CompanionTypography.caption.copyWith(
+            color: ext?.textSecondary,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 8.0),
+        Container(
+          padding: const EdgeInsets.all(10.0),
+          decoration: BoxDecoration(
+            color: (ext?.surfaceElevated ?? const Color(0xFF1E293B))
+                .withValues(alpha: 0.55),
+            borderRadius: CompanionRadius.borderMd,
+            border: Border.all(color: ext?.borderSubtle ?? Colors.transparent),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: ext?.accent.withValues(alpha: 0.4) ??
+                        Colors.transparent,
+                  ),
+                ),
+                child: previewIconProvider != null
+                    ? ClipOval(
+                        child: Image(
+                          image: previewIconProvider,
+                          width: 36,
+                          height: 36,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => Icon(
+                            LucideIcons.user,
+                            size: 16,
+                            color: ext?.textMuted,
+                          ),
+                        ),
+                      )
+                    : Icon(LucideIcons.user, size: 16, color: ext?.textMuted),
+              ),
+              const SizedBox(width: 10.0),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      customIconPath != null
+                          ? 'Custom chat & notification icon'
+                          : 'Inheriting stage visual',
+                      style: CompanionTypography.bodySmall.copyWith(
+                        color: ext?.textPrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      customIconPath ?? 'Shown in Chat, Home, Roster, and notifications.',
+                      style: CompanionTypography.caption.copyWith(
+                        color: ext?.textMuted,
+                        fontSize: 10.5,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8.0),
+        Wrap(
+          spacing: 8.0,
+          runSpacing: 8.0,
+          children: [
+            CompanionButton(
+              key: const Key('studio_pick_custom_icon_button'),
+              size: CompanionButtonSize.sm,
+              variant: CompanionButtonVariant.secondary,
+              leftIcon: const Icon(LucideIcons.imagePlus),
+              onPressed: (draft.isReadOnly || adapter == null)
+                  ? null
+                  : () async {
+                      final files = await adapter.pickStudioMediaFiles(
+                        title: 'Select Chat & Notification Icon',
+                        allowMultiple: false,
+                      );
+                      if (files.isEmpty || !mounted) return;
+                      final ok = controller.setCustomIconPath(files.first);
+                      _reportMediaError(
+                        ok
+                            ? null
+                            : 'Select a valid PNG, JPG, WebP, BMP, or GIF under 20 MiB.',
+                      );
+                    },
+              child: const Text('Choose Icon...'),
+            ),
+            if (customIconPath != null && !draft.isReadOnly)
+              CompanionButton(
+                key: const Key('studio_clear_custom_icon_button'),
+                size: CompanionButtonSize.sm,
+                variant: CompanionButtonVariant.ghost,
+                leftIcon: const Icon(LucideIcons.rotateCcw),
+                onPressed: () {
+                  _reportMediaError(null);
+                  controller.clearCustomIconPath();
+                },
+                child: const Text('Use Stage Visual'),
+              ),
+          ],
+        ),
+        const SizedBox(height: 18.0),
+
+        // Section C: Studio Stage Backdrop
         Text(
           'Studio Stage Backdrop',
           style: CompanionTypography.caption.copyWith(
@@ -930,7 +1136,7 @@ class _StudioInspectorPanelState extends State<StudioInspectorPanel> {
             ),
             NeumorphicSegment(
               value: StudioBackdropMode.custom,
-              label: 'Custom Photo',
+              label: 'Custom',
               icon: LucideIcons.image,
             ),
             NeumorphicSegment(
@@ -974,11 +1180,11 @@ class _StudioInspectorPanelState extends State<StudioInspectorPanel> {
                         if (files.isEmpty || !mounted) return;
                         final ok =
                             controller.setCustomStudioBackdropPath(files.first);
-                        setState(() {
-                          _mediaErrorText = ok
+                        _reportMediaError(
+                          ok
                               ? null
-                              : 'Select a valid PNG, JPG, WebP, or BMP under 20 MiB.';
-                        });
+                              : 'Select a valid PNG, JPG, WebP, or BMP under 20 MiB.',
+                        );
                       },
                 child: const Text('Choose Backdrop Photo...'),
               ),

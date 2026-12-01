@@ -206,3 +206,31 @@ Template Version: Docs_ProjectWorkflowStarterKit_v2.0
 - **Dependencies & Assumptions:** Uses existing workspace packages only — zero new dependencies or binary assets.
 - **Required Permissions:** Task-bounded feature branch (`feature/flutter-ui-daily-experience-pass-2`), Conventional Commits, pushes, and one Phase 3 Draft PR against `develop`. Protected-branch merges remain Human-Owner-only.
 - **Genuine Stop Conditions:** Material scope expansion into backend/API/Pass 3 screens, unapproved dependencies, or failing automated verification twice without clear in-scope resolution.
+
+---
+
+## 7. Live QA Polish Addendum (Approved 2026-12-01 — Items 1–6)
+
+Following manual Windows live QA on `--preview-ui`, six localized refinements are folded into Pass 2 on `feature/flutter-ui-daily-experience-pass-2` while deferring **Item 7 (`Settings > Appearance` 4-category sub-tabs)** cleanly to **Pass 3**:
+
+1. **Context-Aware Zoom & Studio Camera (Item 1):**
+   - Preserve global `TextSizePreset` scaling (`Ctrl + + / - / 0`) in `DesktopShell`.
+   - Route `Ctrl + Scroll Wheel` inside `ChatScreen` solely to local conversation transcript scaling (`0.85..1.50`, showing a compact reset pill when != `1.0`) without resizing chrome or scrolling the message list simultaneously.
+   - Add `DesktopAutoScrollIgnoreScope` on `CharacterShowcaseStage` so Studio claims Scroll Wheel (no `Ctrl`) for stage zoom and Left/Middle/Right-click drag for camera pan without latching `DesktopAutoScrollOverlay`.
+2. **Option 1A Rail Footer & Chat Header Dedup (Item 2):**
+   - Remove the duplicate `connectionStatusLabel` pill from `ChatScreen` header (`DesktopTopHeader` remains single source of truth).
+   - Replace the bottom-left `DesktopNavigationRail` `"Runtime Connected"` card with **Option 1A**: when expanded, render a split glass pill containing `Shortcuts [?]` (`Key('rail_shortcuts_button')`) + the Power button; when collapsed, render **ONLY** the Power button.
+   - Add `showDesktopShortcutsDialog` (`Key('desktop_shortcuts_dialog')`) bound to `rail_shortcuts_button` and `Ctrl + /`.
+3. **Preview Notification Fixes, Error Sanitization & Floating Glass Toast Overlay (Item 3):**
+   - Override `markNotificationRead`, `acknowledgeNotification`, `snoozeNotification`, `dismissNotification`, `markAllNotificationsRead`, `clearAllNotifications`, and `updateQuietHours` on `PreviewOfflineCompanionClient` (starting seeded preview alert `unread` so offline Mark All Read clears cleanly without localhost calls).
+   - Sanitize raw `SocketException` / `ClientException` strings in `DesktopScheduleController._formatError` and add `clearError()`.
+   - Add `CompanionToastController` + `CompanionToastScope` + bottom-right `CompanionToastOverlay` (Info/Success/Warning/Error, 4–7s auto-dismiss, pause-on-hover, manual `×` close, optional `Retry` button, capped at 3 toasts, offset above `GlobalAskPill` when visible) for transient Schedule & Studio validation errors.
+4. **Fix Studio `Match App` Tab Jump & Clipped Labels (Item 4):**
+   - Persist `activeInspectorTab` on `DesktopStudioController` and keep `StudioScreen`'s inner `Stack` identity stable across `CompanionMicaScope` wrapper switches so `Match App` -> `Preset`/`Custom` never resets back to `Personality`.
+   - Shorten inspector segmented labels to `'Personality'`, `'Identity'`, `'Visual'` and backdrop segments to `'Preset'`, `'Custom'`, `'Match App'`.
+5. **Rename Built-In Portraits & Add Optional Character Icon (Item 5):**
+   - Rename built-in visual selector to `'Built-In Portrait Art'` with visual-first labels + thumbnails (`Serene`, `Lively`, `Sage`, `Minimal`, backed by the same `avatarAsset` IDs).
+   - Add `characterIconOverrides` to `StudioMediaConfig` and `DesktopStudioController.resolveCharacterIconProvider(...)` (fallback: custom icon -> custom stage portrait -> built-in asset) surfaced in Home, Studio Roster, and Chat assistant messages.
+6. **Flexible Independent Media Slots (Item 6):**
+   - Restructure Studio Visual tab into independent **Stage Visual (Main Canvas)**, **Chat & Notification Icon (Optional)**, and **Studio Stage Backdrop** sections so 2D/GIF/Post-V1 renderers, icons, and backdrops compose freely.
+7. **Deferred to Pass 3:** `Settings > Appearance` 4-category sub-tabs (`Theme`, `Backdrop & Glass`, `Text & Layout`, `Motion & Effects`) saved to Synapse for Pass 3.

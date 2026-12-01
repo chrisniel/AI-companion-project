@@ -37,6 +37,13 @@ Implemented Pass 2 of 3 of the Web-to-Flutter Desktop UI/UX overhaul without mod
    - Implemented pure-DTO `PreviewOfflineCompanionClient extends CompanionClient`, `PreviewUiSeedBundle`, `StudioMediaConfig` in-memory overrides on `PreviewInMemoryClientSettings`, and `.home` default + `TextScaler` in `PreviewUiApp`.
    - Updated `VisualEvidenceCaptureApp` (`visual_evidence_runner.dart`) with `OverflowBox` multi-viewport Pass 2 captures (`1024×640`, `1280×800`, `1600×900`, Light/Dark, `Home`, `Chat`, `Studio Showcase`, `Studio Edit`, `XXL`, `Settings`).
 
+6. **Live QA Polish Updates (Items 1–6; Item 7 Deferred to Pass 3):**
+   - **Zoom & Studio Stage Mouse Controls:** Kept `Ctrl + + / - / 0` as global `TextSizePreset` stepping, routed `Ctrl + Wheel` inside `ChatScreen` solely to local conversation transcript scaling (`0.85×..1.50×` + reset pill), removed global wheel text resizing from `DesktopShell`, and added `DesktopAutoScrollIgnoreScope` + wheel zoom (no `Ctrl`) + L/M/R drag pan on `CharacterShowcaseStage`.
+   - **Option 1A Rail Footer, `Ctrl+/` Modal & Header Dedup:** Replaced bottom-left `Runtime Connected` card with `Shortcuts [?]` + Power pill when expanded (Power-only when collapsed), added `showDesktopShortcutsDialog` (`desktop_shortcuts_dialog.dart`), and removed the duplicate `Runtime: Connected` pill from `ChatScreen` header.
+   - **Preview Notifications, Sanitized Errors & `CompanionToastOverlay`:** Overrode offline notification mutations (`markNotificationRead`, `acknowledgeNotification`, `snoozeNotification`, `dismissNotification`, `markAllNotificationsRead`, `clearAllNotifications`, `updateQuietHours`) in `PreviewOfflineCompanionClient`, humanized raw `SocketException`/`ClientException` messages in `DesktopScheduleController`, and added bottom-right `CompanionToastOverlay` (`companion_toast_overlay.dart`, 4–7s auto-dismiss, pause-on-hover, `×` + Retry).
+   - **Studio `Match App` Stability, Portrait Art & Optional Icon Slot:** Added `enabled` pass-through on `CompanionMicaScope` + persisted `activeInspectorTab` on `DesktopStudioController` so `Match App` switches stay on the **Visual** tab (`Personality` / `Identity` / `Visual`), renamed Built-In Portrait Art (`Serene`, `Lively`, `Sage`, `Minimal`), and added independent `characterIconOverrides` (`StudioMediaConfig`) surfaced across Home, Roster cards, and Chat assistant bubbles.
+   - **Deferred to Pass 3:** Item 7 (*Settings -> Appearance* 4-category sub-tabs) saved in Synapse (`edc820b1-b211-4994-b5d4-71e5d7bf65cc`).
+
 ---
 
 ## 3. Architecture & UX Decisions Validated
@@ -55,13 +62,11 @@ All commands ran from `frontend/flutter` (except `git diff --check` at repo root
 | Check Scope | Command | Outcome | Notes |
 | :--- | :--- | :--- | :--- |
 | Static Analysis | `dart analyze .` | **Passed** (`No issues found!`) | Zero errors, warnings, or infos |
-| `companion_core` | `flutter test --no-pub packages/companion_core/test` | **24/24 Passed** | Clean |
-| `companion_api` | `flutter test --no-pub packages/companion_api/test` | **117/117 Passed** | Clean |
-| `companion_design` | `flutter test --no-pub packages/companion_design/test` | **34/34 Passed** | Includes `TextSizePreset` tests |
-| Desktop Full Suite | `flutter test --no-pub -r expanded --concurrency=1 apps/desktop/test` | **466 Passed / 2 Pre-Existing Baseline Failures** | Only pre-existing `develop` clean-PC failures (`desktop_m2_models_storage_autostart_test.dart:947` `"Vision Paired: mmproj-gemma3.gguf"` and `windows_runtime_supervision_acceptance_test.dart` absent `backend/.venv`); **0** Pass 2 failures |
-| Updated/New Suites Re-Check | `flutter test --no-pub -r expanded --concurrency=1 apps/desktop/test/home_screen_test.dart apps/desktop/test/desktop_autoscroll_overlay_test.dart apps/desktop/test/studio_screen_test.dart` | **22/22 Passed** | Ran after final harness polish |
-| Windows Debug Build | `flutter build windows --debug` | **Passed** (`22.4s`) | Compiled Win32 `"studio_media"` COM filter cleanly |
-| Headless Visual Capture | `ai_companion_desktop.exe --capture-visual-evidence --output-dir=...\flutter_screenshots_pass2` | **Passed** (`ExitCode=0`, 9 PNGs) | Inspected `01`, `02`, `04`, `05`, `06`, `07`, `08`, `09` across `1024×640`, `1280×800`, `1600×900` |
+| `companion_core`, `companion_api`, `companion_design` | `flutter test --no-pub packages/companion_core/test packages/companion_api/test packages/companion_design/test` | **175/175 Passed** | Includes `TextSizePreset` & `CompanionMicaScope` tests |
+| Desktop Full Suite | `flutter test --no-pub -r expanded --concurrency=1 apps/desktop/test` | **472 Passed / 2 Pre-Existing Baseline Failures** | Only pre-existing `develop` clean-PC failures (`desktop_m2_models_storage_autostart_test.dart:947` `"Vision Paired: mmproj-gemma3.gguf"` and `windows_runtime_supervision_acceptance_test.dart` absent `backend/.venv`); **0** Pass 2 failures |
+| Updated/New Targeted Suites | `flutter test --no-pub -r expanded apps/desktop/test/studio_screen_test.dart` (+ `desktop_shell_test`, `desktop_chat_test`, `desktop_autoscroll_overlay_test`, `home_screen_test`) | **Passed** (`17/17` Studio; included in `472` full pass) | Covers `Match App` stability, Option 1A footer, `CompanionToastOverlay`, Chat transcript zoom, and offline notifications |
+| Windows Debug Build | `flutter build windows --debug` | **Passed** (`29.1s`) | Built `ai_companion_desktop.exe` cleanly after final polish edits |
+| Headless Visual Capture | `ai_companion_desktop.exe --capture-visual-evidence --output-dir=...\flutter_screenshots_pass2` | **Passed** (`ExitCode=0`, 9 PNGs) | Inspected `01_dark_home_1280x800.png`, `05_dark_chat_1280x800.png`, `08_dark_studio_edit_1600x900.png` |
 | Diff Hygiene | `git diff --check` | **Passed** | Zero conflict markers or trailing whitespace issues |
 
 ---

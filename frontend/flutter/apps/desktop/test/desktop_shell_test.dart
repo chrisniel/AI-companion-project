@@ -10,6 +10,7 @@ import 'package:ai_companion_desktop/features/studio/studio_library_panel.dart';
 import 'package:ai_companion_desktop/lifecycle/desktop_lifecycle_coordinator.dart';
 import 'package:ai_companion_desktop/platform/windows_toast_adapter.dart';
 import 'package:ai_companion_desktop/screens/home_screen.dart';
+import 'package:ai_companion_desktop/shell/companion_toast_overlay.dart';
 import 'package:ai_companion_desktop/shell/desktop_navigation_rail.dart';
 import 'package:ai_companion_desktop/shell/desktop_shell.dart';
 import 'package:companion_api/companion_api.dart';
@@ -1152,6 +1153,107 @@ void main() {
         studio.dispose();
         chat.dispose();
         settings.dispose();
+      },
+    );
+
+    testWidgets(
+      'Option 1A rail footer shows Shortcuts when expanded, Power-only when collapsed, and opens Shortcuts modal',
+      (tester) async {
+        setupDesktopViewport(tester);
+        final settings = DesktopSettingsController();
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: CompanionTheme.dark(),
+            home: DesktopShell(controller: settings),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('rail_shortcuts_button')), findsOneWidget);
+        expect(find.byKey(const Key('rail_power_menu_button')), findsOneWidget);
+        expect(find.text('Runtime Connected'), findsNothing);
+
+        await tester.tap(find.byKey(const Key('rail_shortcuts_button')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('desktop_shortcuts_dialog')), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('desktop_shortcuts_close_button')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('desktop_shortcuts_dialog')), findsNothing);
+
+        // Ctrl+/ toggles Shortcuts dialog open and closed
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.slash);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('desktop_shortcuts_dialog')), findsOneWidget);
+
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.slash);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('desktop_shortcuts_dialog')), findsNothing);
+
+        // Collapse navigation rail -> Shortcuts button hides, Power button remains
+        settings.setRailCollapsed(true);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('rail_shortcuts_button')), findsNothing);
+        expect(find.byKey(const Key('rail_power_menu_button')), findsOneWidget);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        settings.dispose();
+      },
+    );
+
+    testWidgets(
+      'CompanionToastOverlay displays transient toasts, supports manual close and auto-dismiss',
+      (tester) async {
+        setupDesktopViewport(tester);
+        final toastCtrl = CompanionToastController();
+        addTearDown(toastCtrl.dispose);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: CompanionTheme.dark(),
+            home: Scaffold(
+              body: Stack(
+                children: [
+                  const SizedBox.expand(),
+                  CompanionToastOverlay(controller: toastCtrl),
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final firstId = toastCtrl.show(
+          severity: CompanionToastSeverity.error,
+          title: 'Sync Failed',
+          message: 'Could not reach the local runtime.',
+          duration: const Duration(seconds: 3),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Sync Failed'), findsOneWidget);
+        expect(find.byKey(Key('companion_toast_close_$firstId')), findsOneWidget);
+
+        await tester.tap(find.byKey(Key('companion_toast_close_$firstId')));
+        await tester.pumpAndSettle();
+        expect(find.text('Sync Failed'), findsNothing);
+
+        // Second toast auto-dismisses when duration elapses
+        toastCtrl.show(
+          severity: CompanionToastSeverity.info,
+          title: 'Saved',
+          message: 'Preferences updated.',
+          duration: const Duration(seconds: 2),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Saved'), findsOneWidget);
+        await tester.pump(const Duration(seconds: 3));
+        await tester.pumpAndSettle();
+        expect(find.text('Saved'), findsNothing);
       },
     );
   });

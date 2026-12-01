@@ -83,6 +83,7 @@ class CompanionMicaScope extends StatefulWidget {
     required this.settings,
     this.customImageProvider,
     this.lowImpactYield = false,
+    this.enabled = true,
     this.blur,
     this.saturation,
     required this.child,
@@ -91,6 +92,7 @@ class CompanionMicaScope extends StatefulWidget {
   final CompanionBackgroundSettings settings;
   final ImageProvider<Object>? customImageProvider;
   final bool lowImpactYield;
+  final bool enabled;
   final double? blur;
   final double? saturation;
   final Widget child;
@@ -143,6 +145,11 @@ class _CompanionMicaScopeState extends State<CompanionMicaScope> {
   }
 
   void _syncCustomImageProvider() {
+    if (!widget.enabled) {
+      _detachImageStream();
+      _trackedProvider = null;
+      return;
+    }
     final nextProvider = widget.customImageProvider;
     if (nextProvider == _trackedProvider) return;
     _detachImageStream();
@@ -290,6 +297,31 @@ class _CompanionMicaScopeState extends State<CompanionMicaScope> {
 
   @override
   Widget build(BuildContext context) {
+    if (!widget.enabled) {
+      _retireCachedImage();
+      _lastSignature = null;
+      final ancestor = CompanionMicaScope.maybeOf(context);
+      return LayoutBuilder(
+        builder: (context, _) {
+          return KeyedSubtree(
+            key: _backdropKey,
+            child: _CompanionMicaInherited(
+              data: ancestor ??
+                  CompanionMicaData(
+                    blurredImage: null,
+                    logicalSize: Size.zero,
+                    backdropKey: _backdropKey,
+                    lowImpactYield: true,
+                    blur: 0.0,
+                    saturation: 100.0,
+                  ),
+              child: widget.child,
+            ),
+          );
+        },
+      );
+    }
+
     final ext = Theme.of(context).extension<CompanionThemeExtension>();
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final effectiveBlur = widget.lowImpactYield

@@ -122,6 +122,10 @@ class StudioLibraryPanel extends StatelessWidget {
                               : null),
                       badgeIsSuccess: isActive,
                       icon: LucideIcons.sparkles,
+                      avatarProvider: controller.resolveCharacterIconProvider(
+                        instanceId: inst.id,
+                        fallbackAsset: inst.avatarAsset,
+                      ),
                       isSelected: isSelected,
                       onTap: () => onSelectInstance(inst),
                     );
@@ -364,6 +368,7 @@ class StudioLibraryPanel extends StatelessWidget {
     String? badge,
     bool badgeIsSuccess = false,
     required IconData icon,
+    ImageProvider<Object>? avatarProvider,
     required bool isSelected,
     required VoidCallback onTap,
   }) {
@@ -401,11 +406,38 @@ class StudioLibraryPanel extends StatelessWidget {
             ),
             child: Row(
               children: [
-                Icon(
-                  icon,
-                  size: 18,
-                  color: isSelected ? accent : ext?.textSecondary,
-                ),
+                if (avatarProvider != null)
+                  Container(
+                    width: 24,
+                    height: 24,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: isSelected
+                            ? accent
+                            : (ext?.borderSubtle ?? Colors.transparent),
+                      ),
+                    ),
+                    child: ClipOval(
+                      child: Image(
+                        image: avatarProvider,
+                        width: 24,
+                        height: 24,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => Icon(
+                          icon,
+                          size: 14,
+                          color: isSelected ? accent : ext?.textSecondary,
+                        ),
+                      ),
+                    ),
+                  )
+                else
+                  Icon(
+                    icon,
+                    size: 18,
+                    color: isSelected ? accent : ext?.textSecondary,
+                  ),
                 const SizedBox(width: 8.0),
                 Expanded(
                   child: Column(

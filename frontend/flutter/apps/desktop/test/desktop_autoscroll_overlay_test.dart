@@ -120,9 +120,53 @@ void main() {
       await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
       expect(steps, <int>[1]);
     });
+
+    testWidgets('DesktopAutoScrollIgnoreScope prevents middle-click autoscroll from latching', (tester) async {
+      final scrollController = ScrollController();
+      addTearDown(scrollController.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: CompanionTheme.dark(),
+          home: Scaffold(
+            body: DesktopAutoScrollOverlay(
+              child: DesktopAutoScrollIgnoreScope(
+                child: ListView.builder(
+                  controller: scrollController,
+                  itemExtent: 48,
+                  itemCount: 80,
+                  itemBuilder: (_, i) => Text('Stage Row $i'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      const center = Offset(200, 200);
+      final gesture = await tester.startGesture(center, buttons: kMiddleMouseButton);
+      await tester.pump();
+      await gesture.up();
+      await tester.pump();
+
+      expect(find.byKey(const Key('desktop_autoscroll_reticle')), findsNothing);
+    });
   });
 
-  group('PreviewUiApp Offline Smoke Test', () {
+  group('PreviewOfflineCompanionClient Notifications & Offline Smoke Test', () {
+    test('markAllNotificationsRead works offline without localhost HTTP errors', () async {
+      final client = PreviewOfflineCompanionClient(seed: PreviewUiSeedBundle());
+      final initial = await client.listNotifications();
+      expect(initial.unreadCount, greaterThan(0));
+
+      final res = await client.markAllNotificationsRead();
+      expect(res.updatedCount, greaterThan(0));
+
+      final after = await client.listNotifications();
+      expect(after.unreadCount, equals(0));
+      client.close();
+    });
     testWidgets('boots directly to Home offline and navigates cleanly through Chat and Two-Mode Studio without network errors', (tester) async {
       tester.view.devicePixelRatio = 1.0;
       tester.view.physicalSize = const Size(1280, 800);

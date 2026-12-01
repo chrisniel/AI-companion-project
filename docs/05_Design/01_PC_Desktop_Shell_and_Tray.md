@@ -77,7 +77,7 @@ The approved visual design language across the companion ecosystem is:
 
 - **System Theme Synchronization:** Automatic switching between Windows Dark Mode and Light Mode based on OS preference, with synchronized instant `MaterialApp` theme token updates (`themeAnimationDuration: Duration.zero`) paired with smooth surface transitions.
 - **Low-Impact Visual Yield (`lowImpactVisualYield`):** Automatically bypasses expensive `BackdropFilter` blur layers and continuous backdrop transitions during Low-Impact / Gaming Mode to keep GPU frame overhead minimal while maintaining legible contrast borders.
-- **OS Accessibility Overrides, Keyboard Shortcuts & Browser-Style Autoscroll:** Honors `MediaQuery.disableAnimations` and Windows High Contrast (`MediaQuery.highContrast`) at the shell layer alongside full keyboard focus traversal (`Tab` / `Shift+Tab`), app-wide `HardwareKeyboard` shortcuts (`Ctrl+1..6`, `Ctrl+B` rail collapse toggle, `Ctrl+N` jump to Chat + new conversation, `Ctrl++`/`-`/`0` text size step/reset, modifier-free `/` jump to Chat & focus composer, `Ctrl+H`, `Ctrl+Shift+V`, `Ctrl+Alt+V`, `Ctrl+Shift+M`, `F8`, `Right Alt`, `Ctrl+,`, `Esc`), and **`DesktopAutoScrollOverlay`** (browser-style click-once middle-mouse autoscroll + hold-drag fallback with `12px` deadzone, on-demand `Ticker`, `Esc`/click cancel, `Shift+Wheel` horizontal scroll, and `Ctrl+Wheel` text size stepping).
+- **OS Accessibility Overrides, Keyboard Shortcuts, Floating Toasts & Browser-Style Autoscroll:** Honors `MediaQuery.disableAnimations` and Windows High Contrast (`MediaQuery.highContrast`) at the shell layer alongside full keyboard focus traversal (`Tab` / `Shift+Tab`), app-wide `HardwareKeyboard` shortcuts (`Ctrl+1..6`, `Ctrl+B` rail collapse toggle, `Ctrl+N` jump to Chat + new conversation, `Ctrl+/` toggles the `showDesktopShortcutsDialog` reference card, `Ctrl++`/`-`/`0` global text size step/reset, modifier-free `/` jump to Chat & focus composer, `Ctrl+H`, `Ctrl+Shift+V`, `Ctrl+Alt+V`, `Ctrl+Shift+M`, `F8`, `Right Alt`, `Ctrl+,`, `Esc`), an **Option 1A Navigation Rail Footer** (`Shortcuts [?]` + Power menu when expanded, collapsing to Power-only in compact rail mode), **`DesktopAutoScrollOverlay`** (browser-style click-once middle-mouse autoscroll + hold-drag fallback with `12px` deadzone, on-demand `Ticker`, `Esc`/click cancel, `Shift+Wheel` horizontal scroll, and `DesktopAutoScrollIgnoreScope` exclusion for interactive Studio stages), and bottom-right **`CompanionToastOverlay`** (`Info` / `Success` / `Warning` / `Error`, 4–7s auto-dismiss with pause-on-hover, manual dismiss, and optional Retry actions for transient sync/media errors).
 
 ---
 
@@ -106,9 +106,10 @@ The approved visual design language across the companion ecosystem is:
 ### 5.4 Global Text Size Presets (`TextSizePreset`)
 - **Preset-Only Scaling:** Application-wide typography scales across five curated accessibility presets defined in `companion_design` without exposing arbitrary raw font size inputs: **Small (`0.95×`)**, **Medium (`1.05×`, Default)**, **Large (`1.18×`)**, **XL (`1.32×`)**, and **XXL (`1.46×`)**.
 - **Keyboard & Pointer Controls:**
-  - `Ctrl + =` / `Ctrl + +` or `Ctrl + Mouse Wheel Up`: Step to next larger `TextSizePreset`.
-  - `Ctrl + -` or `Ctrl + Mouse Wheel Down`: Step to next smaller `TextSizePreset`.
-  - `Ctrl + 0`: Reset to default **Medium (`1.05×`)**.
+  - `Ctrl + =` / `Ctrl + +`: Step to next larger global `TextSizePreset`.
+  - `Ctrl + -`: Step to next smaller global `TextSizePreset`.
+  - `Ctrl + 0`: Reset global text size to default **Medium (`1.05×`)**.
+  - `Ctrl + Mouse Wheel` (inside **Chat**): Zooms **only the conversation transcript** (`0.85×–1.50×`, revealing a clickable reset pill while zoomed) without scaling chrome or scrolling messages.
   - Interactive 5-pill **Text Size** selector in *Settings -> Appearance* with live badge preview.
 - **Chrome Clamp Invariant:** Global `MediaQuery` `TextScaler.linear(config.textSize.scaleFactor)` scales workspace content uniformly, while the `56px` `DesktopTopHeader` utility strip clamps scaling via `MediaQuery.withClampedTextScaling(maxScaleFactor: 1.15)` so header pills remain single-row without clipping at `1024×640`.
 - **Persistence:** Persisted across restarts in `%LOCALAPPDATA%\AI Companion\client_settings.json` inside `AppearanceConfig.textSize` (with environment/custom-path overrides honored).

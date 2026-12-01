@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../features/schedule/desktop_schedule_controller.dart';
 import '../features/schedule/schedule_edit_dialogs.dart';
 import '../features/schedule/schedule_sidebar.dart';
+import '../shell/companion_toast_overlay.dart';
 import '../shell/global_ask_pill.dart';
 
 const List<String> _kWeekdayShort = [
@@ -63,6 +64,8 @@ class ScheduleScreen extends StatelessWidget {
       return _buildStandaloneUnavailable(context, ext);
     }
 
+    final hasToastScope = CompanionToastScope.maybeOf(context) != null;
+
     return ListenableBuilder(
       listenable: ctrl,
       builder: (context, _) {
@@ -72,7 +75,7 @@ class ScheduleScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _buildHeader(context, ctrl, ext),
-              if (ctrl.errorMessage != null) ...[
+              if (ctrl.errorMessage != null && !hasToastScope) ...[
                 const SizedBox(height: CompanionSpacing.md),
                 _buildErrorBanner(ctrl, ext),
               ],

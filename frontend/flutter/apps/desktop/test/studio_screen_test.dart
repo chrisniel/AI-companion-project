@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
 import 'package:ai_companion_desktop/features/chat/desktop_chat_controller.dart';
 import 'package:ai_companion_desktop/features/studio/character_stage_presenter.dart';
@@ -8,6 +9,7 @@ import 'package:ai_companion_desktop/features/studio/studio_backdrop_layer.dart'
 import 'package:ai_companion_desktop/features/studio/character_showcase_stage.dart';
 import 'package:ai_companion_desktop/features/voice/desktop_voice_controller.dart';
 import 'package:ai_companion_desktop/platform/desktop_audio_adapter.dart';
+import 'package:ai_companion_desktop/platform/desktop_client_settings.dart';
 import 'package:ai_companion_desktop/screens/studio_screen.dart';
 import 'package:companion_api/companion_api.dart';
 import 'package:companion_design/companion_design.dart';
@@ -396,8 +398,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Tap 'Identity & Lore' tab
-      await tester.tap(find.text('Identity & Lore'));
+      // Tap 'Identity' tab
+      await tester.tap(find.text('Identity'));
       await tester.pumpAndSettle();
 
       expect(find.text('Character Name'), findsOneWidget);
@@ -941,7 +943,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Identity & Lore'));
+      await tester.tap(find.text('Identity'));
       await tester.pumpAndSettle();
 
       await tester.ensureVisible(
@@ -1034,12 +1036,64 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Visual & Stage'));
+      await tester.tap(find.text('Visual'));
       await tester.pumpAndSettle();
 
+      expect(find.text('Stage Visual (Main Canvas)'), findsOneWidget);
+      expect(find.text('Built-In Portrait Art'), findsOneWidget);
+      expect(find.text('Serene'), findsOneWidget);
+      expect(find.text('Lively'), findsOneWidget);
+      expect(find.text('Sage'), findsOneWidget);
+      expect(find.text('Minimal'), findsOneWidget);
       expect(find.text('Live2D · Post-V1'), findsOneWidget);
       expect(find.text('3D VRM · Post-V1'), findsOneWidget);
       expect(find.byKey(const Key('studio_pick_custom_avatar_button')), findsOneWidget);
+      expect(find.byKey(const Key('studio_pick_custom_icon_button')), findsOneWidget);
+
+      // Scroll backdrop section comfortably into view, then verify Match App keeps Visual tab active
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('studio_backdrop_dim_slider')),
+        140.0,
+        scrollable: find.descendant(
+          of: find.byKey(const Key('studio_inspector_dock')),
+          matching: find.byType(Scrollable),
+        ).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Match App'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Match App'));
+      await tester.pumpAndSettle();
+      expect(studio.backdropMode, equals(StudioBackdropMode.matchApp));
+      expect(studio.activeInspectorTab, equals(2));
+      await tester.scrollUntilVisible(
+        find.textContaining('Appearance background wallpaper'),
+        80.0,
+        scrollable: find.descendant(
+          of: find.byKey(const Key('studio_inspector_dock')),
+          matching: find.byType(Scrollable),
+        ).first,
+      );
+      expect(
+        find.textContaining('Appearance background wallpaper'),
+        findsOneWidget,
+      );
+
+      await tester.ensureVisible(find.text('Preset'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Preset'));
+      await tester.pumpAndSettle();
+      expect(studio.backdropMode, equals(StudioBackdropMode.preset));
+      expect(studio.activeInspectorTab, equals(2));
+      await tester.scrollUntilVisible(
+        find.text('Cozy Studio'),
+        80.0,
+        scrollable: find.descendant(
+          of: find.byKey(const Key('studio_inspector_dock')),
+          matching: find.byType(Scrollable),
+        ).first,
+      );
+      expect(find.text('Cozy Studio'), findsOneWidget);
 
       await tester.scrollUntilVisible(
         find.byKey(const Key('studio_backdrop_dim_slider')),
@@ -1051,6 +1105,58 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('studio_backdrop_dim_slider')), findsOneWidget);
+
+      studio.dispose();
+      chat.dispose();
+    });
+
+    test('resolveCharacterIconProvider prioritizes custom icon > stage portrait > built-in art', () async {
+      final dir = await Directory.systemTemp.createTemp('studio_icon_prio_');
+      addTearDown(() => dir.delete(recursive: true));
+      final stageFile = File('${dir.path}${Platform.pathSeparator}stage.png')
+        ..writeAsBytesSync(const <int>[137, 80, 78, 71, 13, 10, 26, 10]);
+      final iconFile = File('${dir.path}${Platform.pathSeparator}icon.png')
+        ..writeAsBytesSync(const <int>[137, 80, 78, 71, 13, 10, 26, 10]);
+
+      final client = CompanionClient(
+        sessionStore: InMemoryCredentialStore('psk_test'),
+        httpClient: MockClient(handleStudioRequest),
+      );
+      final chat = DesktopChatController(client: client);
+      await chat.checkConnection();
+      final studio = DesktopStudioController(chat: chat);
+      await studio.loadStudioCatalog();
+
+      studio.selectTemplate(studio.templates.first);
+      expect(await studio.saveDraft(), isTrue);
+      final targetInst = studio.instances.first;
+      studio.selectInstance(targetInst);
+      studio.enterEditMode();
+
+      // 1. Default falls back to built-in AssetImage
+      final builtIn = studio.resolveCharacterIconProvider(
+        instanceId: targetInst.id,
+        fallbackAsset: targetInst.avatarAsset,
+      );
+      expect(builtIn, isA<AssetImage>());
+
+      // 2. Stage custom portrait overrides built-in fallback
+      expect(studio.setCustomAvatarPath(stageFile.path), isTrue);
+      final fromStage = studio.resolveCharacterIconProvider(
+        instanceId: targetInst.id,
+        fallbackAsset: targetInst.avatarAsset,
+      );
+      expect(fromStage, isA<ResizeImage>());
+
+      // 3. Dedicated custom icon takes highest precedence
+      expect(studio.setCustomIconPath(iconFile.path), isTrue);
+      final fromIcon = studio.resolveCharacterIconProvider(
+        instanceId: targetInst.id,
+        fallbackAsset: targetInst.avatarAsset,
+      );
+      expect(fromIcon, isA<ResizeImage>());
+      final resized = fromIcon! as ResizeImage;
+      expect((resized.imageProvider as FileImage).file.path, iconFile.path);
 
       studio.dispose();
       chat.dispose();

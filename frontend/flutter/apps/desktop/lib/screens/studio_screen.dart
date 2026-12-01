@@ -54,7 +54,7 @@ class _StudioScreenState extends State<StudioScreen> {
   Future<bool> _handleUnsavedGuardedAction(VoidCallback action) async {
     final draft = widget.controller.draft;
     final hasDirty = (draft != null && draft.isDirty) ||
-        widget.controller.hasPendingLocalAvatar;
+        widget.controller.hasPendingLocalMedia;
     if (!hasDirty) {
       action();
       _closeCompactDrawer();
@@ -108,7 +108,7 @@ class _StudioScreenState extends State<StudioScreen> {
       }
       if (success &&
           widget.controller.draft?.isDirty == false &&
-          !widget.controller.hasPendingLocalAvatar) {
+          !widget.controller.hasPendingLocalMedia) {
         action();
         _closeCompactDrawer();
         return true;
@@ -245,25 +245,21 @@ class _StudioScreenState extends State<StudioScreen> {
           ],
         );
 
-        // Wrap Studio in a nested CompanionMicaScope whenever Studio renders its own
-        // preset or custom photo so SoftGlassPanel docks frost the Studio scene
-        // instead of the global app wallpaper underneath.
+        // Always keep CompanionMicaScope mounted so toggling Preset / Custom / Match App
+        // preserves subtree state and active inspector tabs without depth changes.
         final customMicaBackdrop = ctrl.backdropMode != StudioBackdropMode.matchApp
             ? ctrl.resolveActiveBackdropImageProvider()
             : null;
-        if (customMicaBackdrop != null) {
-          return CompanionMicaScope(
-            settings: CompanionBackgroundSettings(
-              type: BackgroundType.custom,
-              overlayOpacity: (ctrl.backdropDim * 100).round().clamp(0, 75),
-            ),
-            customImageProvider: customMicaBackdrop,
-            lowImpactYield: widget.lowImpactYield,
-            child: stageStack,
-          );
-        }
-
-        return stageStack;
+        return CompanionMicaScope(
+          enabled: customMicaBackdrop != null,
+          settings: CompanionBackgroundSettings(
+            type: BackgroundType.custom,
+            overlayOpacity: (ctrl.backdropDim * 100).round().clamp(0, 75),
+          ),
+          customImageProvider: customMicaBackdrop,
+          lowImpactYield: widget.lowImpactYield,
+          child: stageStack,
+        );
       },
     );
   }

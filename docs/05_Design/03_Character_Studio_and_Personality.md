@@ -67,11 +67,14 @@ The Character Studio (`StudioScreen`) coordinates layers into two clean modes sh
 - Selecting items updates the Showcase preview without mutating saved data (`Preview Only` notice for Starter Templates); pinned footer actions provide **Edit** / **Customize Template**, **Inspect Details (Read-Only)** for legacy records, **+ New**, and **Set Active**.
 
 ### 2.4 Mode 2 — Right Inspector Dock (`StudioInspectorPanel`, Edit / Create)
-- Activated cleanly via **Edit**, **+ New**, or **Customize Template**, featuring **`← Back to Roster`** with an unsaved-customizations guard dialog (`Keep Editing` / `Discard Changes` / `Save & Continue`).
-- Organizes deep customization across three segmented tabs:
+- Activated cleanly via **Edit**, **+ New**, or **Customize Template**, featuring **`← Back to Roster`** with an unsaved-customizations guard dialog (`Keep Editing` / `Discard Changes` / `Save & Continue`). Stage interaction supports **Scroll Wheel zoom** (no `Ctrl` needed) and **Left / Middle / Right-click drag** camera panning guarded by `DesktopAutoScrollIgnoreScope`.
+- Organizes deep customization across three concise, controller-persisted segmented tabs:
   1. **Personality:** Preset chips (7 named presets + single dynamic `custom`), Illustrative Style Summary, and **8 Continuous `CompanionSlider` Controls** (`0–100` with qualitative bands and per-trait reset buttons).
-  2. **Identity & Lore:** Character Name, Summary, System Prompt, Backstory & Lore editors with recommended counters, plus per-character Voice override & preview.
-  3. **Visual & Stage:** *Post-V1* renderer badges (`2D Image / GIF · Active`, `Live2D · Post-V1`, `3D VRM · Post-V1`), Custom 2D/GIF Avatar picker/clear, and Independent Studio Backdrop (`Preset` / `Custom` / `Match App` + `Backdrop Dim` slider).
+  2. **Identity:** Character Name, Summary, System Prompt, Backstory & Lore editors with recommended counters, plus per-character Voice override & preview.
+  3. **Visual:** Three independent, combinable media sections:
+     - **Stage Visual (Main Canvas):** Built-In Portrait Art (`Serene`, `Lively`, `Sage`, `Minimal` visual style labels with thumbnails), Custom 2D/GIF picker/clear, and non-exclusive `Live2D · Post-V1` / `3D VRM · Post-V1` stage renderer badges.
+     - **Chat & Notification Icon (Optional):** Independent compact icon (`characterIconOverrides`) with custom-icon > custom-stage-portrait > built-in art fallback surfaced across Home, Roster cards, and Chat assistant bubbles.
+     - **Studio Stage Backdrop:** `Preset` / `Custom` / `Match App` + `Backdrop Dim` slider hosted inside a depth-stable `CompanionMicaScope` so switching to/from `Match App` never resets the active inspector tab.
 
 ---
 

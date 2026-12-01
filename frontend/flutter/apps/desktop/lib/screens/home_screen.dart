@@ -10,7 +10,6 @@ import '../features/profiles/desktop_profile_controller.dart';
 import '../features/schedule/desktop_schedule_controller.dart';
 import '../features/studio/character_stage_presenter.dart';
 import '../features/studio/desktop_studio_controller.dart';
-import '../platform/desktop_client_settings.dart';
 import '../shell/global_ask_pill.dart';
 
 /// Daily Companion Home Dashboard (Pass 2 of 3).
@@ -67,22 +66,15 @@ class HomeScreen extends StatelessWidget {
   ImageProvider<Object>? _resolveActiveAvatarProvider() {
     final activeInst = chatController?.activeCharacterState?.activeInstance;
     final studio = studioController;
+    final fallbackAsset = activeInst?.avatarAsset ?? 'neutral_avatar';
     if (studio != null) {
-      final path = CharacterStagePresenter.resolveAvatarPath(
-        activeInst?.avatarAsset ?? 'neutral_avatar',
+      return studio.resolveCharacterIconProvider(
+        instanceId: activeInst?.id,
+        fallbackAsset: fallbackAsset,
       );
-      if (activeInst != null) {
-        final override = studio.studioMediaConfig
-            .characterAvatarOverrides[activeInst.id];
-        if (override != null && override.isNotEmpty) {
-          final custom = buildValidatedStudioAvatarProvider(override);
-          if (custom != null) return custom;
-        }
-      }
-      if (path != null) return AssetImage(path);
     }
     final fallbackPath = CharacterStagePresenter.resolveAvatarPath(
-      activeInst?.avatarAsset ?? 'neutral_avatar',
+      fallbackAsset,
     );
     return fallbackPath != null ? AssetImage(fallbackPath) : null;
   }

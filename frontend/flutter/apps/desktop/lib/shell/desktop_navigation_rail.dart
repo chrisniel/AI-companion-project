@@ -1,6 +1,5 @@
 import 'dart:ui' show lerpDouble;
 
-import 'package:companion_core/companion_core.dart';
 import 'package:companion_design/companion_design.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -11,6 +10,7 @@ import '../features/chat/desktop_chat_controller.dart';
 import '../features/profiles/desktop_profile_controller.dart';
 import '../features/settings/settings_section.dart';
 import '../lifecycle/desktop_lifecycle_coordinator.dart';
+import 'desktop_shortcuts_dialog.dart';
 
 enum _RailPowerAction {
   hideToTray,
@@ -30,6 +30,7 @@ class DesktopNavigationRail extends StatelessWidget {
     this.onHideToTrayRequested,
     this.onExitRequested,
     this.onOpenLifecycleSettings,
+    this.onOpenShortcutsDialog,
   });
 
   final DesktopSettingsController controller;
@@ -41,6 +42,7 @@ class DesktopNavigationRail extends StatelessWidget {
   final VoidCallback? onHideToTrayRequested;
   final VoidCallback? onExitRequested;
   final VoidCallback? onOpenLifecycleSettings;
+  final VoidCallback? onOpenShortcutsDialog;
 
   @override
   Widget build(BuildContext context) {
@@ -199,13 +201,12 @@ class DesktopNavigationRail extends StatelessWidget {
     double expandProgress,
   ) {
     final isTrayAvailable = coordinator?.isTrayAvailable ?? false;
-    final statusInfo = _resolveRuntimeFooterStatus(ext);
 
     if (expandProgress < 0.50) {
       final compactOpacity =
           ((0.50 - expandProgress) / 0.50).clamp(0.0, 1.0);
       return ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 74),
+        constraints: const BoxConstraints(minHeight: 58),
         child: Center(
           child: Opacity(
             opacity: compactOpacity,
@@ -214,27 +215,7 @@ class DesktopNavigationRail extends StatelessWidget {
                 horizontal: CompanionSpacing.sm,
                 vertical: CompanionSpacing.sm,
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Tooltip(
-                    message: statusInfo.label,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: Container(
-                        width: 10,
-                        height: 10,
-                        decoration: BoxDecoration(
-                          color: statusInfo.color,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: CompanionSpacing.xs),
-                  _buildPowerMenuButton(context, ext, isDark, isTrayAvailable),
-                ],
-              ),
+              child: _buildPowerMenuButton(context, ext, isDark, isTrayAvailable),
             ),
           ),
         ),
@@ -243,15 +224,19 @@ class DesktopNavigationRail extends StatelessWidget {
 
     final expandedOpacity =
         ((expandProgress - 0.50) / 0.50).clamp(0.0, 1.0);
+    final accent = ext?.accent ?? CompanionColors.lightAccent;
+    final openShortcuts =
+        onOpenShortcutsDialog ?? () => showDesktopShortcutsDialog(context);
+
     return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 74),
+      constraints: const BoxConstraints(minHeight: 62),
       child: Center(
         child: Opacity(
           opacity: expandedOpacity,
           child: Padding(
             padding: const EdgeInsets.all(CompanionSpacing.md),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
                 color: isDark
                     ? Colors.white.withValues(alpha: 0.03)
@@ -263,27 +248,65 @@ class DesktopNavigationRail extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  Container(
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: statusInfo.color,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(width: CompanionSpacing.sm),
                   Expanded(
-                    child: Text(
-                      statusInfo.label,
-                      style: CompanionTypography.caption.copyWith(
-                        color: ext?.textSecondary,
-                        fontWeight: FontWeight.w500,
+                    child: Tooltip(
+                      message: 'Keyboard & Mouse Shortcuts (Ctrl+/)',
+                      child: InkWell(
+                        key: const Key('rail_shortcuts_button'),
+                        onTap: openShortcuts,
+                        borderRadius: CompanionRadius.borderSm,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 6,
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                LucideIcons.keyboard,
+                                size: 15,
+                                color: accent,
+                              ),
+                              const SizedBox(width: CompanionSpacing.xs),
+                              Expanded(
+                                child: Text(
+                                  'Shortcuts',
+                                  style: CompanionTypography.caption.copyWith(
+                                    color: ext?.textSecondary,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 5,
+                                  vertical: 1,
+                                ),
+                                decoration: BoxDecoration(
+                                  borderRadius: CompanionRadius.borderSm,
+                                  border: Border.all(
+                                    color: ext?.borderSubtle ?? Colors.transparent,
+                                  ),
+                                ),
+                                child: Text(
+                                  '?',
+                                  style: CompanionTypography.caption.copyWith(
+                                    fontFamily: 'Consolas, monospace',
+                                    color: ext?.textMuted,
+                                    fontSize: 10,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  const SizedBox(width: CompanionSpacing.xs),
+                  const SizedBox(width: 4),
                   _buildPowerMenuButton(context, ext, isDark, isTrayAvailable),
                 ],
               ),
@@ -291,43 +314,6 @@ class DesktopNavigationRail extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-
-  ({String label, Color color}) _resolveRuntimeFooterStatus(
-    CompanionThemeExtension? ext,
-  ) {
-    final connected = isRuntimeConnected == true ||
-        connectionStatus == RuntimeConnectionStatus.connected;
-    if (connected) {
-      return (
-        label: 'Runtime Connected',
-        color: ext?.success ?? CompanionColors.success,
-      );
-    }
-
-    final isConnecting = connectionStatus == RuntimeConnectionStatus.connecting ||
-        connectionStatus == RuntimeConnectionStatus.reconnecting ||
-        controller.runtimeProcessState?.status == RuntimeStatus.launching;
-    if (isConnecting) {
-      return (
-        label: 'Connecting...',
-        color: ext?.warning ?? CompanionColors.warning,
-      );
-    }
-
-    if (connectionStatus == RuntimeConnectionStatus.unauthorized ||
-        controller.runtimeProcessState?.status ==
-            RuntimeStatus.reachableUnauthenticated) {
-      return (
-        label: 'Auth Required',
-        color: ext?.warning ?? CompanionColors.warning,
-      );
-    }
-
-    return (
-      label: 'Runtime Offline',
-      color: ext?.danger ?? CompanionColors.danger,
     );
   }
 

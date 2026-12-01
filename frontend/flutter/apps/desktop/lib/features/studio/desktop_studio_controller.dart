@@ -307,7 +307,9 @@ class DesktopStudioController extends ChangeNotifier {
   CharacterStudioDraft? _draft;
   bool _isNeutralSelected = false;
   bool _isEditing = false;
+  int _activeInspectorTab = 0;
   String? _stagedNewDraftAvatarPath;
+  String? _stagedNewDraftIconPath;
   StudioMediaConfig _mediaConfig = const StudioMediaConfig();
   bool _isLoading = false;
   String? _error;
@@ -338,10 +340,23 @@ class DesktopStudioController extends ChangeNotifier {
   String? get customBackdropPath => _mediaConfig.customBackdropPath;
   double get backdropDim => _mediaConfig.backdropDim;
   bool get isEditing => _isEditing;
+  int get activeInspectorTab => _activeInspectorTab;
   String? get stagedNewDraftAvatarPath => _stagedNewDraftAvatarPath;
+  String? get stagedNewDraftIconPath => _stagedNewDraftIconPath;
   bool get hasPendingLocalAvatar =>
       _draft != null && _draft!.isNew && _stagedNewDraftAvatarPath != null;
+  bool get hasPendingLocalIcon =>
+      _draft != null && _draft!.isNew && _stagedNewDraftIconPath != null;
+  bool get hasPendingLocalMedia => hasPendingLocalAvatar || hasPendingLocalIcon;
   bool get showArchived => _showArchived;
+
+  void setActiveInspectorTab(int index) {
+    final clamped = index.clamp(0, 2);
+    if (_activeInspectorTab != clamped) {
+      _activeInspectorTab = clamped;
+      _notify();
+    }
+  }
 
   List<CharacterTemplateOut> get templates => _templates;
   List<CharacterPresetOut> get presets => _presets;
@@ -359,6 +374,36 @@ class DesktopStudioController extends ChangeNotifier {
     final id = _draft!.instanceId;
     if (id == null) return null;
     return _mediaConfig.characterAvatarOverrides[id];
+  }
+
+  String? resolveCustomIconPathForDraft() {
+    if (_draft == null || _isNeutralSelected) return null;
+    if (_draft!.isNew) return _stagedNewDraftIconPath;
+    final id = _draft!.instanceId;
+    if (id == null) return null;
+    return _mediaConfig.characterIconOverrides[id];
+  }
+
+  /// Resolves the compact character icon (used in Chat, Home, Roster, Notifications)
+  /// with independent custom icon > custom stage portrait > built-in art fallback.
+  ImageProvider<Object>? resolveCharacterIconProvider({
+    required String? instanceId,
+    required String fallbackAsset,
+  }) {
+    if (instanceId != null && instanceId.isNotEmpty) {
+      final iconPath = _mediaConfig.characterIconOverrides[instanceId];
+      if (iconPath != null) {
+        final iconProvider = buildValidatedStudioAvatarProvider(iconPath);
+        if (iconProvider != null) return iconProvider;
+      }
+      final avatarPath = _mediaConfig.characterAvatarOverrides[instanceId];
+      if (avatarPath != null) {
+        final avatarProvider = buildValidatedStudioAvatarProvider(avatarPath);
+        if (avatarProvider != null) return avatarProvider;
+      }
+    }
+    final builtInPath = CharacterStagePresenter.resolveAvatarPath(fallbackAsset);
+    return builtInPath != null ? AssetImage(builtInPath) : null;
   }
 
   ImageProvider<Object>? resolveActiveStageAvatarProvider(String fallbackAsset) {
@@ -513,6 +558,7 @@ class DesktopStudioController extends ChangeNotifier {
     _draft = null;
     _isEditing = false;
     _stagedNewDraftAvatarPath = null;
+    _stagedNewDraftIconPath = null;
     _pendingUpdateSnapshot = null;
     _uncertainCreatePayload = null;
     _isNeutralSelected = false;
@@ -560,6 +606,7 @@ class DesktopStudioController extends ChangeNotifier {
       _draft = null;
       _isEditing = false;
       _stagedNewDraftAvatarPath = null;
+      _stagedNewDraftIconPath = null;
       _pendingUpdateSnapshot = null;
       _uncertainCreatePayload = null;
       _isNeutralSelected = false;
@@ -581,6 +628,7 @@ class DesktopStudioController extends ChangeNotifier {
       _draft = null;
       _isEditing = false;
       _stagedNewDraftAvatarPath = null;
+      _stagedNewDraftIconPath = null;
       _pendingUpdateSnapshot = null;
       _uncertainCreatePayload = null;
       _isNeutralSelected = false;
@@ -730,6 +778,7 @@ class DesktopStudioController extends ChangeNotifier {
   void enterEditMode() {
     if (_isNeutralSelected || _draft == null) return;
     if (!_isEditing) {
+      _activeInspectorTab = 0;
       _isEditing = true;
       _notify();
     }
@@ -738,6 +787,7 @@ class DesktopStudioController extends ChangeNotifier {
   void enterCreateFromTemplate(CharacterTemplateOut tmpl) {
     if (_isMutating) return;
     selectTemplate(tmpl);
+    _activeInspectorTab = 0;
     _isEditing = true;
     _notify();
   }
@@ -753,6 +803,7 @@ class DesktopStudioController extends ChangeNotifier {
     if (_isMutating) return;
     _isNeutralSelected = false;
     _stagedNewDraftAvatarPath = null;
+    _stagedNewDraftIconPath = null;
     final defaultPreset = tmpl.defaultPresetId ?? 'custom';
     final initialTraits = tmpl.traits ??
         const CharacterTraitVector(
@@ -782,6 +833,7 @@ class DesktopStudioController extends ChangeNotifier {
     if (_isMutating) return;
     _isNeutralSelected = false;
     _stagedNewDraftAvatarPath = null;
+    _stagedNewDraftIconPath = null;
     _selectInstanceDirect(inst);
     _notify();
   }
@@ -810,6 +862,7 @@ class DesktopStudioController extends ChangeNotifier {
     _isNeutralSelected = true;
     _isEditing = false;
     _stagedNewDraftAvatarPath = null;
+    _stagedNewDraftIconPath = null;
     _draft = null;
     _notify();
   }
@@ -890,13 +943,24 @@ class DesktopStudioController extends ChangeNotifier {
       }
 
       _readGeneration++;
-      if (_stagedNewDraftAvatarPath != null) {
-        final nextOverrides =
+      if (_stagedNewDraftAvatarPath != null || _stagedNewDraftIconPath != null) {
+        final nextAvatarOverrides =
             Map<String, String>.from(_mediaConfig.characterAvatarOverrides);
-        nextOverrides[saved.id] = _stagedNewDraftAvatarPath!;
-        _stagedNewDraftAvatarPath = null;
+        final nextIconOverrides =
+            Map<String, String>.from(_mediaConfig.characterIconOverrides);
+        if (_stagedNewDraftAvatarPath != null) {
+          nextAvatarOverrides[saved.id] = _stagedNewDraftAvatarPath!;
+          _stagedNewDraftAvatarPath = null;
+        }
+        if (_stagedNewDraftIconPath != null) {
+          nextIconOverrides[saved.id] = _stagedNewDraftIconPath!;
+          _stagedNewDraftIconPath = null;
+        }
         _persistMediaConfig(
-          _mediaConfig.copyWith(characterAvatarOverrides: nextOverrides),
+          _mediaConfig.copyWith(
+            characterAvatarOverrides: nextAvatarOverrides,
+            characterIconOverrides: nextIconOverrides,
+          ),
         );
       }
       if (identical(_draft, targetDraft)) {
@@ -1085,14 +1149,22 @@ class DesktopStudioController extends ChangeNotifier {
         _draft = null;
         _isEditing = false;
         _stagedNewDraftAvatarPath = null;
+        _stagedNewDraftIconPath = null;
         _isNeutralSelected = true;
       }
-      if (_mediaConfig.characterAvatarOverrides.containsKey(instanceId)) {
-        final nextOverrides =
+      if (_mediaConfig.characterAvatarOverrides.containsKey(instanceId) ||
+          _mediaConfig.characterIconOverrides.containsKey(instanceId)) {
+        final nextAvatarOverrides =
             Map<String, String>.from(_mediaConfig.characterAvatarOverrides)
               ..remove(instanceId);
+        final nextIconOverrides =
+            Map<String, String>.from(_mediaConfig.characterIconOverrides)
+              ..remove(instanceId);
         _persistMediaConfig(
-          _mediaConfig.copyWith(characterAvatarOverrides: nextOverrides),
+          _mediaConfig.copyWith(
+            characterAvatarOverrides: nextAvatarOverrides,
+            characterIconOverrides: nextIconOverrides,
+          ),
         );
       }
       _isMutating = false;
@@ -1202,6 +1274,49 @@ class DesktopStudioController extends ChangeNotifier {
             ..remove(id);
       _persistMediaConfig(
         _mediaConfig.copyWith(characterAvatarOverrides: nextOverrides),
+      );
+    }
+  }
+
+  bool setCustomIconPath(String? rawPath) {
+    if (_draft == null || _draft!.isReadOnly || _isNeutralSelected) {
+      return false;
+    }
+    final validated = validateCustomStudioMediaPath(rawPath, allowGif: true);
+    if (validated == null) return false;
+    if (_draft!.isNew) {
+      _stagedNewDraftIconPath = validated;
+      _notify();
+      return true;
+    }
+    final id = _draft!.instanceId;
+    if (id == null) return false;
+    final nextOverrides =
+        Map<String, String>.from(_mediaConfig.characterIconOverrides);
+    nextOverrides[id] = validated;
+    _persistMediaConfig(
+      _mediaConfig.copyWith(characterIconOverrides: nextOverrides),
+    );
+    return true;
+  }
+
+  void clearCustomIconPath() {
+    if (_draft == null || _draft!.isReadOnly) return;
+    if (_draft!.isNew) {
+      if (_stagedNewDraftIconPath != null) {
+        _stagedNewDraftIconPath = null;
+        _notify();
+      }
+      return;
+    }
+    final id = _draft!.instanceId;
+    if (id == null) return;
+    if (_mediaConfig.characterIconOverrides.containsKey(id)) {
+      final nextOverrides =
+          Map<String, String>.from(_mediaConfig.characterIconOverrides)
+            ..remove(id);
+      _persistMediaConfig(
+        _mediaConfig.copyWith(characterIconOverrides: nextOverrides),
       );
     }
   }

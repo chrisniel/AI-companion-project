@@ -4,20 +4,33 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
+/// Marker widget indicating pointer middle-clicks inside this subtree must NOT
+/// engage [DesktopAutoScrollOverlay] (for example an interactive canvas/stage).
+class DesktopAutoScrollIgnoreScope extends StatelessWidget {
+  const DesktopAutoScrollIgnoreScope({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => child;
+}
+
 /// App-wide pointer & wheel ergonomics overlay:
 /// - Browser-style click-once middle-mouse autoscroll (plus hold-and-drag fallback)
 ///   across vertical and horizontal [ScrollableState]s with zero idle Ticker cost.
 /// - `Shift + Mouse Wheel` horizontal scroll translation.
-/// - `Ctrl + Mouse Wheel` global text-size preset stepping.
+/// - Optional `Ctrl + Mouse Wheel` zoom callback when configured.
 class DesktopAutoScrollOverlay extends StatefulWidget {
   const DesktopAutoScrollOverlay({
     super.key,
     required this.child,
     this.onStepTextSize,
+    this.onCtrlWheelZoom,
   });
 
   final Widget child;
   final void Function(int delta)? onStepTextSize;
+  final void Function(int delta)? onCtrlWheelZoom;
 
   @override
   State<DesktopAutoScrollOverlay> createState() =>
@@ -96,6 +109,7 @@ class _DesktopAutoScrollOverlayState extends State<DesktopAutoScrollOverlay>
       if (widget is Offstage && widget.offstage) return;
       if (widget is IgnorePointer && widget.ignoring) return;
       if (widget is AbsorbPointer && widget.absorbing) return;
+      if (widget is DesktopAutoScrollIgnoreScope) return;
 
       element.visitChildren(visit);
 
@@ -124,12 +138,40 @@ class _DesktopAutoScrollOverlayState extends State<DesktopAutoScrollOverlay>
     return (vertical: vertical, horizontal: horizontal);
   }
 
+  bool _isInsideIgnoreScope(Offset globalPosition) {
+    bool ignored = false;
+
+    void visit(Element element) {
+      if (ignored) return;
+      final w = element.widget;
+      if (w is Offstage && w.offstage) return;
+      if (w is IgnorePointer && w.ignoring) return;
+      if (w is AbsorbPointer && w.absorbing) return;
+      if (w is DesktopAutoScrollIgnoreScope) {
+        final ro = element.findRenderObject();
+        if (ro is RenderBox && ro.attached && ro.hasSize) {
+          final local = ro.globalToLocal(globalPosition);
+          if ((Offset.zero & ro.size).contains(local)) {
+            ignored = true;
+            return;
+          }
+        }
+        return;
+      }
+      element.visitChildren(visit);
+    }
+
+    (context as Element).visitChildren(visit);
+    return ignored;
+  }
+
   void _handlePointerDown(PointerDownEvent event) {
     if (_active) {
       _stopAutoscroll();
       return;
     }
     if (event.buttons != kMiddleMouseButton) return;
+    if (_isInsideIgnoreScope(event.position)) return;
 
     final targets = _findScrollTargets(event.position);
     if (targets.vertical == null && targets.horizontal == null) {
@@ -181,14 +223,15 @@ class _DesktopAutoScrollOverlayState extends State<DesktopAutoScrollOverlay>
     final hw = HardwareKeyboard.instance;
 
     if (hw.isControlPressed && !hw.isAltPressed && !hw.isMetaPressed) {
-      if (widget.onStepTextSize == null) return;
+      final handler = widget.onCtrlWheelZoom ?? widget.onStepTextSize;
+      if (handler == null) return;
       final nowMs = DateTime.now().millisecondsSinceEpoch;
       if (nowMs - _lastCtrlWheelMs < 80) return;
       _lastCtrlWheelMs = nowMs;
       if (event.scrollDelta.dy < 0) {
-        widget.onStepTextSize!(1);
+        handler(1);
       } else if (event.scrollDelta.dy > 0) {
-        widget.onStepTextSize!(-1);
+        handler(-1);
       }
       return;
     }

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:companion_api/companion_api.dart';
 import 'package:companion_design/companion_design.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -1446,10 +1447,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Verify header
+      // Verify header (connection status lives solely in top-right DesktopTopHeader)
       expect(find.text('Existing Chat'), findsOneWidget);
       expect(find.text('Conversational workspace'), findsOneWidget);
-      expect(find.text('Runtime: Connected'), findsOneWidget);
+      expect(find.text('Runtime: Connected'), findsNothing);
 
       // Verify message bubbles
       expect(find.text('Hello Companion'), findsOneWidget);
@@ -3303,6 +3304,72 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(scrollable.position.pixels, closeTo(scrollable.position.maxScrollExtent, 20.0));
+      controller.dispose();
+    });
+
+    testWidgets('ChatScreen omits duplicate Connected header pill and Ctrl+Wheel zooms conversation transcript only', (tester) async {
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.physicalSize = const Size(1280, 800);
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final mockClient = MockCompanionClient();
+      mockClient.customMessages = [
+        MessageOut(
+          id: 'zoom-m1',
+          conversationId: 'mock-conv-1',
+          sender: 'assistant',
+          content: 'Transcript zoom verification message.',
+          status: 'completed',
+          sequenceNo: 1,
+          createdAt: DateTime.now().toUtc().toIso8601String(),
+        ),
+      ];
+      final controller = DesktopChatController(client: mockClient);
+      await controller.checkConnection();
+      await controller.loadConversations();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: CompanionTheme.dark(),
+          home: Scaffold(
+            body: ChatScreen(controller: controller),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Runtime: Connected'), findsNothing);
+      expect(find.byKey(const Key('chat_zoom_reset_pill')), findsNothing);
+
+      final beforeSize = MediaQuery.of(
+        tester.element(find.text('Transcript zoom verification message.')),
+      ).textScaler.scale(14.0);
+
+      final listenerRect = tester.getRect(find.byKey(const Key('chat_message_zoom_listener')));
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      tester.binding.handlePointerEvent(
+        PointerScrollEvent(
+          position: listenerRect.center,
+          scrollDelta: const Offset(0, -120),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+
+      expect(find.byKey(const Key('chat_zoom_reset_pill')), findsOneWidget);
+      expect(find.text('110% · Reset'), findsOneWidget);
+
+      final afterSize = MediaQuery.of(
+        tester.element(find.text('Transcript zoom verification message.')),
+      ).textScaler.scale(14.0);
+      expect(afterSize, greaterThan(beforeSize));
+
+      await tester.tap(find.byKey(const Key('chat_zoom_reset_pill')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('chat_zoom_reset_pill')), findsNothing);
       controller.dispose();
     });
   });

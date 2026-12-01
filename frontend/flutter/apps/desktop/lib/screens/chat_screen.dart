@@ -28,6 +28,7 @@ class ChatScreen extends StatefulWidget {
     this.onRegisterToggleHistoryDrawer,
     this.onRegisterFocusComposer,
     this.onNavigateToSettings,
+    this.companionIconProvider,
   });
 
   final DesktopChatController? controller;
@@ -39,6 +40,7 @@ class ChatScreen extends StatefulWidget {
   final void Function(VoidCallback? toggleDrawer)? onRegisterToggleHistoryDrawer;
   final void Function(VoidCallback? focusComposer)? onRegisterFocusComposer;
   final VoidCallback? onNavigateToSettings;
+  final ImageProvider<Object>? companionIconProvider;
 
   @override
   State<ChatScreen> createState() => _ChatScreenState();
@@ -62,6 +64,8 @@ class _ChatScreenState extends State<ChatScreen> {
   bool _userExplicitlySent = false;
   bool _wasGenerating = false;
   bool _pttHolding = false;
+  double _chatZoomLevel = 1.0;
+  int _lastChatWheelMs = 0;
   final Set<String> _expandedSourcesMessageIds = <String>{};
   final Set<String> _resolvingConfirmationIds = <String>{};
 
@@ -199,6 +203,18 @@ class _ChatScreenState extends State<ChatScreen> {
     widget.onRegisterToggleHistoryDrawer?.call(_toggleHistoryDrawer);
     widget.onRegisterFocusComposer?.call(_focusComposer);
     HardwareKeyboard.instance.addHandler(_handleChatHardwareKey);
+
+    final settings = widget.clientSettings;
+    if (settings != null) {
+      unawaited(() async {
+        final saved = await settings.readChatZoomLevel();
+        if (!mounted) return;
+        final normalized = saved.clamp(0.85, 1.50).toDouble();
+        if ((normalized - _chatZoomLevel).abs() > 0.001) {
+          setState(() => _chatZoomLevel = normalized);
+        }
+      }());
+    }
 
     // Initialize current conversation state if already selected
     final activeId = _effectiveController.activeConversation?.id;
@@ -664,7 +680,6 @@ class _ChatScreenState extends State<ChatScreen> {
     CompanionThemeExtension? ext,
     bool isDark,
   ) {
-    final statusColor = _statusColor(chatCtrl.connectionStatus, ext);
     final badgeColor = _modelBadgeColor(chatCtrl.modelStateCategory, ext);
     final badgeIcon = _modelBadgeIcon(chatCtrl.modelStateCategory);
     final thisConvName = chatCtrl.getConversationCharacterName(chatCtrl.activeConversation);
@@ -794,41 +809,6 @@ class _ChatScreenState extends State<ChatScreen> {
             ),
           ],
         ];
-
-        final Widget connectionPill = Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: CompanionSpacing.md,
-            vertical: CompanionSpacing.xs,
-          ),
-          decoration: BoxDecoration(
-            color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.04),
-            borderRadius: CompanionRadius.borderFull,
-            border: Border.all(
-              color: ext?.borderSubtle ?? Colors.transparent,
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 8,
-                height: 8,
-                decoration: BoxDecoration(
-                  color: statusColor,
-                  shape: BoxShape.circle,
-                ),
-              ),
-              const SizedBox(width: CompanionSpacing.sm),
-              Text(
-                chatCtrl.connectionStatusLabel,
-                style: CompanionTypography.caption.copyWith(
-                  color: ext?.textSecondary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-        );
 
         return Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1144,7 +1124,6 @@ class _ChatScreenState extends State<ChatScreen> {
           ),
           const SizedBox(width: CompanionSpacing.sm),
         ],
-        connectionPill,
           ],
         );
       },
@@ -1245,21 +1224,6 @@ class _ChatScreenState extends State<ChatScreen> {
       case ModelRuntimeStateCategory.authenticatedNoModel:
       case ModelRuntimeStateCategory.unreachable:
         return Icons.memory_rounded;
-    }
-  }
-
-  Color _statusColor(RuntimeConnectionStatus status, CompanionThemeExtension? ext) {
-    switch (status) {
-      case RuntimeConnectionStatus.connected:
-        return ext?.success ?? CompanionColors.success;
-      case RuntimeConnectionStatus.connecting:
-      case RuntimeConnectionStatus.reconnecting:
-        return ext?.warning ?? CompanionColors.warning;
-      case RuntimeConnectionStatus.unauthorized:
-      case RuntimeConnectionStatus.error:
-        return ext?.danger ?? CompanionColors.danger;
-      case RuntimeConnectionStatus.unconnected:
-        return ext?.textMuted ?? CompanionColors.lightTextMuted;
     }
   }
 
@@ -1447,82 +1411,166 @@ class _ChatScreenState extends State<ChatScreen> {
   );
   }
 
+  void _stepChatZoom(double delta) {
+    final next = ((_chatZoomLevel + delta) * 100).roundToDouble() / 100.0;
+    final clamped = next.clamp(0.85, 1.50).toDouble();
+    if ((clamped - _chatZoomLevel).abs() < 0.001) return;
+    setState(() => _chatZoomLevel = clamped);
+    final settings = widget.clientSettings;
+    if (settings != null) {
+      unawaited(settings.writeChatZoomLevel(clamped));
+    }
+  }
+
+  void _resetChatZoom() {
+    if ((_chatZoomLevel - 1.0).abs() < 0.001) return;
+    setState(() => _chatZoomLevel = 1.0);
+    final settings = widget.clientSettings;
+    if (settings != null) {
+      unawaited(settings.writeChatZoomLevel(1.0));
+    }
+  }
+
+  void _handleMessageListPointerSignal(PointerSignalEvent event) {
+    if (event is! PointerScrollEvent || event.scrollDelta.dy == 0) return;
+    final hw = HardwareKeyboard.instance;
+    if (!hw.isControlPressed || hw.isAltPressed || hw.isMetaPressed) return;
+    final dy = event.scrollDelta.dy;
+    GestureBinding.instance.pointerSignalResolver.register(event, (_) {
+      final nowMs = DateTime.now().millisecondsSinceEpoch;
+      if (nowMs - _lastChatWheelMs < 70) return;
+      _lastChatWheelMs = nowMs;
+      _stepChatZoom(dy < 0 ? 0.10 : -0.10);
+    });
+  }
+
   Widget _buildMessageList(
     BuildContext context,
     DesktopChatController chatCtrl,
     CompanionThemeExtension? ext,
     bool isDark,
   ) {
-    return SoftGlassPanel(
-      padding: const EdgeInsets.symmetric(
-        horizontal: CompanionSpacing.lg,
-        vertical: CompanionSpacing.md,
-      ),
-      child: Stack(
-        children: [
-          ListView.builder(
-            controller: _scrollController,
-            itemCount: chatCtrl.messages.length,
-            itemBuilder: (context, index) {
-              final msg = chatCtrl.messages[index];
-              final isUser = msg.sender == 'user';
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: CompanionSpacing.sm),
-                child: Align(
-                  alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 680),
-                    child: isUser
-                        ? _buildUserBubble(context, msg, ext)
-                        : _buildAssistantBubble(context, msg, ext, isDark),
-                  ),
-                ),
-              );
-            },
-          ),
-          if (_showScrollToBottom && chatCtrl.messages.isNotEmpty)
-            Positioned(
-              bottom: CompanionSpacing.sm,
-              left: 0,
-              right: 0,
-              child: Center(
+    final baseScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final transcriptScale = (baseScale * _chatZoomLevel).clamp(0.75, 2.25);
+    final isChatZoomed = (_chatZoomLevel - 1.0).abs() >= 0.01;
+
+    return Listener(
+      key: const Key('chat_message_zoom_listener'),
+      behavior: HitTestBehavior.translucent,
+      onPointerSignal: _handleMessageListPointerSignal,
+      child: SoftGlassPanel(
+        padding: const EdgeInsets.symmetric(
+          horizontal: CompanionSpacing.lg,
+          vertical: CompanionSpacing.md,
+        ),
+        child: Stack(
+          children: [
+            MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                textScaler: TextScaler.linear(transcriptScale),
+              ),
+              child: ListView.builder(
+                controller: _scrollController,
+                itemCount: chatCtrl.messages.length,
+                itemBuilder: (context, index) {
+                  final msg = chatCtrl.messages[index];
+                  final isUser = msg.sender == 'user';
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: CompanionSpacing.sm),
+                    child: Align(
+                      alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 680),
+                        child: isUser
+                            ? _buildUserBubble(context, msg, ext)
+                            : _buildAssistantBubble(context, msg, ext, isDark),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+            if (isChatZoomed)
+              Positioned(
+                top: CompanionSpacing.xs,
+                right: CompanionSpacing.xs,
                 child: SoftGlassPanel(
                   elevated: true,
                   borderRadius: CompanionRadius.borderFull,
                   padding: EdgeInsets.zero,
-                  child: TextButton.icon(
-                    key: const Key('chat_scroll_to_bottom_button'),
-                    style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 8,
+                  child: Tooltip(
+                    message: 'Reset conversation text zoom (Ctrl+Wheel)',
+                    child: TextButton.icon(
+                      key: const Key('chat_zoom_reset_pill'),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    icon: Icon(
-                      LucideIcons.chevronDown,
-                      size: 15,
-                      color: ext?.accent ?? CompanionColors.lightAccent,
-                    ),
-                    label: Text(
-                      'Scroll to bottom',
-                      style: CompanionTypography.caption.copyWith(
-                        color: ext?.textPrimary,
-                        fontWeight: FontWeight.w600,
+                      icon: Icon(
+                        LucideIcons.search,
+                        size: 13,
+                        color: ext?.accent ?? CompanionColors.lightAccent,
                       ),
+                      label: Text(
+                        '${(_chatZoomLevel * 100).round()}% · Reset',
+                        style: CompanionTypography.caption.copyWith(
+                          color: ext?.textPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      onPressed: _resetChatZoom,
                     ),
-                    onPressed: () {
-                      _scrollToBottom();
-                      if (mounted && _showScrollToBottom) {
-                        setState(() => _showScrollToBottom = false);
-                      }
-                    },
                   ),
                 ),
               ),
-            ),
-        ],
+            if (_showScrollToBottom && chatCtrl.messages.isNotEmpty)
+              Positioned(
+                bottom: CompanionSpacing.sm,
+                left: 0,
+                right: 0,
+                child: Center(
+                  child: SoftGlassPanel(
+                    elevated: true,
+                    borderRadius: CompanionRadius.borderFull,
+                    padding: EdgeInsets.zero,
+                    child: TextButton.icon(
+                      key: const Key('chat_scroll_to_bottom_button'),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 8,
+                        ),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      icon: Icon(
+                        LucideIcons.chevronDown,
+                        size: 15,
+                        color: ext?.accent ?? CompanionColors.lightAccent,
+                      ),
+                      label: Text(
+                        'Scroll to bottom',
+                        style: CompanionTypography.caption.copyWith(
+                          color: ext?.textPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      onPressed: () {
+                        _scrollToBottom();
+                        if (mounted && _showScrollToBottom) {
+                          setState(() => _showScrollToBottom = false);
+                        }
+                      },
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -1724,6 +1772,10 @@ class _ChatScreenState extends State<ChatScreen> {
     final isFailed = msg.status == 'failed';
 
     final canBookmark = msg.status == 'completed' && msg.content.trim().isNotEmpty;
+    final companionName = _effectiveController.getConversationCharacterName(
+      _effectiveController.activeConversation,
+    );
+    final companionIcon = widget.companionIconProvider;
     // Use lightweight raised surface inside scrolling threads (zero live blur
     // or per-frame Mica blits on Vega 8).
     final bubble = NeumorphicSurface(
@@ -1736,6 +1788,46 @@ class _ChatScreenState extends State<ChatScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (companionIcon != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: CompanionSpacing.xs),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 22,
+                          height: 22,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: ext?.borderSubtle ?? Colors.transparent,
+                            ),
+                          ),
+                          child: ClipOval(
+                            child: Image(
+                              image: companionIcon,
+                              width: 22,
+                              height: 22,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => Icon(
+                                LucideIcons.sparkles,
+                                size: 12,
+                                color: ext?.accent ?? CompanionColors.lightAccent,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          companionName,
+                          style: CompanionTypography.caption.copyWith(
+                            color: ext?.textSecondary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 if (msg.attachments.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(bottom: CompanionSpacing.sm),

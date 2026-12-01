@@ -1238,11 +1238,27 @@ class DesktopScheduleController extends ChangeNotifier {
     }
   }
 
+  void clearError() {
+    if (_errorMessage == null) return;
+    _errorMessage = null;
+    _safeNotify();
+  }
+
   String _formatError(Object error) {
     if (error is CompanionApiException) {
       return error.message;
     }
-    return error.toString();
+    if (error is TimeoutException) {
+      return 'Request timed out while talking to the local runtime.';
+    }
+    final raw = error.toString();
+    if (raw.contains('SocketException') ||
+        raw.contains('ClientException') ||
+        raw.contains('errno = 1225') ||
+        raw.contains('refused the network connection')) {
+      return 'Could not reach the local runtime. Make sure it is running and try again.';
+    }
+    return raw;
   }
 
   @override

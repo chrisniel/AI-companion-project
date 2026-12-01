@@ -108,6 +108,7 @@ class StudioMediaConfig {
   final String? customBackdropPath;
   final double backdropDim;
   final Map<String, String> characterAvatarOverrides;
+  final Map<String, String> characterIconOverrides;
 
   const StudioMediaConfig({
     this.backdropMode = StudioBackdropMode.preset,
@@ -115,23 +116,15 @@ class StudioMediaConfig {
     this.customBackdropPath,
     this.backdropDim = 0.30,
     this.characterAvatarOverrides = const <String, String>{},
+    this.characterIconOverrides = const <String, String>{},
   });
 
   factory StudioMediaConfig.fromJson(Map<String, dynamic>? json) {
     if (json == null) return const StudioMediaConfig();
     final dimNum = json['backdropDim'];
-    final rawOverrides = json['characterAvatarOverrides'];
-    final parsedOverrides = <String, String>{};
-    if (rawOverrides is Map) {
-      rawOverrides.forEach((key, value) {
-        if (key is String &&
-            value is String &&
-            key.trim().isNotEmpty &&
-            value.trim().isNotEmpty) {
-          parsedOverrides[key] = value.trim();
-        }
-      });
-    }
+    final parsedOverrides = _parseStringMap(json['characterAvatarOverrides']);
+    final parsedIconOverrides =
+        _parseStringMap(json['characterIconOverrides']);
     final rawCustomBackdrop = json['customBackdropPath'] as String?;
     return StudioMediaConfig(
       backdropMode:
@@ -146,7 +139,24 @@ class StudioMediaConfig {
       backdropDim:
           dimNum is num ? dimNum.toDouble().clamp(0.0, 0.75) : 0.30,
       characterAvatarOverrides: Map<String, String>.unmodifiable(parsedOverrides),
+      characterIconOverrides:
+          Map<String, String>.unmodifiable(parsedIconOverrides),
     );
+  }
+
+  static Map<String, String> _parseStringMap(dynamic raw) {
+    final out = <String, String>{};
+    if (raw is Map) {
+      raw.forEach((key, value) {
+        if (key is String &&
+            value is String &&
+            key.trim().isNotEmpty &&
+            value.trim().isNotEmpty) {
+          out[key] = value.trim();
+        }
+      });
+    }
+    return out;
   }
 
   Map<String, dynamic> toJson() => {
@@ -155,6 +165,7 @@ class StudioMediaConfig {
         'customBackdropPath': customBackdropPath,
         'backdropDim': backdropDim.clamp(0.0, 0.75),
         'characterAvatarOverrides': characterAvatarOverrides,
+        'characterIconOverrides': characterIconOverrides,
       };
 
   StudioMediaConfig copyWith({
@@ -164,6 +175,7 @@ class StudioMediaConfig {
     bool clearCustomBackdropPath = false,
     double? backdropDim,
     Map<String, String>? characterAvatarOverrides,
+    Map<String, String>? characterIconOverrides,
   }) {
     return StudioMediaConfig(
       backdropMode: backdropMode ?? this.backdropMode,
@@ -174,6 +186,9 @@ class StudioMediaConfig {
       backdropDim: (backdropDim ?? this.backdropDim).clamp(0.0, 0.75),
       characterAvatarOverrides: Map<String, String>.unmodifiable(
         characterAvatarOverrides ?? this.characterAvatarOverrides,
+      ),
+      characterIconOverrides: Map<String, String>.unmodifiable(
+        characterIconOverrides ?? this.characterIconOverrides,
       ),
     );
   }

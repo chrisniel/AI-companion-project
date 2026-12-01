@@ -1097,16 +1097,169 @@ class PreviewOfflineCompanionClient extends CompanionClient {
     bool unreadOnly = false,
     int skip = 0,
     int limit = 50,
-  }) async =>
-      NotificationListOut(
-        items: seed.notifications,
-        total: seed.notifications.length,
-        unreadCount: seed.notifications.where((n) => n.readAt == null).length,
-        missedCount: 0,
+  }) async {
+    var items = seed.notifications;
+    if (status != null && status.isNotEmpty) {
+      items = items.where((n) => n.status == status).toList(growable: false);
+    }
+    if (sourceType != null && sourceType.isNotEmpty) {
+      items = items
+          .where((n) => n.sourceType == sourceType)
+          .toList(growable: false);
+    }
+    if (unreadOnly) {
+      items = items
+          .where((n) => n.readAt == null && n.status != 'acknowledged' && n.status != 'dismissed')
+          .toList(growable: false);
+    }
+    return NotificationListOut(
+      items: items,
+      total: items.length,
+      unreadCount: seed.notifications
+          .where((n) => n.readAt == null && n.status != 'acknowledged' && n.status != 'dismissed')
+          .length,
+      missedCount: 0,
+    );
+  }
+
+  NotificationEventOut _updatePreviewNotification(
+    String eventId, {
+    required String nextStatus,
+    bool markRead = false,
+    bool markResolved = false,
+  }) {
+    final nowIso = DateTime.now().toUtc().toIso8601String();
+    final idx = seed.notifications.indexWhere((n) => n.id == eventId);
+    if (idx < 0) {
+      return NotificationEventOut(
+        id: eventId,
+        profileId: 'preview-default',
+        sourceType: 'routine',
+        sourceId: 'routine-1',
+        urgency: 'normal',
+        title: 'Preview Notification',
+        status: nextStatus,
+        deliveryPolicy: 'banner',
+        isMissedCatchup: false,
+        triggeredAt: nowIso,
+        readAt: markRead ? nowIso : null,
+        resolvedAt: markResolved ? nowIso : null,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      );
+    }
+    final cur = seed.notifications[idx];
+    final updated = NotificationEventOut(
+      id: cur.id,
+      profileId: cur.profileId,
+      sourceType: cur.sourceType,
+      sourceId: cur.sourceId,
+      urgency: cur.urgency,
+      title: cur.title,
+      body: cur.body,
+      status: nextStatus,
+      deliveryPolicy: cur.deliveryPolicy,
+      isMissedCatchup: false,
+      triggeredAt: cur.triggeredAt,
+      readAt: markRead ? (cur.readAt ?? nowIso) : cur.readAt,
+      resolvedAt: markResolved ? (cur.resolvedAt ?? nowIso) : cur.resolvedAt,
+      createdAt: cur.createdAt,
+      updatedAt: nowIso,
+    );
+    seed.notifications = List<NotificationEventOut>.from(seed.notifications)
+      ..[idx] = updated;
+    return updated;
+  }
+
+  @override
+  Future<NotificationEventOut> markNotificationRead(String eventId) async =>
+      _updatePreviewNotification(
+        eventId,
+        nextStatus: 'acknowledged',
+        markRead: true,
+        markResolved: true,
       );
 
   @override
+  Future<NotificationEventOut> acknowledgeNotification(
+    String eventId, {
+    AcknowledgeRequest? payload,
+  }) async =>
+      _updatePreviewNotification(
+        eventId,
+        nextStatus: 'acknowledged',
+        markRead: true,
+        markResolved: true,
+      );
+
+  @override
+  Future<NotificationEventOut> snoozeNotification(
+    String eventId, {
+    SnoozeRequest? payload,
+  }) async =>
+      _updatePreviewNotification(
+        eventId,
+        nextStatus: 'snoozed',
+        markRead: true,
+      );
+
+  @override
+  Future<NotificationEventOut> dismissNotification(String eventId) async =>
+      _updatePreviewNotification(
+        eventId,
+        nextStatus: 'dismissed',
+        markRead: true,
+        markResolved: true,
+      );
+
+  @override
+  Future<NotificationMarkReadResponse> markAllNotificationsRead() async {
+    final nowIso = DateTime.now().toUtc().toIso8601String();
+    var count = 0;
+    seed.notifications = seed.notifications.map((cur) {
+      final isOpen = cur.readAt == null ||
+          (cur.status != 'acknowledged' && cur.status != 'dismissed');
+      if (!isOpen) return cur;
+      count++;
+      return NotificationEventOut(
+        id: cur.id,
+        profileId: cur.profileId,
+        sourceType: cur.sourceType,
+        sourceId: cur.sourceId,
+        urgency: cur.urgency,
+        title: cur.title,
+        body: cur.body,
+        status: 'acknowledged',
+        deliveryPolicy: cur.deliveryPolicy,
+        isMissedCatchup: false,
+        triggeredAt: cur.triggeredAt,
+        readAt: cur.readAt ?? nowIso,
+        resolvedAt: cur.resolvedAt ?? nowIso,
+        createdAt: cur.createdAt,
+        updatedAt: nowIso,
+      );
+    }).toList(growable: false);
+    return NotificationMarkReadResponse(updatedCount: count);
+  }
+
+  @override
+  Future<NotificationClearResponse> clearAllNotifications() async {
+    final count = seed.notifications.length;
+    seed.notifications = const <NotificationEventOut>[];
+    return NotificationClearResponse(clearedCount: count);
+  }
+
+  @override
   Future<QuietHoursOut> getQuietHours() async => const QuietHoursOut();
+
+  @override
+  Future<QuietHoursOut> updateQuietHours(QuietHoursUpdate payload) async =>
+      QuietHoursOut(
+        quietHoursEnabled: payload.quietHoursEnabled ?? false,
+        quietHoursStart: payload.quietHoursStart ?? '22:00',
+        quietHoursEnd: payload.quietHoursEnd ?? '07:00',
+        quietHoursTimezone: payload.quietHoursTimezone ?? 'UTC',
+      );
 
   @override
   Future<ToolCatalogOut> getToolCatalog() async => const ToolCatalogOut();
