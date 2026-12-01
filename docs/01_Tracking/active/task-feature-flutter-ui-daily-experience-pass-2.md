@@ -18,7 +18,7 @@
   - [ ] Slice 2A: `DesktopNavDestination.home` startup default (`Ctrl+1`..`Ctrl+6`), tray tab continuity, `GlobalAskPill` (`/` shortcut + bottom scroll clearance).
   - [ ] Slice 2B: `HomeScreen` live hero & 2×2 dashboard cards (`Next Up`, `AI Companion`, `Today`, modular `HomeHighlightSlot` -> `HomeMemoryHighlightsCard`) + Quick Navigation.
   - [ ] Slice 2C: `ChatScreen` floating Cached-Mica header/composer, Welcome starter chips, hover actions, zero-live-blur bubbles, and `_CodeBlockWidget` horizontal `Scrollbar`.
-  - [ ] Slice 2D: Character Studio polish (`CompanionSlider` x8, Lucide icons, `04_Emotion_and_Visual_Presence.md` `<= 25%` Ambient Mood Halo + Low-Impact yield, 3D-ready layout preserved).
+  - [ ] Slice 2D: Two-Mode Game Character Studio (zero left inner dock, Showcase/Roster -> Edit/Create zoom-in, Custom 2D/GIF Avatar + Independent Studio Backdrop & Dim, `CompanionSlider` x8, Lucide icons, `<= 25%` Ambient Mood Halo + Low-Impact yield).
   - [ ] Slice 2E: `--preview-ui` Home/Chat/Studio seed upgrade, visual evidence capture (`1024×640`, `1280×800`, `1600×900`), Pass 1 `_SelectionTile` Semantics nit, and test suite alignment.
 - [ ] **Phase 3: Documentation, Closure & Draft PR**
   - [ ] Canonical docs sync (`01_PC_Desktop_Shell_and_Tray.md`, `03_Character_Studio_and_Personality.md`, `04_Emotion_and_Visual_Presence.md`, `DELIVERY_INDEX.md`, `task.md`, `CHANGELOG.md`), including Pass 1 minor doc nits (`180ms` rail / `20 MiB` cap).
