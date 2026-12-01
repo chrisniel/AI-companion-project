@@ -795,6 +795,9 @@ class DesktopStudioController extends ChangeNotifier {
   void exitEditMode() {
     if (_isEditing) {
       _isEditing = false;
+      if (_zoomLevel <= 1.0) {
+        _panOffset = Offset.zero;
+      }
       _notify();
     }
   }

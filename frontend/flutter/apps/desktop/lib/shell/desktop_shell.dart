@@ -928,7 +928,7 @@ class _DesktopShellState extends State<DesktopShell> {
         final success = await studio.saveDraft();
         if (success &&
             studio.draft?.isDirty == false &&
-            !studio.hasPendingLocalAvatar) {
+            !studio.hasPendingLocalMedia) {
           return true;
         }
         return false;
@@ -1147,20 +1147,36 @@ class _DesktopShellState extends State<DesktopShell> {
                                           },
                                         ),
                                       ),
-                                    CompanionToastOverlay(
-                                      controller: _toastController,
-                                      bottomOffset: (currentDest !=
-                                                  DesktopNavDestination.chat &&
-                                              !(currentDest ==
-                                                      DesktopNavDestination
-                                                          .studio &&
-                                                  (_studioController
-                                                          ?.isEditing ??
-                                                      false)) &&
-                                              !_isBacklogDrawerOpen)
-                                          ? 84.0
-                                          : 20.0,
-                                    ),
+                                    if (_studioController != null)
+                                      ListenableBuilder(
+                                        listenable: _studioController,
+                                        builder: (context, _) {
+                                          final isStudioEdit = currentDest ==
+                                                  DesktopNavDestination
+                                                      .studio &&
+                                              _studioController.isEditing;
+                                          return CompanionToastOverlay(
+                                            controller: _toastController,
+                                            bottomOffset: (currentDest !=
+                                                        DesktopNavDestination
+                                                            .chat &&
+                                                    !isStudioEdit &&
+                                                    !_isBacklogDrawerOpen)
+                                                ? 84.0
+                                                : 20.0,
+                                          );
+                                        },
+                                      )
+                                    else
+                                      CompanionToastOverlay(
+                                        controller: _toastController,
+                                        bottomOffset: (currentDest !=
+                                                    DesktopNavDestination
+                                                        .chat &&
+                                                !_isBacklogDrawerOpen)
+                                            ? 84.0
+                                            : 20.0,
+                                      ),
                                     if (_scheduleController != null)
                                       Positioned.fill(
                                         child: ListenableBuilder(

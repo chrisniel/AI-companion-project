@@ -3307,7 +3307,7 @@ void main() {
       controller.dispose();
     });
 
-    testWidgets('ChatScreen omits duplicate Connected header pill and Ctrl+Wheel zooms conversation transcript only', (tester) async {
+    testWidgets('ChatScreen omits duplicate Connected header pill and Ctrl+Wheel zooms scrollable conversation transcript without scrolling', (tester) async {
       tester.view.devicePixelRatio = 1.0;
       tester.view.physicalSize = const Size(1280, 800);
       addTearDown(() {
@@ -3316,17 +3316,18 @@ void main() {
       });
 
       final mockClient = MockCompanionClient();
-      mockClient.customMessages = [
-        MessageOut(
-          id: 'zoom-m1',
+      mockClient.customMessages = List<MessageOut>.generate(
+        30,
+        (index) => MessageOut(
+          id: 'zoom-m$index',
           conversationId: 'mock-conv-1',
-          sender: 'assistant',
-          content: 'Transcript zoom verification message.',
+          sender: index.isEven ? 'user' : 'assistant',
+          content: 'Message $index: Transcript zoom verification message.',
           status: 'completed',
-          sequenceNo: 1,
+          sequenceNo: index + 1,
           createdAt: DateTime.now().toUtc().toIso8601String(),
         ),
-      ];
+      );
       final controller = DesktopChatController(client: mockClient);
       await controller.checkConnection();
       await controller.loadConversations();
@@ -3344,9 +3345,12 @@ void main() {
       expect(find.text('Runtime: Connected'), findsNothing);
       expect(find.byKey(const Key('chat_zoom_reset_pill')), findsNothing);
 
-      final beforeSize = MediaQuery.of(
-        tester.element(find.text('Transcript zoom verification message.')),
-      ).textScaler.scale(14.0);
+      final scrollable = tester.state<ScrollableState>(find.byType(Scrollable).first);
+      expect(scrollable.position.maxScrollExtent, greaterThan(0));
+      final pixelsBeforeZoom = scrollable.position.pixels;
+
+      final sampleTextFinder = find.textContaining('Transcript zoom verification message.').first;
+      final beforeSize = MediaQuery.of(tester.element(sampleTextFinder)).textScaler.scale(14.0);
 
       final listenerRect = tester.getRect(find.byKey(const Key('chat_message_zoom_listener')));
       await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
@@ -3359,13 +3363,25 @@ void main() {
       await tester.pumpAndSettle();
       await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
 
+      expect(scrollable.position.pixels, equals(pixelsBeforeZoom));
       expect(find.byKey(const Key('chat_zoom_reset_pill')), findsOneWidget);
       expect(find.text('110% · Reset'), findsOneWidget);
 
       final afterSize = MediaQuery.of(
-        tester.element(find.text('Transcript zoom verification message.')),
+        tester.element(find.textContaining('Transcript zoom verification message.').first),
       ).textScaler.scale(14.0);
       expect(afterSize, greaterThan(beforeSize));
+
+      // Regular wheel without Ctrl still scrolls the transcript normally.
+      final regularWheelDelta = Offset(0, pixelsBeforeZoom > 0 ? -120 : 120);
+      tester.binding.handlePointerEvent(
+        PointerScrollEvent(
+          position: listenerRect.center,
+          scrollDelta: regularWheelDelta,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(scrollable.position.pixels, isNot(equals(pixelsBeforeZoom)));
 
       await tester.tap(find.byKey(const Key('chat_zoom_reset_pill')));
       await tester.pumpAndSettle();

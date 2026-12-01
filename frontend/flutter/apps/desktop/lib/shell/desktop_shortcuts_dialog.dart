@@ -110,18 +110,20 @@ class _DesktopShortcutsDialog extends StatelessWidget {
               const SizedBox(height: CompanionSpacing.md),
               const Divider(height: 1),
               const SizedBox(height: CompanionSpacing.md),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 420),
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _buildSection(context, ext, 'Navigation', _navigationShortcuts),
-                      const SizedBox(height: CompanionSpacing.md),
-                      _buildSection(context, ext, 'Reading & Studio Zoom', _zoomShortcuts),
-                      const SizedBox(height: CompanionSpacing.md),
-                      _buildSection(context, ext, 'Scrolling & Mouse', _scrollShortcuts),
-                    ],
+              Flexible(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 420),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _buildSection(context, ext, 'Navigation', _navigationShortcuts),
+                        const SizedBox(height: CompanionSpacing.md),
+                        _buildSection(context, ext, 'Reading & Studio Zoom', _zoomShortcuts),
+                        const SizedBox(height: CompanionSpacing.md),
+                        _buildSection(context, ext, 'Scrolling & Mouse', _scrollShortcuts),
+                      ],
+                    ),
                   ),
                 ),
               ),

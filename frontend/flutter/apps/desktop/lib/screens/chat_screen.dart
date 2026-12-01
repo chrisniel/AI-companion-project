@@ -1454,123 +1454,128 @@ class _ChatScreenState extends State<ChatScreen> {
     final transcriptScale = (baseScale * _chatZoomLevel).clamp(0.75, 2.25);
     final isChatZoomed = (_chatZoomLevel - 1.0).abs() >= 0.01;
 
-    return Listener(
-      key: const Key('chat_message_zoom_listener'),
-      behavior: HitTestBehavior.translucent,
-      onPointerSignal: _handleMessageListPointerSignal,
-      child: SoftGlassPanel(
-        padding: const EdgeInsets.symmetric(
-          horizontal: CompanionSpacing.lg,
-          vertical: CompanionSpacing.md,
-        ),
-        child: Stack(
-          children: [
-            MediaQuery(
-              data: MediaQuery.of(context).copyWith(
-                textScaler: TextScaler.linear(transcriptScale),
-              ),
-              child: ListView.builder(
-                controller: _scrollController,
-                itemCount: chatCtrl.messages.length,
-                itemBuilder: (context, index) {
-                  final msg = chatCtrl.messages[index];
-                  final isUser = msg.sender == 'user';
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: CompanionSpacing.sm),
-                    child: Align(
-                      alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 680),
-                        child: isUser
-                            ? _buildUserBubble(context, msg, ext)
-                            : _buildAssistantBubble(context, msg, ext, isDark),
+    return SoftGlassPanel(
+      padding: const EdgeInsets.symmetric(
+        horizontal: CompanionSpacing.lg,
+        vertical: CompanionSpacing.md,
+      ),
+      child: Stack(
+        children: [
+          MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(transcriptScale),
+            ),
+            child: ListView.builder(
+              controller: _scrollController,
+              itemCount: chatCtrl.messages.length,
+              itemBuilder: (context, index) {
+                final msg = chatCtrl.messages[index];
+                final isUser = msg.sender == 'user';
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: CompanionSpacing.sm),
+                  child: Align(
+                    alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 680),
+                      child: isUser
+                          ? _buildUserBubble(context, msg, ext)
+                          : _buildAssistantBubble(context, msg, ext, isDark),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          // Mounted after ListView.builder inside the Stack so RenderStack hit-testing
+          // visits this translucent Listener first and wins PointerSignalResolver on Ctrl+Wheel
+          // before Scrollable claims the wheel event.
+          Positioned.fill(
+            child: Listener(
+              key: const Key('chat_message_zoom_listener'),
+              behavior: HitTestBehavior.translucent,
+              onPointerSignal: _handleMessageListPointerSignal,
+            ),
+          ),
+          if (isChatZoomed)
+            Positioned(
+              top: CompanionSpacing.xs,
+              right: CompanionSpacing.xs,
+              child: SoftGlassPanel(
+                elevated: true,
+                borderRadius: CompanionRadius.borderFull,
+                padding: EdgeInsets.zero,
+                child: Tooltip(
+                  message: 'Reset conversation text zoom (Ctrl+Wheel)',
+                  child: TextButton.icon(
+                    key: const Key('chat_zoom_reset_pill'),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    icon: Icon(
+                      LucideIcons.search,
+                      size: 13,
+                      color: ext?.accent ?? CompanionColors.lightAccent,
+                    ),
+                    label: Text(
+                      '${(_chatZoomLevel * 100).round()}% · Reset',
+                      style: CompanionTypography.caption.copyWith(
+                        color: ext?.textPrimary,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                  );
-                },
+                    onPressed: _resetChatZoom,
+                  ),
+                ),
               ),
             ),
-            if (isChatZoomed)
-              Positioned(
-                top: CompanionSpacing.xs,
-                right: CompanionSpacing.xs,
+          if (_showScrollToBottom && chatCtrl.messages.isNotEmpty)
+            Positioned(
+              bottom: CompanionSpacing.sm,
+              left: 0,
+              right: 0,
+              child: Center(
                 child: SoftGlassPanel(
                   elevated: true,
                   borderRadius: CompanionRadius.borderFull,
                   padding: EdgeInsets.zero,
-                  child: Tooltip(
-                    message: 'Reset conversation text zoom (Ctrl+Wheel)',
-                    child: TextButton.icon(
-                      key: const Key('chat_zoom_reset_pill'),
-                      style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
-                        ),
-                        minimumSize: Size.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  child: TextButton.icon(
+                    key: const Key('chat_scroll_to_bottom_button'),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
                       ),
-                      icon: Icon(
-                        LucideIcons.search,
-                        size: 13,
-                        color: ext?.accent ?? CompanionColors.lightAccent,
-                      ),
-                      label: Text(
-                        '${(_chatZoomLevel * 100).round()}% · Reset',
-                        style: CompanionTypography.caption.copyWith(
-                          color: ext?.textPrimary,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      onPressed: _resetChatZoom,
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
+                    icon: Icon(
+                      LucideIcons.chevronDown,
+                      size: 15,
+                      color: ext?.accent ?? CompanionColors.lightAccent,
+                    ),
+                    label: Text(
+                      'Scroll to bottom',
+                      style: CompanionTypography.caption.copyWith(
+                        color: ext?.textPrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    onPressed: () {
+                      _scrollToBottom();
+                      if (mounted && _showScrollToBottom) {
+                        setState(() => _showScrollToBottom = false);
+                      }
+                    },
                   ),
                 ),
               ),
-            if (_showScrollToBottom && chatCtrl.messages.isNotEmpty)
-              Positioned(
-                bottom: CompanionSpacing.sm,
-                left: 0,
-                right: 0,
-                child: Center(
-                  child: SoftGlassPanel(
-                    elevated: true,
-                    borderRadius: CompanionRadius.borderFull,
-                    padding: EdgeInsets.zero,
-                    child: TextButton.icon(
-                      key: const Key('chat_scroll_to_bottom_button'),
-                      style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 8,
-                        ),
-                        minimumSize: Size.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      icon: Icon(
-                        LucideIcons.chevronDown,
-                        size: 15,
-                        color: ext?.accent ?? CompanionColors.lightAccent,
-                      ),
-                      label: Text(
-                        'Scroll to bottom',
-                        style: CompanionTypography.caption.copyWith(
-                          color: ext?.textPrimary,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      onPressed: () {
-                        _scrollToBottom();
-                        if (mounted && _showScrollToBottom) {
-                          setState(() => _showScrollToBottom = false);
-                        }
-                      },
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
+            ),
+        ],
       ),
     );
   }

@@ -4,6 +4,7 @@ import 'package:ai_companion_desktop/screens/home_screen.dart';
 import 'package:ai_companion_desktop/screens/studio_screen.dart';
 import 'package:ai_companion_desktop/shell/desktop_autoscroll_overlay.dart';
 import 'package:ai_companion_desktop/shell/desktop_navigation_rail.dart';
+import 'package:companion_api/companion_api.dart';
 import 'package:companion_design/companion_design.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -204,6 +205,41 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.byType(StudioScreen), findsOneWidget);
       expect(find.text('Character Roster'), findsOneWidget);
+    });
+
+    test('PreviewInMemoryClientSettings isolates readChatZoomLevel / writeChatZoomLevel in memory and clamps to 0.8..1.6', () async {
+      final settings = PreviewInMemoryClientSettings();
+      expect(await settings.readChatZoomLevel(), equals(1.0));
+
+      await settings.writeChatZoomLevel(1.25);
+      expect(await settings.readChatZoomLevel(), equals(1.25));
+
+      await settings.writeChatZoomLevel(2.5);
+      expect(await settings.readChatZoomLevel(), equals(1.6));
+
+      await settings.writeChatZoomLevel(0.2);
+      expect(await settings.readChatZoomLevel(), equals(0.8));
+    });
+
+    test('PreviewUiSeedBundle seeded and offline-replied messages use completed status', () async {
+      final seed = PreviewUiSeedBundle();
+      for (final thread in seed.messagesByConversation.values) {
+        expect(thread, isNotEmpty);
+        for (final msg in thread) {
+          expect(msg.status, equals('completed'));
+        }
+      }
+
+      final client = PreviewOfflineCompanionClient(seed: seed);
+      addTearDown(client.close);
+      final events = await client.sendMessageStream(
+        'conv-preview-1',
+        const MessageSend(userText: 'Ping'),
+      ).toList();
+      expect(events, isNotEmpty);
+      final updated = seed.messagesByConversation['conv-preview-1']!;
+      expect(updated.last.status, equals('completed'));
+      expect(updated[updated.length - 2].status, equals('completed'));
     });
   });
 }

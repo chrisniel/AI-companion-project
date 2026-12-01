@@ -1161,5 +1161,31 @@ void main() {
       studio.dispose();
       chat.dispose();
     });
+
+    test('DesktopStudioController.exitEditMode resets panOffset when zoomLevel is 1.0', () async {
+      final client = CompanionClient(
+        sessionStore: InMemoryCredentialStore('psk_test'),
+        httpClient: MockClient(handleStudioRequest),
+      );
+      final chat = DesktopChatController(client: client);
+      await chat.checkConnection();
+      final studio = DesktopStudioController(chat: chat);
+      await studio.loadStudioCatalog();
+
+      studio.selectTemplate(studio.templates.first);
+      studio.enterEditMode();
+      expect(studio.isEditing, isTrue);
+      expect(studio.zoomLevel, equals(1.0));
+
+      studio.updatePan(const Offset(24, -18), effectiveZoom: 1.18);
+      expect(studio.panOffset, isNot(Offset.zero));
+
+      studio.exitEditMode();
+      expect(studio.isEditing, isFalse);
+      expect(studio.panOffset, equals(Offset.zero));
+
+      studio.dispose();
+      chat.dispose();
+    });
   });
 }

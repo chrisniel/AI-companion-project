@@ -53,7 +53,7 @@ The Character Studio (`StudioScreen`) coordinates layers into two clean modes sh
 ### 2.1 Studio Backdrop Layer (`StudioBackdropLayer`)
 - Supports three backdrop modes persisted in `client_settings.json` (`StudioMediaConfig`):
   - **Preset:** Full-content-area thematic imagery (`Cozy Studio`, `Cyber Lounge`, `Twilight Balcony`, `Minimalist Vault`) with [`StudioAtmospherePainter`](../../frontend/flutter/apps/desktop/lib/features/studio/studio_backdrop_layer.dart) gradient fallback.
-  - **Custom:** Local backdrop image selected via Win32 COM picker (`filterPreset: "studio_media"`, decoded bounded via `ResizeImage(..., width: 1920)`).
+  - **Custom:** Local backdrop image selected via Win32 COM picker (`filterPreset: "images"`, decoded bounded via `ResizeImage(..., width: 1920)`, disallowing animated GIFs).
   - **Match App:** Yields directly to the shell's global `CompanionBackgroundLayer` wallpaper.
 - **Backdrop Dim & Contrast Scrim:** Continuous dim slider (`0.00..0.75`) pairs with nested `CompanionMicaScope` so right-dock controls stay crisp across light and dark themes.
 
@@ -64,10 +64,10 @@ The Character Studio (`StudioScreen`) coordinates layers into two clean modes sh
 
 ### 2.3 Mode 1 — Right Roster Dock (`StudioLibraryPanel`, Default)
 - Translucent Cached-Mica dock listing **My Characters**, **Neutral Assistant Fallback**, **Starter Templates**, and collapsible **Archived / Legacy** entries without an extra left sidebar.
-- Selecting items updates the Showcase preview without mutating saved data (`Preview Only` notice for Starter Templates); pinned footer actions provide **Edit** / **Customize Template**, **Inspect Details (Read-Only)** for legacy records, **+ New**, and **Set Active**.
+- Selecting items updates the Showcase preview without mutating saved data (`New Draft` HUD badge for Starter Templates); pinned footer actions provide **Edit** / **Create from Template**, **Inspect Details (Read-Only)** for legacy records, **+ New**, and **Set Active**.
 
 ### 2.4 Mode 2 — Right Inspector Dock (`StudioInspectorPanel`, Edit / Create)
-- Activated cleanly via **Edit**, **+ New**, or **Customize Template**, featuring **`← Back to Roster`** with an unsaved-customizations guard dialog (`Keep Editing` / `Discard Changes` / `Save & Continue`). Stage interaction supports **Scroll Wheel zoom** (no `Ctrl` needed) and **Left / Middle / Right-click drag** camera panning guarded by `DesktopAutoScrollIgnoreScope`.
+- Activated cleanly via **Edit**, **+ New**, or **Create from Template**, featuring **`← Back to Roster`** with an unsaved-customizations guard dialog (`Keep Editing` / `Discard Changes` / `Save & Continue`). Stage interaction supports **Scroll Wheel zoom** (no `Ctrl` needed) and **Left / Middle / Right-click drag** camera panning guarded by `DesktopAutoScrollIgnoreScope`.
 - Organizes deep customization across three concise, controller-persisted segmented tabs:
   1. **Personality:** Preset chips (7 named presets + single dynamic `custom`), Illustrative Style Summary, and **8 Continuous `CompanionSlider` Controls** (`0–100` with qualitative bands and per-trait reset buttons).
   2. **Identity:** Character Name, Summary, System Prompt, Backstory & Lore editors with recommended counters, plus per-character Voice override & preview.

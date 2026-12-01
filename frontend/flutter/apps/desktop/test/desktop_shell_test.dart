@@ -13,6 +13,7 @@ import 'package:ai_companion_desktop/screens/home_screen.dart';
 import 'package:ai_companion_desktop/shell/companion_toast_overlay.dart';
 import 'package:ai_companion_desktop/shell/desktop_navigation_rail.dart';
 import 'package:ai_companion_desktop/shell/desktop_shell.dart';
+import 'package:ai_companion_desktop/shell/desktop_shortcuts_dialog.dart';
 import 'package:companion_api/companion_api.dart';
 import 'package:companion_design/companion_design.dart';
 import 'package:flutter/gestures.dart';
@@ -1254,6 +1255,208 @@ void main() {
         await tester.pump(const Duration(seconds: 3));
         await tester.pumpAndSettle();
         expect(find.text('Saved'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'showDesktopShortcutsDialog fits 1024x640 at XXL text scale without overflow',
+      (tester) async {
+        tester.view.devicePixelRatio = 1.0;
+        tester.view.physicalSize = const Size(1024, 640);
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: CompanionTheme.dark(),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                textScaler: TextScaler.linear(TextSizePreset.xxl.scaleFactor),
+              ),
+              child: child!,
+            ),
+            home: Scaffold(
+              body: Builder(
+                builder: (ctx) => Center(
+                  child: ElevatedButton(
+                    key: const Key('open_shortcuts_test_button'),
+                    onPressed: () => unawaited(showDesktopShortcutsDialog(ctx)),
+                    child: const Text('Open Shortcuts'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('open_shortcuts_test_button')));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('desktop_shortcuts_dialog')), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        await tester.tap(find.byKey(const Key('desktop_shortcuts_close_button')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('desktop_shortcuts_dialog')), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'DesktopScheduleController error shows sanitized CompanionToastOverlay with Retry and adjusts bottomOffset in Studio Edit mode',
+      (tester) async {
+        setupDesktopViewport(tester);
+
+        var failReminders = true;
+        var reminderCalls = 0;
+        final mockClient = MockClient((req) async {
+          if (req.url.path == '/api/v1/health') {
+            return http.Response(
+              jsonEncode({
+                'status': 'ok',
+                'model_loaded': true,
+                'loaded_model': 'Qwen3-VL 4B Instruct',
+              }),
+              200,
+            );
+          }
+          if (req.url.path == '/api/v1/reminders') {
+            reminderCalls++;
+            if (failReminders) {
+              throw http.ClientException(
+                'SocketException: The remote computer refused the network connection, uri=http://127.0.0.1:8000/api/v1/reminders',
+              );
+            }
+            return http.Response(
+              jsonEncode({'items': <dynamic>[], 'total': 0}),
+              200,
+            );
+          }
+          if (req.url.path == '/api/v1/notifications') {
+            return http.Response(
+              jsonEncode({
+                'items': <dynamic>[],
+                'total': 0,
+                'unread_count': 0,
+                'missed_count': 0,
+              }),
+              200,
+            );
+          }
+          if (req.url.path == '/api/v1/profiles/me/quiet-hours') {
+            return http.Response(
+              jsonEncode({
+                'quiet_hours_enabled': false,
+                'quiet_hours_start': '22:00',
+                'quiet_hours_end': '07:00',
+                'quiet_hours_timezone': 'UTC',
+              }),
+              200,
+            );
+          }
+          return http.Response(
+            jsonEncode({'items': <dynamic>[], 'total': 0}),
+            200,
+          );
+        });
+
+        final apiClient = CompanionClient(
+          baseUrl: 'http://127.0.0.1:8000',
+          sessionStore: InMemoryCredentialStore('psk_test'),
+          httpClient: mockClient,
+        );
+        addTearDown(apiClient.close);
+
+        final chatCtrl = DesktopChatController(client: apiClient);
+        addTearDown(chatCtrl.dispose);
+        await chatCtrl.checkConnection();
+
+        final studioCtrl = DesktopStudioController(chat: chatCtrl);
+        addTearDown(studioCtrl.dispose);
+
+        final schedCtrl = DesktopScheduleController(
+          client: apiClient,
+          toastAdapter: NoOpDesktopToastAdapter(),
+          profileId: 'prof-1',
+        );
+        addTearDown(schedCtrl.dispose);
+
+        final settingsCtrl = DesktopSettingsController();
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: CompanionTheme.dark(),
+            home: DesktopShell(
+              controller: settingsCtrl,
+              chatController: chatCtrl,
+              studioController: studioCtrl,
+              scheduleController: schedCtrl,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Trigger a raw ClientException / SocketException during schedule refresh.
+        await schedCtrl.refreshAll();
+        await tester.pumpAndSettle();
+
+        expect(find.text('Schedule & Notification Sync'), findsOneWidget);
+        expect(find.textContaining('SocketException'), findsNothing);
+        expect(find.textContaining('127.0.0.1'), findsNothing);
+        expect(find.text('Could not reach the local runtime. Make sure it is running and try again.'), findsOneWidget);
+        expect(find.text('Retry'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        Positioned toastPositioned() => tester.widget<Positioned>(
+              find
+                  .ancestor(
+                    of: find.text('Schedule & Notification Sync'),
+                    matching: find.byType(Positioned),
+                  )
+                  .first,
+            );
+
+        expect(toastPositioned().bottom, equals(84.0));
+
+        // Navigate to Studio and enter Edit mode -> bottomOffset reacts to Studio controller.
+        settingsCtrl.setDestination(DesktopNavDestination.studio);
+        await tester.pumpAndSettle();
+        studioCtrl.selectTemplate(
+          const CharacterTemplateOut(
+            id: 'tmpl-1',
+            templateVersion: 1,
+            name: 'Serene',
+            summary: 'Calm guide',
+            lore: '',
+            systemPrompt: 'Be calm.',
+            avatarAsset: 'neutral_avatar',
+            defaultPresetId: 'warm_companion',
+            isNeutralFallback: false,
+            createdAt: '2026-01-01',
+            updatedAt: '2026-01-01',
+          ),
+        );
+        studioCtrl.enterEditMode();
+        await tester.pumpAndSettle();
+        expect(toastPositioned().bottom, equals(20.0));
+        expect(tester.takeException(), isNull);
+
+        // Exit Edit mode -> clears Ask Pill clearance back to 84.0.
+        studioCtrl.exitEditMode();
+        await tester.pumpAndSettle();
+        expect(toastPositioned().bottom, equals(84.0));
+
+        // Tapping Retry clears error and re-fetches cleanly.
+        failReminders = false;
+        final callsBeforeRetry = reminderCalls;
+        await tester.tap(find.text('Retry'));
+        await tester.pumpAndSettle();
+        expect(reminderCalls, greaterThan(callsBeforeRetry));
+        expect(schedCtrl.errorMessage, isNull);
+        expect(find.text('Schedule & Notification Sync'), findsNothing);
+        expect(tester.takeException(), isNull);
       },
     );
   });

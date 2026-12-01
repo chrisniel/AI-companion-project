@@ -31,6 +31,7 @@ class PreviewInMemoryClientSettings extends DesktopClientSettings {
   StudioMediaConfig _studioMediaConfig;
   String _hostUrl = 'http://127.0.0.1:8000';
   String? _selectedModel = 'Qwen3-VL 4B Instruct';
+  double? _chatZoomLevel;
 
   @override
   Future<String> readHostUrl({
@@ -49,6 +50,15 @@ class PreviewInMemoryClientSettings extends DesktopClientSettings {
   @override
   Future<void> writeSelectedModel(String? modelIdentifier) async {
     _selectedModel = modelIdentifier;
+  }
+
+  @override
+  Future<double> readChatZoomLevel({double defaultValue = 1.0}) async =>
+      _chatZoomLevel ?? defaultValue;
+
+  @override
+  Future<void> writeChatZoomLevel(double zoomLevel) async {
+    _chatZoomLevel = zoomLevel.clamp(0.8, 1.6).toDouble();
   }
 
   @override
@@ -299,7 +309,7 @@ class PreviewUiSeedBundle {
           conversationId: 'conv-preview-1',
           sender: 'user',
           content: 'Hey Lyra — give me a crisp code snippet for clamping a desktop scale preset.',
-          status: 'complete',
+          status: 'completed',
           sequenceNo: 1,
           createdAt: nowUtc,
         ),
@@ -309,7 +319,7 @@ class PreviewUiSeedBundle {
           sender: 'assistant',
           content:
               'Here is the clean `TextSizePreset` helper wired directly into the desktop shell so your typography scales cleanly across screens without overflowing compact chrome:\n\n```dart\nfinal clampedScaleFactor = preset.scaleFactor.clamp(0.95, 1.46).toDouble(); // maintains balanced readability across ultrawide panels\n```\n\nWant me to line up your **Evening Focus Check-In** right after you finish reviewing this?',
-          status: 'complete',
+          status: 'completed',
           sequenceNo: 2,
           modelName: 'Qwen3-VL 4B Instruct',
           createdAt: nowUtc,
@@ -321,7 +331,7 @@ class PreviewUiSeedBundle {
           conversationId: 'conv-preview-2',
           sender: 'assistant',
           content: 'Ready whenever you want to map out today\'s priorities.',
-          status: 'complete',
+          status: 'completed',
           sequenceNo: 1,
           modelName: 'Qwen3-VL 4B Instruct',
           createdAt: nowUtc,
@@ -937,7 +947,7 @@ class PreviewOfflineCompanionClient extends CompanionClient {
         conversationId: conversationId,
         sender: 'user',
         content: payload.userText,
-        status: 'complete',
+        status: 'completed',
         sequenceNo: nextSeq,
         createdAt: nowIso,
       ),
@@ -946,7 +956,7 @@ class PreviewOfflineCompanionClient extends CompanionClient {
         conversationId: conversationId,
         sender: 'assistant',
         content: replyText,
-        status: 'complete',
+        status: 'completed',
         sequenceNo: nextSeq + 1,
         modelName: 'Qwen3-VL 4B Instruct (Preview)',
         createdAt: nowIso,
