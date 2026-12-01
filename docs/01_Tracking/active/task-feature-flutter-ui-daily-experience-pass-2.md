@@ -16,7 +16,7 @@
   - Completed Independent Phase 1 Plan Review (`24fd0a46-ceb2-4440-aaf0-9e133b34c1d7`) and folded all findings into the plan (`main.dart` startup, `filterPreset` camelCase + `pickStudioMediaFiles`, offline-safe `_PreviewOfflineCompanionClient`, `HomeScreen` memory/resource hydration, `AnimatedOpacity` hover-reveal + Scroll-to-Bottom pill, nested Studio `CompanionMicaScope`, and `GlobalAskPill` `1024×640` clearance).
   - [ ] Human Owner Plan Approval Gate (`Awaiting Approval`).
 - [ ] **Phase 2: Autonomous Implementation & Verification (Slices 2A–2E)** *(Blocked until Phase 1 approval)*
-  - [ ] Slice 2A: `DesktopNavDestination.home` startup default (`Ctrl+1`..`Ctrl+6`), tray tab continuity, `GlobalAskPill` (`/` shortcut + bottom scroll clearance).
+  - [ ] Slice 2A: `DesktopNavDestination.home` startup default (`main.dart` + controller), tray tab continuity, `TextSizePreset` (`0.95×..1.46×`, `Medium = 1.05×`), `Ctrl+1..6`/`Ctrl+B`/`Ctrl+N`/`Ctrl++/-/0`/`/` shortcuts, `DesktopAutoScrollOverlay` (browser click-once middle-click autoscroll + `Shift/Ctrl+Wheel`), and `GlobalAskPill` bottom clearance.
   - [ ] Slice 2B: `HomeScreen` live hero & 2×2 dashboard cards (`Next Up`, `AI Companion`, `Today`, modular `HomeHighlightSlot` -> `HomeMemoryHighlightsCard`) + Quick Navigation.
   - [ ] Slice 2C: `ChatScreen` floating Cached-Mica header/composer, Welcome starter chips, hover actions, zero-live-blur bubbles, and `_CodeBlockWidget` horizontal `Scrollbar`.
   - [ ] Slice 2D: Two-Mode Game Character Studio (zero left inner dock, Showcase/Roster -> Edit/Create zoom-in, Custom 2D/GIF Avatar + Independent Studio Backdrop & Dim, `CompanionSlider` x8, Lucide icons, `<= 25%` Ambient Mood Halo + Low-Impact yield).
