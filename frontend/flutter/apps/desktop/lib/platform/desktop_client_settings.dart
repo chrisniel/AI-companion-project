@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:companion_design/companion_design.dart';
+
 import 'desktop_audio_adapter.dart';
 
 /// Manages non-secret persistent desktop client settings on Windows.
@@ -305,6 +307,26 @@ class DesktopClientSettings {
   Future<void> writeVoiceShortcuts(VoiceShortcutConfig shortcuts) async {
     await _updateJson((data) {
       data['voiceShortcuts'] = shortcuts.toJson();
+    });
+  }
+
+  /// Reads persistent Web-parity visual appearance configuration.
+  Future<AppearanceConfig> readAppearanceConfig() async {
+    final data = await _readJsonMap();
+    final raw = data['appearance'];
+    if (raw is Map<String, dynamic>) {
+      return AppearanceConfig.fromJson(raw);
+    }
+    if (raw is Map) {
+      return AppearanceConfig.fromJson(Map<String, dynamic>.from(raw));
+    }
+    return const AppearanceConfig();
+  }
+
+  /// Persists Web-parity visual appearance configuration alongside existing keys.
+  Future<void> writeAppearanceConfig(AppearanceConfig config) async {
+    await _updateJson((data) {
+      data['appearance'] = config.toJson();
     });
   }
 

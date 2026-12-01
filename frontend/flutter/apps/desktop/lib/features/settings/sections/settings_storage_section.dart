@@ -50,7 +50,7 @@ class _SettingsStorageSectionState extends State<SettingsStorageSection> {
   String? _backendMessage;
 
   DesktopShellAdapter get _shell =>
-      widget.shellAdapter ?? WindowsShellAdapter();
+      widget.shellAdapter ?? const WindowsShellAdapter();
 
   @override
   void initState() {

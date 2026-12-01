@@ -44,6 +44,57 @@ abstract final class CompanionColors {
   static const double glassBlur = 16.0;
   static const double glassOpacityLight = 0.78;
   static const double glassOpacityDark = 0.72;
+
+  /// Resolves an accessible foreground color (`Colors.white` or dark ink) over [background].
+  static Color contrastForegroundFor(Color background) {
+    return background.computeLuminance() > 0.45 ? lightTextPrimary : Colors.white;
+  }
+
+  /// Resolves an accent glow color for arbitrary presets or custom colors.
+  static Color glowForAccent(Color accent, {double opacity = 0.25}) {
+    return accent.withValues(alpha: opacity);
+  }
+}
+
+/// Shared Rec.709 brightness and saturation matrix builder for wallpaper & glass filters.
+abstract final class CompanionColorFilters {
+  static List<double> matrixFor({
+    double brightness = 1.0,
+    double saturation = 1.0,
+  }) {
+    const lumR = 0.2126;
+    const lumG = 0.7152;
+    const lumB = 0.0722;
+    final invSat = 1.0 - saturation;
+    final r = lumR * invSat;
+    final g = lumG * invSat;
+    final b = lumB * invSat;
+
+    return <double>[
+      (r + saturation) * brightness, g * brightness, b * brightness, 0, 0,
+      r * brightness, (g + saturation) * brightness, b * brightness, 0, 0,
+      r * brightness, g * brightness, (b + saturation) * brightness, 0, 0,
+      0, 0, 0, 1, 0,
+    ];
+  }
+
+  static ColorFilter saturationFilter(double saturationPercent) {
+    return ColorFilter.matrix(
+      matrixFor(saturation: (saturationPercent / 100.0).clamp(0.0, 2.0)),
+    );
+  }
+
+  static ColorFilter brightnessAndSaturation({
+    required double brightnessPercent,
+    required double saturationPercent,
+  }) {
+    return ColorFilter.matrix(
+      matrixFor(
+        brightness: (brightnessPercent / 100.0).clamp(0.2, 2.0),
+        saturation: (saturationPercent / 100.0).clamp(0.0, 2.0),
+      ),
+    );
+  }
 }
 
 /// Four canonical accent color presets.

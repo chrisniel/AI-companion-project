@@ -17,21 +17,23 @@ The PC V1 companion experience is anchored by a native Windows Flutter desktop a
 ## 2. Window Framing & Navigation Layout
 
 ### 2.1 Window States & Sizing
-- **Default Resolution:** 1280 × 800 (16:10 aspect ratio), centered on the active display.
-- **Minimum Resolution:** 1024 × 640.
+- **Initial Launch & Default Restore Size:** Launches maximized (`SW_SHOWMAXIMIZED`) on Win32 desktop while preserving an adaptive **1280 × 800** centered Restore-Down fallback (`16:10` / widescreen friendly across `1600×900` and `1920×1080` displays).
+- **Minimum Resolution:** 1024 × 640 (verified at OS `1.2x` and `1.3x` text scaling without overflow).
+- **Centered Wide Settings Workspace:** Settings content constrains inner two-column / pane width to a centered **`1280px`** max-width inside scrollable space on ultrawide and fullscreen displays.
 - **Window Controls:** Custom title bar adhering to Windows 11 Fluent design principles, including minimize, maximize/restore, and close buttons.
 - **Close Action Behavior:** Clicking the title bar close button (`×`) minimizes/hides the window to the System Tray. A subtle toast or first-run tooltip explains: *"AI Companion is still running in your system tray to deliver scheduled reminders and alarms."*
 
-### 2.2 Primary Navigation Rail (Left Sidebar)
-The desktop shell utilizes a compact, collapsible left navigation rail:
-- **Top:** Companion avatar, active profile switcher chip, and current companion mood accent.
+### 2.2 Top Utility Header & Primary Navigation Rail
+The desktop shell pairs a **`56px` glass `DesktopTopHeader`** with a smooth **`300ms` animated collapsible `DesktopNavigationRail`** (`240px` expanded / `72px` collapsed, switching to compact icon tiles during collapse transitions) using crisp `lucide_icons_flutter` iconography:
+- **Top Glass Header (`56px`, `DesktopTopHeader`):** Displays the active model pill (deep-linking to Runtime & Models Settings), Performance Mode quick selector pill, Quiet Hours badge, microphone privacy pill (glowing amber `Mic Active` label `shell_mic_privacy_indicator` down to `innerWidth >= 460`, or clickable `Audio Muted · Unmute` pill `shell_mic_muted_indicator`), Global Kill Switch control whenever `DesktopToolPolicyController` is wired, Notification Backlog bell button, active Profile Switcher chip, live runtime connectivity indicator, and a 1-click Light/Dark quick theme toggle.
+- **Navigation Rail Header:** Companion emblem, brand title, and collapse/expand toggle button (omitting legacy placeholder `M3` badges).
 - **Navigation Items (Option A — 5 Destinations):**
   1. **Chat:** Primary conversational interface integrating text, media attachments, Composer mic Dictate button, Header `Live Voice` & `Auto-Read` toggles, inline `LiveVoiceStagePanel` overlay, and per-message `Read Aloud / Stop` controls.
   2. **Schedule:** Tasks, Reminders, Alarms, and daily Routines.
   3. **Memory:** User-visible memory browser, fact verification, and forgetting controls.
   4. **Studio:** Character Studio (traits, lore, avatar, per-character TTS voice selection & preview).
-  5. **Settings:** Responsive two-column categorized settings workspace (aligned with Web preferences) featuring live sidebar search, active `AVAILABLE` sections (*Appearance*, *General & Lifecycle*, *Notifications & Quiet Hours*, *Profiles & Privacy*, *AI Runtime & Models*, *Storage & Diagnostics*, *Tools & Safety*, *Voice & Audio*), and truthful `PLANNED` milestone tabs (*Health & Context* M5+, *Network & Mesh* M5+), without duplicating window-exit or hide-to-tray action buttons inside Settings. The top utility strip alongside Profile Scope / Notifications displays a persistent **Stop Tools / Tools KILLED** Kill Switch pill whenever `DesktopToolPolicyController` is wired, plus a glowing amber **Mic Active** badge (`shell_mic_privacy_indicator`) while microphone capture is active (or clickable **Audio Muted** pill `shell_mic_muted_indicator` while muted to unmute with one click).
-- **Bottom:** System runtime health indicator (Green = Connected, Yellow = Reconnecting, Red = Stopped), quick Performance Mode / rail collapse controls, and a persistent **`⏻` Power Menu** providing global access to **Minimize to System Tray**, **Close & Startup Settings...** (deep-linking to `Settings -> General & Lifecycle`), and **Exit Companion**.
+  5. **Settings:** Responsive two-column categorized settings workspace (`1280px` centered max-width) featuring live sidebar search, active `AVAILABLE` sections (*Appearance*, *General & Lifecycle*, *Notifications & Quiet Hours*, *Profiles & Privacy*, *AI Runtime & Models*, *Storage & Diagnostics*, *Tools & Safety*, *Voice & Audio*, *Performance & Gaming*), and truthful `PLANNED` milestone tabs (*Network & Mesh* M5+), without duplicating window-exit or hide-to-tray action buttons inside Settings.
+- **Rail Footer:** Live system runtime health footer (connected / offline / transitional status driven by `DesktopRuntimeCoordinator` + `DesktopChatController`) and a persistent **`⏻` Power Menu** providing global access to **Minimize to System Tray**, **Close & Startup Settings...** (deep-linking to `Settings -> General & Lifecycle`), and **Exit Companion**.
 
 ---
 
@@ -61,21 +63,19 @@ The system tray menu explicitly opens on both left-button release and right-butt
 
 ## 4. Visual Design Identity & Invariants
 
-### 4.1 Approved Product Design Language
+### 4.1 Approved Product Design Language & Appearance Engine
 The approved visual design language across the companion ecosystem is:
-**Neumorphism + Glassmorphism / Liquid Glass + Minimalism**, maintaining strict visual parity with the primary `frontend/web/` reference implementation.
+**Neumorphism + Glassmorphism / Liquid Glass + Minimalism**, maintaining strict visual parity with the primary `frontend/web/` reference implementation:
 
-- **Neumorphic Raised Surfaces:** Directional dual light/dark outer shadow pairs (`NeumorphicSurface`) providing physical tactile elevation that adapts dynamically to Dark and Light theme modes.
-- **Neumorphic Recessed Wells:** Deep, authentic physical inset depth rendered via inner shadow masks (`NeumorphicSurface(isRecessed: true)`) for input wells (chat composer) and diagnostic cards.
-- **Glassmorphism / Liquid Glass:** Backdrop blur (16px), subtle ambient radial glow matching the active accent color, and translucent border highlights.
-- **Minimalism:** Uncluttered layouts, clean typographic hierarchy, generous padding, and absence of jarring saturated blocks.
-- **Theme Palettes & Accents:** Light and Dark themes with four curated accent presets: *Ocean Sky*, *Cobalt Indigo*, *Emerald Teal*, and *Amethyst Violet*.
+- **Shared Design System & Cached Mica Glass Engine (`companion_design`):** Uses crisp `lucide_icons_flutter` icons, a subtle `6px` pill `ScrollbarThemeData`, cached Mica glass (`CompanionMicaScope` + `CompanionMicaBackdrop` baking one downsampled `<= 420px` pre-blurred/pre-saturated wallpaper `ui.Image` with `TileMode.clamp` so `SoftGlassPanel` and `NeumorphicSurface(glass)` composite aligned slices via `drawImageRect` without live per-frame `BackdropFilter` passes across workspaces; `useLiveBackdropFilter: true` reserved for transient floating overlays over scrolling text), `NeumorphicSurface` (`_AnimatedDecoratedBox` without extra border padding distortion), keyboard focus rings (`FocusableActionDetector`), and reusable Web-parity primitives (`CompanionButton`, `CompanionCard`, `CompanionBadge`, `CompanionToggle`, `CompanionSlider`, `CompanionSearchField`, `CompanionTextField`, `CompanionEmptyState`, `CompanionSectionHeader`).
+- **Atmospheric Wallpaper & 8-Section Appearance Parity (`CompanionBackgroundLayer`, `SettingsAppearanceSection`, `LiveAppearancePreview`):** Persists full `AppearanceConfig` in `client_settings.json` (`DesktopClientSettings`) supporting Color Mode (*System* / *Light* / *Dark*), 8 curated Light/Dark mesh presets, 3 pure-Dart procedural sample scenes, custom local images selected via native Win32 COM picker (`WindowsShellChannel` `filterPreset: "images"`, strict security & file-size validation), multi-stop custom gradients, solid color washes, brightness/saturation/blur/overlay scrim optical tuning, Frosted Glass presets (*Clear* / *Balanced* / *Frosted* / *Custom* blur, opacity, tint, saturation), Accent Palettes (*Ocean Sky*, *Cobalt Indigo*, *Emerald Teal*, *Amethyst Violet*, plus custom accent `#hex` picker), Effect Intensity (*Minimal* / *Standard* / *Lush*), Interface Density (*Compact* / *Comfortable* / *Spacious*), Animation Preference (*None* / *Reduced* / *Normal* / *Smooth*), Reset to Defaults, and real-time `LiveAppearancePreview`.
+- **Debug & Profile `--preview-ui` Visual Inspection Harness:** Non-release builds (`!kReleaseMode`, supporting both Debug and AOT Profile modes) support `--preview-ui` (`PreviewUiApp`) with in-memory settings and fixture controllers (`enableSchedulePolling: false`) so desktop visual changes, animations, and appearance combinations can be verified immediately without launching Python/LLM services.
 
-### 4.2 Theme & Accessibility Invariants
+### 4.2 Theme, Low-Impact & Accessibility Invariants
 
-- **System Theme Synchronization:** Automatic switching between Windows Dark Mode and Light Mode based on OS preference, with manual override in Settings.
-- **Keyboard Navigation:** Full keyboard focus traversal (`Tab` / `Shift+Tab`), app-wide `HardwareKeyboard` shortcut keys (`Ctrl+H` to switch to Chat from any destination and toggle the History Drawer, `Ctrl+N` for new conversation, `Ctrl+Shift+V` / customizable in-app Live Voice toggle, `Ctrl+Alt+V` / customizable Win32 global hotkey to restore window & toggle Live Voice, `Ctrl+Shift+M` w/ Shift-tolerant physical-key matching + `F8` backup mute toggle, `Right Alt` push-to-talk, `Ctrl+,` for settings, `Esc` to close drawers before hiding to tray).
-- **High-Contrast Support:** Compatible with Windows High Contrast mode themes.
+- **System Theme Synchronization:** Automatic switching between Windows Dark Mode and Light Mode based on OS preference, with synchronized instant `MaterialApp` theme token updates (`themeAnimationDuration: Duration.zero`) paired with smooth surface transitions.
+- **Low-Impact Visual Yield (`lowImpactVisualYield`):** Automatically bypasses expensive `BackdropFilter` blur layers and continuous backdrop transitions during Low-Impact / Gaming Mode to keep GPU frame overhead minimal while maintaining legible contrast borders.
+- **OS Accessibility Overrides & Keyboard Navigation:** Honors `MediaQuery.disableAnimations` and Windows High Contrast (`MediaQuery.highContrast`) at the shell layer, alongside full keyboard focus traversal (`Tab` / `Shift+Tab`) and app-wide `HardwareKeyboard` shortcuts (`Ctrl+H`, `Ctrl+N`, `Ctrl+Shift+V`, `Ctrl+Alt+V`, `Ctrl+Shift+M`, `F8`, `Right Alt`, `Ctrl+,`, `Esc`).
 
 ---
 

@@ -57,4 +57,19 @@ abstract final class CompanionTypography {
     letterSpacing: 0.1,
     height: 1.3,
   );
+
+  static const TextStyle metricValue = TextStyle(
+    fontSize: 30,
+    fontWeight: FontWeight.w700,
+    letterSpacing: -0.6,
+    height: 1.2,
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
+
+  static const TextStyle label = TextStyle(
+    fontSize: 11,
+    fontWeight: FontWeight.w600,
+    letterSpacing: 0.55,
+    height: 1.45,
+  );
 }

@@ -618,6 +618,13 @@ void WindowsShellChannel::HandleMethodCall(
       };
       dialog->SetFileTypes(static_cast<UINT>(sizeof(exe_filters) / sizeof(exe_filters[0])), exe_filters);
       dialog->SetFileTypeIndex(1);
+    } else if (filter_preset == "images") {
+      const COMDLG_FILTERSPEC image_filters[] = {
+          {L"Image Files (*.png;*.jpg;*.jpeg;*.webp;*.bmp)", L"*.png;*.jpg;*.jpeg;*.webp;*.bmp"},
+          {L"All Files (*.*)", L"*.*"},
+      };
+      dialog->SetFileTypes(static_cast<UINT>(sizeof(image_filters) / sizeof(image_filters[0])), image_filters);
+      dialog->SetFileTypeIndex(1);
     } else {
       const COMDLG_FILTERSPEC model_filters[] = {
           {L"GGUF Model Files (*.gguf)", L"*.gguf"},

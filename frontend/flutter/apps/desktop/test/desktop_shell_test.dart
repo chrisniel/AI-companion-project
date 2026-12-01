@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:ai_companion_desktop/controllers/desktop_settings_controller.dart';
 import 'package:ai_companion_desktop/features/chat/desktop_chat_controller.dart';
+import 'package:ai_companion_desktop/features/profiles/desktop_profile_controller.dart';
+import 'package:ai_companion_desktop/features/profiles/profile_selector_header.dart';
 import 'package:ai_companion_desktop/features/schedule/desktop_schedule_controller.dart';
 import 'package:ai_companion_desktop/features/studio/desktop_studio_controller.dart';
 import 'package:ai_companion_desktop/lifecycle/desktop_lifecycle_coordinator.dart';
@@ -9,6 +11,7 @@ import 'package:ai_companion_desktop/platform/windows_toast_adapter.dart';
 import 'package:ai_companion_desktop/shell/desktop_shell.dart';
 import 'package:companion_api/companion_api.dart';
 import 'package:companion_design/companion_design.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -46,12 +49,45 @@ void main() {
       expect(find.text('Studio'), findsOneWidget);
       expect(find.text('Settings'), findsOneWidget);
 
-      // Verify truthful runtime status
-      expect(find.text('Runtime: Standalone (Unconnected)'), findsWidgets);
+      // Verify truthful runtime status & clean consumer nav without milestone clutter
+      expect(find.byKey(const Key('shell_top_utility_strip')), findsOneWidget);
+      expect(find.byKey(const Key('shell_theme_toggle_button')), findsOneWidget);
+      expect(find.text('Runtime Offline'), findsWidgets);
 
-      // Verify remaining planned milestone badge
       expect(find.text('M4'), findsNothing);
-      expect(find.text('M3'), findsOneWidget); // Studio only (Memory & Schedule active in M3)
+      expect(find.text('M3'), findsNothing);
+    });
+
+    testWidgets('header theme toggle flips resolved brightness cleanly', (tester) async {
+      setupDesktopViewport(tester);
+
+      final controller = DesktopSettingsController(
+        initialThemeMode: ThemeMode.dark,
+      );
+
+      await tester.pumpWidget(
+        ListenableBuilder(
+          listenable: controller,
+          builder: (context, _) {
+            return MaterialApp(
+              theme: CompanionTheme.light(),
+              darkTheme: CompanionTheme.dark(),
+              themeMode: controller.themeMode,
+              home: DesktopShell(controller: controller),
+            );
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(controller.themeMode, equals(ThemeMode.dark));
+      await tester.tap(find.byKey(const Key('shell_theme_toggle_button')));
+      await tester.pumpAndSettle();
+      expect(controller.themeMode, equals(ThemeMode.light));
+
+      await tester.tap(find.byKey(const Key('shell_theme_toggle_button')));
+      await tester.pumpAndSettle();
+      expect(controller.themeMode, equals(ThemeMode.dark));
     });
 
     testWidgets('navigates between destinations when clicking rail items', (tester) async {
@@ -723,6 +759,149 @@ void main() {
           settingsController.currentDestination,
           DesktopNavDestination.chat,
         );
+      },
+    );
+
+    testWidgets(
+      'rail collapse/expand animates smoothly frame-by-frame with zero overflow and deduplicates profile switcher',
+      (tester) async {
+        setupDesktopViewport(tester);
+
+        final client = CompanionClient(baseUrl: 'http://127.0.0.1:8000');
+        final chat = DesktopChatController(client: client);
+        final profileCtrl = DesktopProfileController(chat: chat);
+        profileCtrl.profiles = <Map<String, dynamic>>[
+          <String, dynamic>{
+            'id': 'prof-1',
+            'name': 'Chris',
+            'is_default': true,
+          },
+        ];
+        profileCtrl.activeProfileId = 'prof-1';
+        final settingsController = DesktopSettingsController();
+        addTearDown(() {
+          settingsController.dispose();
+          profileCtrl.dispose();
+          chat.dispose();
+          client.close();
+        });
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: CompanionTheme.dark(),
+            home: DesktopShell(
+              controller: settingsController,
+              chatController: chat,
+              profileController: profileCtrl,
+              enableSchedulePolling: false,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Top-left duplicate rail ProfileSelectorHeader is removed; top-right header chip owns switching.
+        expect(find.byType(ProfileSelectorHeader), findsNothing);
+        expect(find.byKey(const Key('shell_profile_chip')), findsOneWidget);
+
+        // Collapse frame-by-frame
+        await tester.tap(find.byTooltip('Collapse Navigation'));
+        for (int i = 0; i < 24; i++) {
+          await tester.pump(const Duration(milliseconds: 16));
+          expect(tester.takeException(), isNull);
+        }
+        await tester.pumpAndSettle();
+        expect(settingsController.isRailCollapsed, isTrue);
+
+        // Expand frame-by-frame (previously threw 0.0000x RenderFlex overflow mid-transition)
+        await tester.tap(find.byTooltip('Expand Navigation'));
+        for (int i = 0; i < 24; i++) {
+          await tester.pump(const Duration(milliseconds: 16));
+          expect(tester.takeException(), isNull);
+        }
+        await tester.pumpAndSettle();
+        expect(settingsController.isRailCollapsed, isFalse);
+
+        // Top-right profile chip opens switcher popup when profileController is attached.
+        await tester.tap(find.byKey(const Key('shell_profile_chip')));
+        await tester.pumpAndSettle();
+        expect(find.text('PROFILES'), findsOneWidget);
+        expect(find.text('Chris (Personal / Default)'), findsOneWidget);
+        expect(find.text('Create New Profile...'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'hovering nav rail items preserves vertical geometry without shifting sibling items',
+      (tester) async {
+        setupDesktopViewport(tester);
+
+        final settingsController = DesktopSettingsController();
+        addTearDown(settingsController.dispose);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: CompanionTheme.dark(),
+            home: DesktopShell(
+              controller: settingsController,
+              enableSchedulePolling: false,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final initialMemoryTop = tester.getTopLeft(find.text('Memory')).dy;
+        final initialSettingsTop = tester.getTopLeft(find.text('Settings')).dy;
+
+        final gesture = await tester.createGesture(
+          kind: PointerDeviceKind.mouse,
+        );
+        addTearDown(gesture.removePointer);
+        await gesture.addPointer(location: Offset.zero);
+        await tester.pump();
+        await gesture.moveTo(tester.getCenter(find.text('Schedule')));
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.pumpAndSettle();
+
+        expect(tester.getTopLeft(find.text('Memory')).dy, initialMemoryTop);
+        expect(tester.getTopLeft(find.text('Settings')).dy, initialSettingsTop);
+
+        await gesture.moveTo(tester.getCenter(find.text('Memory')));
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.pumpAndSettle();
+
+        expect(tester.getTopLeft(find.text('Schedule')).dy, isNotNull);
+        expect(tester.getTopLeft(find.text('Settings')).dy, initialSettingsTop);
+      },
+    );
+
+    testWidgets(
+      'DesktopShell mounts CompanionMicaScope and uses zero live BackdropFilter widgets across Chat and Settings',
+      (tester) async {
+        setupDesktopViewport(tester);
+
+        final settingsController = DesktopSettingsController();
+        addTearDown(settingsController.dispose);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: CompanionTheme.dark(),
+            home: DesktopShell(
+              controller: settingsController,
+              enableSchedulePolling: false,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(CompanionMicaScope), findsOneWidget);
+        expect(find.byType(CompanionMicaBackdrop), findsWidgets);
+        expect(find.byType(BackdropFilter), findsNothing);
+
+        await tester.tap(find.text('Settings'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(CompanionMicaScope), findsWidgets);
+        expect(find.byType(BackdropFilter), findsNothing);
       },
     );
   });

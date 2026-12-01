@@ -17,6 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 class _InMemoryDesktopClientSettings extends DesktopClientSettings {
   String _hostUrl = 'http://127.0.0.1:8000';
   String? _selectedModel;
+  AppearanceConfig _appearanceConfig = const AppearanceConfig();
 
   @override
   Future<String> readHostUrl({
@@ -35,6 +36,14 @@ class _InMemoryDesktopClientSettings extends DesktopClientSettings {
   @override
   Future<void> writeSelectedModel(String? modelId) async {
     _selectedModel = modelId;
+  }
+
+  @override
+  Future<AppearanceConfig> readAppearanceConfig() async => _appearanceConfig;
+
+  @override
+  Future<void> writeAppearanceConfig(AppearanceConfig config) async {
+    _appearanceConfig = config;
   }
 }
 
@@ -783,7 +792,7 @@ void main() {
     final moveSrc = File('${tempDir.path}${Platform.pathSeparator}move_me.gguf')
       ..writeAsBytesSync(const [4, 5, 6]);
 
-    final adapter = WindowsShellAdapter();
+    const adapter = WindowsShellAdapter();
     final copied = await adapter.stageFilesToInbox(
       sourcePaths: [copySrc.path],
       inboxDir: inbox.path,
@@ -1062,6 +1071,16 @@ class _FakeDesktopShellAdapter implements DesktopShellAdapter {
   Future<List<String>> pickExecutableFiles({
     String? title,
     bool allowMultiple = true,
+    String? initialDirectory,
+  }) async {
+    pickFilesCalls++;
+    return filesResult;
+  }
+
+  @override
+  Future<List<String>> pickImageFiles({
+    String? title,
+    bool allowMultiple = false,
     String? initialDirectory,
   }) async {
     pickFilesCalls++;

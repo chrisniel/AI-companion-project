@@ -56,7 +56,7 @@ class _SettingsRuntimeSectionState extends State<SettingsRuntimeSection> {
   CredentialStore get _credentialStore =>
       widget.credentialStore ?? WindowsDpapiCredentialStore();
   DesktopShellAdapter get _shell =>
-      widget.shellAdapter ?? WindowsShellAdapter();
+      widget.shellAdapter ?? const WindowsShellAdapter();
 
   List<ModelRegistryEntry>? _registryEntries;
   ModelStatusResponse? _modelStatus;

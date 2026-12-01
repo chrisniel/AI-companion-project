@@ -21,6 +21,12 @@ abstract class DesktopShellAdapter {
     String? initialDirectory,
   });
 
+  Future<List<String>> pickImageFiles({
+    String? title,
+    bool allowMultiple = false,
+    String? initialDirectory,
+  });
+
   Future<void> openFolder(
     String path, {
     bool createIfMissing = false,
@@ -35,6 +41,10 @@ abstract class DesktopShellAdapter {
 
 /// Zero-plugin Windows COM shell implementation over ai_companion/windows_shell.
 class WindowsShellAdapter implements DesktopShellAdapter {
+  const WindowsShellAdapter({this.bypassTestEnvGuard = false});
+
+  final bool bypassTestEnvGuard;
+
   static const MethodChannel _channel =
       MethodChannel('ai_companion/windows_shell');
 
@@ -43,7 +53,8 @@ class WindowsShellAdapter implements DesktopShellAdapter {
     String? title,
     String? initialDirectory,
   }) async {
-    if (!Platform.isWindows || Platform.environment.containsKey('FLUTTER_TEST')) {
+    if (!Platform.isWindows ||
+        (!bypassTestEnvGuard && Platform.environment.containsKey('FLUTTER_TEST'))) {
       return null;
     }
     try {
@@ -90,13 +101,28 @@ class WindowsShellAdapter implements DesktopShellAdapter {
     );
   }
 
+  @override
+  Future<List<String>> pickImageFiles({
+    String? title,
+    bool allowMultiple = false,
+    String? initialDirectory,
+  }) async {
+    return _pickFilesWithPreset(
+      title: title,
+      allowMultiple: allowMultiple,
+      initialDirectory: initialDirectory,
+      filterPreset: 'images',
+    );
+  }
+
   Future<List<String>> _pickFilesWithPreset({
     String? title,
     bool allowMultiple = true,
     String? initialDirectory,
     String? filterPreset,
   }) async {
-    if (!Platform.isWindows || Platform.environment.containsKey('FLUTTER_TEST')) {
+    if (!Platform.isWindows ||
+        (!bypassTestEnvGuard && Platform.environment.containsKey('FLUTTER_TEST'))) {
       return const [];
     }
     try {

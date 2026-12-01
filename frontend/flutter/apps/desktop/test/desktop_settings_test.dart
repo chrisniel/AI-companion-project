@@ -59,7 +59,10 @@ void main() {
       expect(controller.themeMode, equals(ThemeMode.light));
 
       // Change accent preset to Cobalt Indigo
-      await tester.tap(find.text('Cobalt Indigo'));
+      final cobaltFinder = find.text('Cobalt Indigo');
+      await tester.ensureVisible(cobaltFinder);
+      await tester.pumpAndSettle();
+      await tester.tap(cobaltFinder);
       await tester.pump();
       expect(controller.accentPreset, equals(AccentPreset.cobaltIndigo));
     });
