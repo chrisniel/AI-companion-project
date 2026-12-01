@@ -141,6 +141,14 @@ class _FakeExecutablePickerShellAdapter implements DesktopShellAdapter {
       const <String>[];
 
   @override
+  Future<List<String>> pickStudioMediaFiles({
+    String? title,
+    bool allowMultiple = false,
+    String? initialDirectory,
+  }) async =>
+      const <String>[];
+
+  @override
   Future<String?> pickFolder({String? title, String? initialDirectory}) async => null;
 
   @override

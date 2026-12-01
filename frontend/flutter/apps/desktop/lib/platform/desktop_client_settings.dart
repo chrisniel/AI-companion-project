@@ -2,8 +2,197 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:companion_design/companion_design.dart';
+import 'package:flutter/material.dart';
 
 import 'desktop_audio_adapter.dart';
+
+const int kMaxStudioMediaFileBytes = 20 * 1024 * 1024;
+const Set<String> _kAllowedStaticStudioImageExtensions = {
+  '.png',
+  '.jpg',
+  '.jpeg',
+  '.webp',
+  '.bmp',
+};
+const Set<String> _kAllowedStudioAvatarExtensions = {
+  ..._kAllowedStaticStudioImageExtensions,
+  '.gif',
+};
+
+/// Validates a local Studio custom image or animated GIF path, rejecting UNC,
+/// relative, bad-extension, missing, or oversized (`> 20 MiB`) paths.
+String? validateCustomStudioMediaPath(
+  String? rawPath, {
+  bool allowGif = true,
+}) {
+  if (rawPath == null) return null;
+  final path = rawPath.trim();
+  if (path.isEmpty) return null;
+  if (path.startsWith(r'\\') || path.startsWith('//')) {
+    return null;
+  }
+
+  final isWindowsAbs = RegExp(r'^[a-zA-Z]:[\\/]').hasMatch(path);
+  final isPosixAbs = path.startsWith('/') && !path.startsWith('//');
+  if (!isWindowsAbs && !isPosixAbs) {
+    return null;
+  }
+
+  final lower = path.toLowerCase();
+  final allowed =
+      allowGif ? _kAllowedStudioAvatarExtensions : _kAllowedStaticStudioImageExtensions;
+  if (!allowed.any(lower.endsWith)) {
+    return null;
+  }
+
+  final file = File(path);
+  if (!file.existsSync()) {
+    return null;
+  }
+
+  try {
+    final len = file.lengthSync();
+    if (len <= 0 || len > kMaxStudioMediaFileBytes) {
+      return null;
+    }
+  } catch (_) {
+    return null;
+  }
+
+  return path;
+}
+
+/// Builds a bounded 1400px [ImageProvider] for static avatars or a raw [FileImage]
+/// for `.gif` so animated GIF frames remain intact.
+ImageProvider<Object>? buildValidatedStudioAvatarProvider(String? rawPath) {
+  final validated = validateCustomStudioMediaPath(rawPath, allowGif: true);
+  if (validated == null) return null;
+  final file = File(validated);
+  if (validated.toLowerCase().endsWith('.gif')) {
+    return FileImage(file);
+  }
+  return ResizeImage(FileImage(file), width: 1400);
+}
+
+/// Builds a bounded 1920px [ImageProvider] for custom Studio backdrop photos.
+ImageProvider<Object>? buildValidatedStudioBackdropProvider(String? rawPath) {
+  final validated = validateCustomStudioMediaPath(rawPath, allowGif: false);
+  if (validated == null) return null;
+  return ResizeImage(FileImage(File(validated)), width: 1920);
+}
+
+/// Studio backdrop source mode persisted independently of app wallpaper.
+enum StudioBackdropMode {
+  preset('Preset'),
+  custom('Custom Photo'),
+  matchApp('Match App');
+
+  const StudioBackdropMode(this.label);
+
+  final String label;
+
+  static StudioBackdropMode fromString(String? value) {
+    return StudioBackdropMode.values.firstWhere(
+      (m) => m.name == value,
+      orElse: () => StudioBackdropMode.preset,
+    );
+  }
+}
+
+/// Local Studio appearance overrides persisted inside `client_settings.json`
+/// without altering backend schemas.
+@immutable
+class StudioMediaConfig {
+  final StudioBackdropMode backdropMode;
+  final String backdropPresetName;
+  final String? customBackdropPath;
+  final double backdropDim;
+  final Map<String, String> characterAvatarOverrides;
+  final Map<String, String> characterIconOverrides;
+
+  const StudioMediaConfig({
+    this.backdropMode = StudioBackdropMode.preset,
+    this.backdropPresetName = 'cozyStudio',
+    this.customBackdropPath,
+    this.backdropDim = 0.30,
+    this.characterAvatarOverrides = const <String, String>{},
+    this.characterIconOverrides = const <String, String>{},
+  });
+
+  factory StudioMediaConfig.fromJson(Map<String, dynamic>? json) {
+    if (json == null) return const StudioMediaConfig();
+    final dimNum = json['backdropDim'];
+    final parsedOverrides = _parseStringMap(json['characterAvatarOverrides']);
+    final parsedIconOverrides =
+        _parseStringMap(json['characterIconOverrides']);
+    final rawCustomBackdrop = json['customBackdropPath'] as String?;
+    return StudioMediaConfig(
+      backdropMode:
+          StudioBackdropMode.fromString(json['backdropMode'] as String?),
+      backdropPresetName:
+          (json['backdropPresetName'] as String?)?.trim().isNotEmpty == true
+              ? (json['backdropPresetName'] as String).trim()
+              : 'cozyStudio',
+      customBackdropPath: rawCustomBackdrop?.trim().isNotEmpty == true
+          ? rawCustomBackdrop!.trim()
+          : null,
+      backdropDim:
+          dimNum is num ? dimNum.toDouble().clamp(0.0, 0.75) : 0.30,
+      characterAvatarOverrides: Map<String, String>.unmodifiable(parsedOverrides),
+      characterIconOverrides:
+          Map<String, String>.unmodifiable(parsedIconOverrides),
+    );
+  }
+
+  static Map<String, String> _parseStringMap(dynamic raw) {
+    final out = <String, String>{};
+    if (raw is Map) {
+      raw.forEach((key, value) {
+        if (key is String &&
+            value is String &&
+            key.trim().isNotEmpty &&
+            value.trim().isNotEmpty) {
+          out[key] = value.trim();
+        }
+      });
+    }
+    return out;
+  }
+
+  Map<String, dynamic> toJson() => {
+        'backdropMode': backdropMode.name,
+        'backdropPresetName': backdropPresetName,
+        'customBackdropPath': customBackdropPath,
+        'backdropDim': backdropDim.clamp(0.0, 0.75),
+        'characterAvatarOverrides': characterAvatarOverrides,
+        'characterIconOverrides': characterIconOverrides,
+      };
+
+  StudioMediaConfig copyWith({
+    StudioBackdropMode? backdropMode,
+    String? backdropPresetName,
+    String? customBackdropPath,
+    bool clearCustomBackdropPath = false,
+    double? backdropDim,
+    Map<String, String>? characterAvatarOverrides,
+    Map<String, String>? characterIconOverrides,
+  }) {
+    return StudioMediaConfig(
+      backdropMode: backdropMode ?? this.backdropMode,
+      backdropPresetName: backdropPresetName ?? this.backdropPresetName,
+      customBackdropPath: clearCustomBackdropPath
+          ? null
+          : (customBackdropPath ?? this.customBackdropPath),
+      backdropDim: (backdropDim ?? this.backdropDim).clamp(0.0, 0.75),
+      characterAvatarOverrides: Map<String, String>.unmodifiable(
+        characterAvatarOverrides ?? this.characterAvatarOverrides,
+      ),
+      characterIconOverrides: Map<String, String>.unmodifiable(
+        characterIconOverrides ?? this.characterIconOverrides,
+      ),
+    );
+  }
+}
 
 /// Manages non-secret persistent desktop client settings on Windows.
 ///
@@ -327,6 +516,26 @@ class DesktopClientSettings {
   Future<void> writeAppearanceConfig(AppearanceConfig config) async {
     await _updateJson((data) {
       data['appearance'] = config.toJson();
+    });
+  }
+
+  /// Reads independent Character Studio media & backdrop configuration.
+  Future<StudioMediaConfig> readStudioMediaConfig() async {
+    final data = await _readJsonMap();
+    final raw = data['studioMedia'];
+    if (raw is Map<String, dynamic>) {
+      return StudioMediaConfig.fromJson(raw);
+    }
+    if (raw is Map) {
+      return StudioMediaConfig.fromJson(Map<String, dynamic>.from(raw));
+    }
+    return const StudioMediaConfig();
+  }
+
+  /// Persists independent Character Studio media & backdrop configuration.
+  Future<void> writeStudioMediaConfig(StudioMediaConfig config) async {
+    await _updateJson((data) {
+      data['studioMedia'] = config.toJson();
     });
   }
 

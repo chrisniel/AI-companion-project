@@ -11,6 +11,7 @@ void main() {
         customAccentColor: Color(0xFFE11D48),
         effectIntensity: EffectIntensity.enhanced,
         interfaceDensity: InterfaceDensity.compact,
+        textSize: TextSizePreset.xl,
         animationPreference: AnimationPreference.reduced,
         glassSettings: CompanionGlassSettings(
           preset: GlassPreset.custom,
@@ -157,6 +158,21 @@ void main() {
         ),
       );
       expect(darkAccentTheme.colorScheme.onPrimary, equals(Colors.white));
+    });
+
+    test('TextSizePreset exposes 5 presets anchored on Medium = 1.05x and safe JSON fallback', () {
+      expect(const AppearanceConfig().textSize, equals(TextSizePreset.medium));
+      expect(TextSizePreset.small.scaleFactor, equals(0.95));
+      expect(TextSizePreset.medium.scaleFactor, equals(1.05));
+      expect(TextSizePreset.large.scaleFactor, equals(1.18));
+      expect(TextSizePreset.xl.scaleFactor, equals(1.32));
+      expect(TextSizePreset.xxl.scaleFactor, equals(1.46));
+      expect(TextSizePreset.fromString(null), equals(TextSizePreset.medium));
+      expect(TextSizePreset.fromString('invalid'), equals(TextSizePreset.medium));
+      expect(
+        AppearanceConfig.fromJson(const {'themeMode': 'dark'}).textSize,
+        equals(TextSizePreset.medium),
+      );
     });
   });
 }

@@ -240,8 +240,12 @@ class _SettingsAppearanceSectionState extends State<SettingsAppearanceSection> {
         _buildAnimationsSection(context, ext, ctrl, cfg, accent),
         const SizedBox(height: CompanionSpacing.lg),
 
-        // 8. Interface Density
+        // 8. Interface Density & Text Size
         _buildDensitySection(context, ext, ctrl, cfg, accent),
+        const SizedBox(height: CompanionSpacing.lg),
+
+        // 9. Preset-Only Text Size Selector
+        _buildTextSizeSection(context, ext, ctrl, cfg, accent),
       ],
     );
   }
@@ -1489,6 +1493,69 @@ class _SettingsAppearanceSectionState extends State<SettingsAppearanceSection> {
       ),
     );
   }
+
+  Widget _buildTextSizeSection(
+    BuildContext context,
+    CompanionThemeExtension? ext,
+    DesktopSettingsController ctrl,
+    AppearanceConfig cfg,
+    Color accent,
+  ) {
+    return CompanionCard(
+      variant: CompanionCardVariant.raised,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(LucideIcons.type, size: 16, color: accent),
+              const SizedBox(width: CompanionSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Text Size',
+                      style: CompanionTypography.titleSmall.copyWith(
+                        color: ext?.textPrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      'Choose a comfortable reading preset across all workspaces (Ctrl+Plus / Ctrl+Minus / Ctrl+0).',
+                      style: CompanionTypography.caption.copyWith(
+                        color: ext?.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              CompanionBadge(
+                label: cfg.textSize.label,
+                variant: CompanionBadgeVariant.accent,
+                size: CompanionBadgeSize.sm,
+              ),
+            ],
+          ),
+          const SizedBox(height: CompanionSpacing.md),
+          Wrap(
+            spacing: CompanionSpacing.sm,
+            runSpacing: CompanionSpacing.sm,
+            children: TextSizePreset.values.map((preset) {
+              final selected = cfg.textSize == preset;
+              return NeumorphicButton(
+                key: Key('text_size_preset_${preset.name}'),
+                size: NeumorphicButtonSize.sm,
+                selected: selected,
+                onPressed: () => ctrl.setTextSizePreset(preset),
+                child: Text(preset.label),
+              );
+            }).toList(),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _SelectionTile extends StatefulWidget {
@@ -1522,43 +1589,47 @@ class _SelectionTileState extends State<_SelectionTile> {
             ? widget.accent.withValues(alpha: 0.40)
             : (ext?.borderSubtle ?? CompanionColors.lightBorderSubtle));
 
-    return FocusableActionDetector(
-      mouseCursor: SystemMouseCursors.click,
-      onShowHoverHighlight: (v) {
-        if (_hovered != v) setState(() => _hovered = v);
-      },
-      onShowFocusHighlight: (v) {
-        if (_focused != v) setState(() => _focused = v);
-      },
-      shortcuts: const {
-        SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
-        SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
-      },
-      actions: {
-        ActivateIntent: CallbackAction<ActivateIntent>(
-          onInvoke: (_) {
-            widget.onTap();
-            return null;
-          },
-        ),
-      },
-      child: GestureDetector(
-        onTap: widget.onTap,
-        behavior: HitTestBehavior.opaque,
-        child: NeumorphicSurface(
-          surfaceType: widget.selected
-              ? NeumorphicSurfaceType.raised
-              : NeumorphicSurfaceType.flat,
-          outerShadows: widget.selected
-              ? (isDark
-                  ? CompanionShadows.darkNavEmbossed
-                  : CompanionShadows.lightNavEmbossed)
-              : const [],
-          borderColor: borderColor,
-          borderWidth: (widget.selected || _focused) ? 1.5 : 1.0,
-          borderRadius: CompanionRadius.borderMd,
-          padding: const EdgeInsets.all(CompanionSpacing.md),
-          child: widget.child,
+    return Semantics(
+      button: true,
+      selected: widget.selected,
+      child: FocusableActionDetector(
+        mouseCursor: SystemMouseCursors.click,
+        onShowHoverHighlight: (v) {
+          if (_hovered != v) setState(() => _hovered = v);
+        },
+        onShowFocusHighlight: (v) {
+          if (_focused != v) setState(() => _focused = v);
+        },
+        shortcuts: const {
+          SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
+          SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
+        },
+        actions: {
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (_) {
+              widget.onTap();
+              return null;
+            },
+          ),
+        },
+        child: GestureDetector(
+          onTap: widget.onTap,
+          behavior: HitTestBehavior.opaque,
+          child: NeumorphicSurface(
+            surfaceType: widget.selected
+                ? NeumorphicSurfaceType.raised
+                : NeumorphicSurfaceType.flat,
+            outerShadows: widget.selected
+                ? (isDark
+                    ? CompanionShadows.darkNavEmbossed
+                    : CompanionShadows.lightNavEmbossed)
+                : const [],
+            borderColor: borderColor,
+            borderWidth: (widget.selected || _focused) ? 1.5 : 1.0,
+            borderRadius: CompanionRadius.borderMd,
+            padding: const EdgeInsets.all(CompanionSpacing.md),
+            child: widget.child,
+          ),
         ),
       ),
     );

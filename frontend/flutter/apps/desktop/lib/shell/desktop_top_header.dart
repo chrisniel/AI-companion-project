@@ -80,10 +80,12 @@ class DesktopTopHeader extends StatelessWidget {
             bottom: BorderSide(color: borderColor, width: 1.0),
           ),
         ),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final totalWidth = constraints.maxWidth;
-            final showBrandSubtitle = totalWidth >= 900;
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.15,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final totalWidth = constraints.maxWidth;
+              final showBrandSubtitle = totalWidth >= 900;
 
             return Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -295,6 +297,7 @@ class DesktopTopHeader extends StatelessWidget {
               ],
             );
           },
+        ),
         ),
       ),
     );

@@ -70,6 +70,11 @@ ImageProvider<Object>? buildValidatedWallpaperImageProvider(String? rawPath) {
 
 /// Navigation destinations available within the desktop navigation rail.
 enum DesktopNavDestination {
+  home(
+    label: 'Home',
+    icon: LucideIcons.home,
+    activeIcon: LucideIcons.home,
+  ),
   chat(
     label: 'Chat',
     icon: LucideIcons.messageSquare,
@@ -116,7 +121,7 @@ class DesktopSettingsController extends ChangeNotifier {
     AppearanceConfig? initialAppearanceConfig,
     DesktopClientSettings? clientSettings,
     bool initialRailCollapsed = false,
-    DesktopNavDestination initialDestination = DesktopNavDestination.chat,
+    DesktopNavDestination initialDestination = DesktopNavDestination.home,
     SettingsSectionId initialSettingsSection = SettingsSectionId.appearance,
     bool initialScrollToDiagnostics = false,
     StorageDiagnosticReader? diagnosticReader,
@@ -161,6 +166,7 @@ class DesktopSettingsController extends ChangeNotifier {
   Color? get customAccentColor => _appearanceConfig.customAccentColor;
   EffectIntensity get effectIntensity => _appearanceConfig.effectIntensity;
   InterfaceDensity get interfaceDensity => _appearanceConfig.interfaceDensity;
+  TextSizePreset get textSize => _appearanceConfig.textSize;
   AnimationPreference get animationPreference =>
       _appearanceConfig.animationPreference;
   CompanionGlassSettings get glassSettings => _appearanceConfig.glassSettings;
@@ -302,6 +308,21 @@ class DesktopSettingsController extends ChangeNotifier {
 
   void setInterfaceDensity(InterfaceDensity density) {
     _updateAppearance(_appearanceConfig.copyWith(interfaceDensity: density));
+  }
+
+  void setTextSizePreset(TextSizePreset preset) {
+    _updateAppearance(_appearanceConfig.copyWith(textSize: preset));
+  }
+
+  void stepTextSize(int delta) {
+    const values = TextSizePreset.values;
+    final nextIdx =
+        (_appearanceConfig.textSize.index + delta).clamp(0, values.length - 1);
+    setTextSizePreset(values[nextIdx]);
+  }
+
+  void resetTextSize() {
+    setTextSizePreset(TextSizePreset.medium);
   }
 
   void setAnimationPreference(AnimationPreference preference) {

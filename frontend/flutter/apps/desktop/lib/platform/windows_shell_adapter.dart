@@ -27,6 +27,12 @@ abstract class DesktopShellAdapter {
     String? initialDirectory,
   });
 
+  Future<List<String>> pickStudioMediaFiles({
+    String? title,
+    bool allowMultiple = false,
+    String? initialDirectory,
+  });
+
   Future<void> openFolder(
     String path, {
     bool createIfMissing = false,
@@ -112,6 +118,20 @@ class WindowsShellAdapter implements DesktopShellAdapter {
       allowMultiple: allowMultiple,
       initialDirectory: initialDirectory,
       filterPreset: 'images',
+    );
+  }
+
+  @override
+  Future<List<String>> pickStudioMediaFiles({
+    String? title,
+    bool allowMultiple = false,
+    String? initialDirectory,
+  }) async {
+    return _pickFilesWithPreset(
+      title: title,
+      allowMultiple: allowMultiple,
+      initialDirectory: initialDirectory,
+      filterPreset: 'studio_media',
     );
   }
 

@@ -14,6 +14,8 @@ import '../features/voice/desktop_voice_controller.dart';
 import '../features/voice/live_voice_stage_panel.dart';
 import '../features/voice/voice_shortcut_recorder.dart';
 import '../platform/desktop_client_settings.dart';
+import '../shell/companion_toast_overlay.dart';
+import '../shell/global_ask_pill.dart';
 
 class ChatScreen extends StatefulWidget {
   const ChatScreen({
@@ -25,7 +27,9 @@ class ChatScreen extends StatefulWidget {
     this.isActiveTab = true,
     this.onRegisterCloseHistoryDrawer,
     this.onRegisterToggleHistoryDrawer,
+    this.onRegisterFocusComposer,
     this.onNavigateToSettings,
+    this.companionIconProvider,
   });
 
   final DesktopChatController? controller;
@@ -35,7 +39,9 @@ class ChatScreen extends StatefulWidget {
   final bool isActiveTab;
   final void Function(bool Function()? closer)? onRegisterCloseHistoryDrawer;
   final void Function(VoidCallback? toggleDrawer)? onRegisterToggleHistoryDrawer;
+  final void Function(VoidCallback? focusComposer)? onRegisterFocusComposer;
   final VoidCallback? onNavigateToSettings;
+  final ImageProvider<Object>? companionIconProvider;
 
   @override
   State<ChatScreen> createState() => _ChatScreenState();
@@ -47,11 +53,8 @@ class _ChatScreenState extends State<ChatScreen> {
   late final FocusNode _focusNode;
   late final ScrollController _scrollController;
   DesktopChatController? _internalController;
-  DesktopClientSettings? _internalClientSettings;
-  DesktopClientSettings get _effectiveClientSettings =>
-      widget.clientSettings ?? (_internalClientSettings ??= DesktopClientSettings());
 
-  double _zoomLevel = 1.0;
+  bool _showScrollToBottom = false;
   bool _canSend = false;
   bool _isHistoryOpen = false;
   bool _isSubmitting = false;
@@ -62,10 +65,19 @@ class _ChatScreenState extends State<ChatScreen> {
   bool _userExplicitlySent = false;
   bool _wasGenerating = false;
   bool _pttHolding = false;
+  double _chatZoomLevel = 1.0;
+  int _lastChatWheelMs = 0;
   final Set<String> _expandedSourcesMessageIds = <String>{};
   final Set<String> _resolvingConfirmationIds = <String>{};
 
   DesktopChatController get _effectiveController => widget.controller ?? _internalController!;
+
+  void _focusComposer() {
+    if (!mounted) return;
+    if (_focusNode.canRequestFocus) {
+      _focusNode.requestFocus();
+    }
+  }
 
   void _toggleHistoryDrawer() {
     setState(() {
@@ -119,22 +131,6 @@ class _ChatScreenState extends State<ChatScreen> {
         _toggleHistoryDrawer();
         return true;
       }
-      if (event.logicalKey == LogicalKeyboardKey.equal ||
-          event.logicalKey == LogicalKeyboardKey.add ||
-          event.logicalKey == LogicalKeyboardKey.numpadAdd) {
-        _updateZoom(_zoomLevel + 0.1);
-        return true;
-      }
-      if (event.logicalKey == LogicalKeyboardKey.minus ||
-          event.logicalKey == LogicalKeyboardKey.numpadSubtract) {
-        _updateZoom(_zoomLevel - 0.1);
-        return true;
-      }
-      if (event.logicalKey == LogicalKeyboardKey.digit0 ||
-          event.logicalKey == LogicalKeyboardKey.numpad0) {
-        _updateZoom(1.0);
-        return true;
-      }
     }
 
     final voiceCtrl = widget.voiceController;
@@ -186,7 +182,6 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   void initState() {
     super.initState();
-    _loadZoomLevel();
     if (widget.controller == null) {
       _internalController = DesktopChatController(
         client: CompanionClient(
@@ -207,7 +202,20 @@ class _ChatScreenState extends State<ChatScreen> {
     _wasGenerating = _effectiveController.isGenerating;
     widget.onRegisterCloseHistoryDrawer?.call(_closeHistoryDrawerIfOpen);
     widget.onRegisterToggleHistoryDrawer?.call(_toggleHistoryDrawer);
+    widget.onRegisterFocusComposer?.call(_focusComposer);
     HardwareKeyboard.instance.addHandler(_handleChatHardwareKey);
+
+    final settings = widget.clientSettings;
+    if (settings != null) {
+      unawaited(() async {
+        final saved = await settings.readChatZoomLevel();
+        if (!mounted) return;
+        final normalized = saved.clamp(0.85, 1.50).toDouble();
+        if ((normalized - _chatZoomLevel).abs() > 0.001) {
+          setState(() => _chatZoomLevel = normalized);
+        }
+      }());
+    }
 
     // Initialize current conversation state if already selected
     final activeId = _effectiveController.activeConversation?.id;
@@ -227,37 +235,6 @@ class _ChatScreenState extends State<ChatScreen> {
       }
       _checkAndRestoreScroll();
     });
-  }
-
-  Future<void> _loadZoomLevel() async {
-    final zoom = await _effectiveClientSettings.readChatZoomLevel();
-    if (mounted) {
-      setState(() {
-        _zoomLevel = zoom;
-      });
-    }
-  }
-
-  void _updateZoom(double newZoom) {
-    final clamped = double.parse((newZoom.clamp(0.8, 1.6)).toStringAsFixed(2));
-    if (clamped == _zoomLevel) return;
-    setState(() {
-      _zoomLevel = clamped;
-    });
-    _effectiveClientSettings.writeChatZoomLevel(clamped);
-  }
-
-  void _handlePointerSignal(PointerSignalEvent event) {
-    if (event is PointerScrollEvent) {
-      final isControl = HardwareKeyboard.instance.isControlPressed;
-      if (isControl) {
-        if (event.scrollDelta.dy < 0) {
-          _updateZoom(_zoomLevel + 0.1);
-        } else if (event.scrollDelta.dy > 0) {
-          _updateZoom(_zoomLevel - 0.1);
-        }
-      }
-    }
   }
 
   @override
@@ -282,6 +259,10 @@ class _ChatScreenState extends State<ChatScreen> {
     if (oldWidget.onRegisterToggleHistoryDrawer != widget.onRegisterToggleHistoryDrawer) {
       oldWidget.onRegisterToggleHistoryDrawer?.call(null);
       widget.onRegisterToggleHistoryDrawer?.call(_toggleHistoryDrawer);
+    }
+    if (oldWidget.onRegisterFocusComposer != widget.onRegisterFocusComposer) {
+      oldWidget.onRegisterFocusComposer?.call(null);
+      widget.onRegisterFocusComposer?.call(_focusComposer);
     }
     if (oldWidget.controller != widget.controller) {
       oldWidget.controller?.removeListener(_onChatControllerChanged);
@@ -359,8 +340,13 @@ class _ChatScreenState extends State<ChatScreen> {
     if (_scrollController.hasClients && _currentConversationId != null) {
       _effectiveController.setScrollOffset(_currentConversationId!, _scrollController.offset);
     }
-    if (!_isNearBottom) {
+    final nearBottom = _isNearBottom;
+    if (!nearBottom) {
       _userExplicitlySent = false;
+    }
+    final shouldShow = !nearBottom && _effectiveController.messages.isNotEmpty;
+    if (shouldShow != _showScrollToBottom && mounted) {
+      setState(() => _showScrollToBottom = shouldShow);
     }
   }
 
@@ -494,6 +480,7 @@ class _ChatScreenState extends State<ChatScreen> {
   void dispose() {
     widget.onRegisterCloseHistoryDrawer?.call(null);
     widget.onRegisterToggleHistoryDrawer?.call(null);
+    widget.onRegisterFocusComposer?.call(null);
     HardwareKeyboard.instance.removeHandler(_handleChatHardwareKey);
     _textController.removeListener(_onTextChanged);
     _scrollController.removeListener(_onScroll);
@@ -636,24 +623,26 @@ class _ChatScreenState extends State<ChatScreen> {
                             : _buildMessageList(context, chatCtrl, ext, isDark),
                       ),
 
-                      if (chatCtrl.errorMessage != null && !chatCtrl.isGenerating) ...[
-                        const SizedBox(height: CompanionSpacing.sm),
-                        _buildErrorBanner(context, chatCtrl.errorMessage!, ext),
+                      if (CompanionToastScope.maybeOf(context) == null) ...[
+                        if (chatCtrl.errorMessage != null && !chatCtrl.isGenerating) ...[
+                          const SizedBox(height: CompanionSpacing.sm),
+                          _buildErrorBanner(context, chatCtrl.errorMessage!, ext),
+                        ],
+                        if (widget.voiceController != null)
+                          ListenableBuilder(
+                            listenable: widget.voiceController!,
+                            builder: (context, _) {
+                              final vc = widget.voiceController!;
+                              if (vc.isLiveVoiceActive || vc.errorMessage == null) {
+                                return const SizedBox.shrink();
+                              }
+                              return Padding(
+                                padding: const EdgeInsets.only(top: CompanionSpacing.sm),
+                                child: _buildVoiceErrorBanner(context, vc, ext),
+                              );
+                            },
+                          ),
                       ],
-                      if (widget.voiceController != null)
-                        ListenableBuilder(
-                          listenable: widget.voiceController!,
-                          builder: (context, _) {
-                            final vc = widget.voiceController!;
-                            if (vc.isLiveVoiceActive || vc.errorMessage == null) {
-                              return const SizedBox.shrink();
-                            }
-                            return Padding(
-                              padding: const EdgeInsets.only(top: CompanionSpacing.sm),
-                              child: _buildVoiceErrorBanner(context, vc, ext),
-                            );
-                          },
-                        ),
 
                       const SizedBox(height: CompanionSpacing.lg),
 
@@ -694,7 +683,6 @@ class _ChatScreenState extends State<ChatScreen> {
     CompanionThemeExtension? ext,
     bool isDark,
   ) {
-    final statusColor = _statusColor(chatCtrl.connectionStatus, ext);
     final badgeColor = _modelBadgeColor(chatCtrl.modelStateCategory, ext);
     final badgeIcon = _modelBadgeIcon(chatCtrl.modelStateCategory);
     final thisConvName = chatCtrl.getConversationCharacterName(chatCtrl.activeConversation);
@@ -825,41 +813,6 @@ class _ChatScreenState extends State<ChatScreen> {
           ],
         ];
 
-        final Widget connectionPill = Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: CompanionSpacing.md,
-            vertical: CompanionSpacing.xs,
-          ),
-          decoration: BoxDecoration(
-            color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.04),
-            borderRadius: CompanionRadius.borderFull,
-            border: Border.all(
-              color: ext?.borderSubtle ?? Colors.transparent,
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 8,
-                height: 8,
-                decoration: BoxDecoration(
-                  color: statusColor,
-                  shape: BoxShape.circle,
-                ),
-              ),
-              const SizedBox(width: CompanionSpacing.sm),
-              Text(
-                chatCtrl.connectionStatusLabel,
-                style: CompanionTypography.caption.copyWith(
-                  color: ext?.textSecondary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-        );
-
         return Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -881,16 +834,18 @@ class _ChatScreenState extends State<ChatScreen> {
                   ),
                   const SizedBox(width: CompanionSpacing.sm),
                   NeumorphicButton(
+                    key: const Key('chat_history_button'),
                     size: NeumorphicButtonSize.sm,
-                    icon: const Icon(Icons.history_rounded, size: 16),
+                    icon: const Icon(LucideIcons.history, size: 16),
                     tooltip: 'Conversation History (Ctrl+H)',
                     onPressed: _toggleHistoryDrawer,
                   ),
                   const SizedBox(width: CompanionSpacing.xs),
                   NeumorphicButton(
+                    key: const Key('chat_new_conversation_button'),
                     size: NeumorphicButtonSize.sm,
-                    icon: const Icon(Icons.add_rounded, size: 16),
-                    tooltip: 'New Conversation',
+                    icon: const Icon(LucideIcons.plus, size: 16),
+                    tooltip: 'New Conversation (Ctrl+N)',
                     onPressed: () => chatCtrl.createNewConversation(),
                   ),
                   if (chatCtrl.activeConversation != null) ...compactionControls,
@@ -1082,48 +1037,6 @@ class _ChatScreenState extends State<ChatScreen> {
           ),
           const SizedBox(width: CompanionSpacing.sm),
         ],
-        if ((_zoomLevel - 1.0).abs() > 0.01) ...[
-          Tooltip(
-            message: 'Conversation zoom level (${(_zoomLevel * 100).round()}%). Click or Ctrl+0 to reset.',
-            child: InkWell(
-              borderRadius: CompanionRadius.borderSm,
-              onTap: () => _updateZoom(1.0),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: CompanionSpacing.sm,
-                  vertical: CompanionSpacing.xs,
-                ),
-                decoration: BoxDecoration(
-                  color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.04),
-                  borderRadius: CompanionRadius.borderSm,
-                  border: Border.all(
-                    color: ext?.borderSubtle ?? Colors.transparent,
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.zoom_in_rounded,
-                      size: 12,
-                      color: ext?.textSecondary,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      '${(_zoomLevel * 100).round()}%',
-                      style: CompanionTypography.caption.copyWith(
-                        color: ext?.textSecondary,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 11,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: CompanionSpacing.sm),
-        ],
         if (widget.voiceController != null) ...[
           ListenableBuilder(
             listenable: widget.voiceController!,
@@ -1214,7 +1127,6 @@ class _ChatScreenState extends State<ChatScreen> {
           ),
           const SizedBox(width: CompanionSpacing.sm),
         ],
-        connectionPill,
           ],
         );
       },
@@ -1318,21 +1230,6 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
-  Color _statusColor(RuntimeConnectionStatus status, CompanionThemeExtension? ext) {
-    switch (status) {
-      case RuntimeConnectionStatus.connected:
-        return ext?.success ?? CompanionColors.success;
-      case RuntimeConnectionStatus.connecting:
-      case RuntimeConnectionStatus.reconnecting:
-        return ext?.warning ?? CompanionColors.warning;
-      case RuntimeConnectionStatus.unauthorized:
-      case RuntimeConnectionStatus.error:
-        return ext?.danger ?? CompanionColors.danger;
-      case RuntimeConnectionStatus.unconnected:
-        return ext?.textMuted ?? CompanionColors.lightTextMuted;
-    }
-  }
-
   Widget _buildWelcomeStage(
     BuildContext context,
     CompanionThemeExtension? ext,
@@ -1361,7 +1258,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
-                  Icons.chat_bubble_outline_rounded,
+                  LucideIcons.messageSquare,
                   size: 28,
                   color: ext?.accent ?? CompanionColors.lightAccent,
                 ),
@@ -1376,12 +1273,36 @@ class _ChatScreenState extends State<ChatScreen> {
               ),
               const SizedBox(height: CompanionSpacing.sm),
               Text(
-                'Start a conversation with the local runtime below. '
-                'Messages will stream live tokens and persist automatically.',
+                'Start a conversation with ${resolveSafeCompanionDisplayName(thisConvName)} below. '
+                'Responses stream locally and stay saved to this conversation.',
                 style: CompanionTypography.bodyMedium.copyWith(
                   color: ext?.textSecondary,
                 ),
                 textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: CompanionSpacing.md),
+              Wrap(
+                spacing: CompanionSpacing.sm,
+                runSpacing: CompanionSpacing.sm,
+                alignment: WrapAlignment.center,
+                children: [
+                  for (final prompt in const [
+                    'Summarize my schedule for today',
+                    'What do you remember about me?',
+                    'Help me plan a focused work block',
+                  ])
+                    NeumorphicButton(
+                      size: NeumorphicButtonSize.sm,
+                      onPressed: () {
+                        _textController.text = prompt;
+                        _textController.selection = TextSelection.collapsed(
+                          offset: prompt.length,
+                        );
+                        _focusComposer();
+                      },
+                      child: Text(prompt),
+                    ),
+                ],
               ),
               const SizedBox(height: CompanionSpacing.md),
               Container(
@@ -1493,44 +1414,171 @@ class _ChatScreenState extends State<ChatScreen> {
   );
   }
 
+  void _stepChatZoom(double delta) {
+    final next = ((_chatZoomLevel + delta) * 100).roundToDouble() / 100.0;
+    final clamped = next.clamp(0.85, 1.50).toDouble();
+    if ((clamped - _chatZoomLevel).abs() < 0.001) return;
+    setState(() => _chatZoomLevel = clamped);
+    final settings = widget.clientSettings;
+    if (settings != null) {
+      unawaited(settings.writeChatZoomLevel(clamped));
+    }
+  }
+
+  void _resetChatZoom() {
+    if ((_chatZoomLevel - 1.0).abs() < 0.001) return;
+    setState(() => _chatZoomLevel = 1.0);
+    final settings = widget.clientSettings;
+    if (settings != null) {
+      unawaited(settings.writeChatZoomLevel(1.0));
+    }
+  }
+
+  void _handleMessageListPointerSignal(PointerSignalEvent event) {
+    if (event is! PointerScrollEvent || event.scrollDelta.dy == 0) return;
+    final hw = HardwareKeyboard.instance;
+    if (!hw.isControlPressed || hw.isAltPressed || hw.isMetaPressed) return;
+    final dy = event.scrollDelta.dy;
+    GestureBinding.instance.pointerSignalResolver.register(event, (_) {
+      final nowMs = DateTime.now().millisecondsSinceEpoch;
+      if (nowMs - _lastChatWheelMs < 70) return;
+      _lastChatWheelMs = nowMs;
+      _stepChatZoom(dy < 0 ? 0.10 : -0.10);
+    });
+  }
+
   Widget _buildMessageList(
     BuildContext context,
     DesktopChatController chatCtrl,
     CompanionThemeExtension? ext,
     bool isDark,
   ) {
-    return Listener(
-      onPointerSignal: _handlePointerSignal,
-      child: MediaQuery(
-        data: MediaQuery.of(context).copyWith(
-          textScaler: TextScaler.linear(_zoomLevel),
-        ),
-        child: SoftGlassPanel(
-          padding: const EdgeInsets.symmetric(
-            horizontal: CompanionSpacing.lg,
-            vertical: CompanionSpacing.md,
+    final baseScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final transcriptScale = (baseScale * _chatZoomLevel).clamp(0.75, 2.25);
+    final isChatZoomed = (_chatZoomLevel - 1.0).abs() >= 0.01;
+
+    return SoftGlassPanel(
+      padding: const EdgeInsets.symmetric(
+        horizontal: CompanionSpacing.lg,
+        vertical: CompanionSpacing.md,
+      ),
+      child: Stack(
+        children: [
+          MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(transcriptScale),
+            ),
+            child: ListView.builder(
+              controller: _scrollController,
+              itemCount: chatCtrl.messages.length,
+              itemBuilder: (context, index) {
+                final msg = chatCtrl.messages[index];
+                final isUser = msg.sender == 'user';
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: CompanionSpacing.sm),
+                  child: Align(
+                    alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 680),
+                      child: isUser
+                          ? _buildUserBubble(context, msg, ext)
+                          : _buildAssistantBubble(context, msg, ext, isDark),
+                    ),
+                  ),
+                );
+              },
+            ),
           ),
-          child: ListView.builder(
-            controller: _scrollController,
-            itemCount: chatCtrl.messages.length,
-            itemBuilder: (context, index) {
-              final msg = chatCtrl.messages[index];
-              final isUser = msg.sender == 'user';
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: CompanionSpacing.sm),
-                child: Align(
-                  alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 680),
-                    child: isUser
-                        ? _buildUserBubble(context, msg, ext)
-                        : _buildAssistantBubble(context, msg, ext, isDark),
+          // Mounted after ListView.builder inside the Stack so RenderStack hit-testing
+          // visits this translucent Listener first and wins PointerSignalResolver on Ctrl+Wheel
+          // before Scrollable claims the wheel event.
+          Positioned.fill(
+            child: Listener(
+              key: const Key('chat_message_zoom_listener'),
+              behavior: HitTestBehavior.translucent,
+              onPointerSignal: _handleMessageListPointerSignal,
+            ),
+          ),
+          if (isChatZoomed)
+            Positioned(
+              top: CompanionSpacing.xs,
+              right: CompanionSpacing.xs,
+              child: SoftGlassPanel(
+                elevated: true,
+                borderRadius: CompanionRadius.borderFull,
+                padding: EdgeInsets.zero,
+                child: Tooltip(
+                  message: 'Reset conversation text zoom (Ctrl+Wheel)',
+                  child: TextButton.icon(
+                    key: const Key('chat_zoom_reset_pill'),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    icon: Icon(
+                      LucideIcons.search,
+                      size: 13,
+                      color: ext?.accent ?? CompanionColors.lightAccent,
+                    ),
+                    label: Text(
+                      '${(_chatZoomLevel * 100).round()}% · Reset',
+                      style: CompanionTypography.caption.copyWith(
+                        color: ext?.textPrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    onPressed: _resetChatZoom,
                   ),
                 ),
-              );
-            },
-          ),
-        ),
+              ),
+            ),
+          if (_showScrollToBottom && chatCtrl.messages.isNotEmpty)
+            Positioned(
+              bottom: CompanionSpacing.sm,
+              left: 0,
+              right: 0,
+              child: Center(
+                child: SoftGlassPanel(
+                  elevated: true,
+                  borderRadius: CompanionRadius.borderFull,
+                  padding: EdgeInsets.zero,
+                  child: TextButton.icon(
+                    key: const Key('chat_scroll_to_bottom_button'),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    icon: Icon(
+                      LucideIcons.chevronDown,
+                      size: 15,
+                      color: ext?.accent ?? CompanionColors.lightAccent,
+                    ),
+                    label: Text(
+                      'Scroll to bottom',
+                      style: CompanionTypography.caption.copyWith(
+                        color: ext?.textPrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    onPressed: () {
+                      _scrollToBottom();
+                      if (mounted && _showScrollToBottom) {
+                        setState(() => _showScrollToBottom = false);
+                      }
+                    },
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -1575,7 +1623,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   borderRadius: BorderRadius.circular(CompanionRadius.sm),
                 ),
                 child: Icon(
-                  isImage ? Icons.image_outlined : Icons.insert_drive_file_outlined,
+                  isImage ? LucideIcons.image : LucideIcons.fileText,
                   size: 18,
                   color: ext?.accent ?? CompanionColors.lightAccent,
                 ),
@@ -1618,7 +1666,7 @@ class _ChatScreenState extends State<ChatScreen> {
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: Text(
-                            'Preview unavailable (Planned M2)',
+                            'Preview unavailable',
                             style: CompanionTypography.caption.copyWith(
                               fontSize: 9.5,
                               fontStyle: FontStyle.italic,
@@ -1648,10 +1696,10 @@ class _ChatScreenState extends State<ChatScreen> {
       tooltip: 'Bookmark to Memory',
       padding: EdgeInsets.zero,
       constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-      iconSize: 16,
+      iconSize: 15,
       icon: Icon(
-        Icons.bookmark_add_outlined,
-        size: 16,
+        LucideIcons.bookmarkPlus,
+        size: 15,
         color: ext?.textMuted ?? CompanionColors.lightTextMuted,
       ),
       onSelected: (value) async {
@@ -1709,20 +1757,15 @@ class _ChatScreenState extends State<ChatScreen> {
       ),
     );
     if (!canBookmark) return bubble;
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        bubble,
-        Positioned(
-          top: 2,
-          right: 4,
-          child: SizedBox(
-            width: 24,
-            height: 24,
-            child: _buildBookmarkMenu(context, msg, ext),
-          ),
-        ),
-      ],
+    return _HoverActionBubbleWrapper(
+      alignment: Alignment.topRight,
+      actionChild: _MessageQuickActions(
+        messageId: msg.id,
+        copyText: msg.content,
+        bookmarkChild: _buildBookmarkMenu(context, msg, ext),
+        ext: ext,
+      ),
+      child: bubble,
     );
   }
 
@@ -1737,8 +1780,14 @@ class _ChatScreenState extends State<ChatScreen> {
     final isFailed = msg.status == 'failed';
 
     final canBookmark = msg.status == 'completed' && msg.content.trim().isNotEmpty;
+    final companionName = _effectiveController.getConversationCharacterName(
+      _effectiveController.activeConversation,
+    );
+    final companionIcon = widget.companionIconProvider;
+    // Use lightweight raised surface inside scrolling threads (zero live blur
+    // or per-frame Mica blits on Vega 8).
     final bubble = NeumorphicSurface(
-            surfaceType: NeumorphicSurfaceType.glass,
+            surfaceType: NeumorphicSurfaceType.raised,
             borderRadius: CompanionRadius.borderLg,
             padding: const EdgeInsets.symmetric(
               horizontal: CompanionSpacing.lg,
@@ -1747,6 +1796,46 @@ class _ChatScreenState extends State<ChatScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (companionIcon != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: CompanionSpacing.xs),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 22,
+                          height: 22,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: ext?.borderSubtle ?? Colors.transparent,
+                            ),
+                          ),
+                          child: ClipOval(
+                            child: Image(
+                              image: companionIcon,
+                              width: 22,
+                              height: 22,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => Icon(
+                                LucideIcons.sparkles,
+                                size: 12,
+                                color: ext?.accent ?? CompanionColors.lightAccent,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          companionName,
+                          style: CompanionTypography.caption.copyWith(
+                            color: ext?.textSecondary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 if (msg.attachments.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(bottom: CompanionSpacing.sm),
@@ -1958,20 +2047,15 @@ class _ChatScreenState extends State<ChatScreen> {
         ),
         Expanded(
           child: canBookmark
-              ? Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    bubble,
-                    Positioned(
-                      top: 2,
-                      right: 4,
-                      child: SizedBox(
-                        width: 24,
-                        height: 24,
-                        child: _buildBookmarkMenu(context, msg, ext),
-                      ),
-                    ),
-                  ],
+              ? _HoverActionBubbleWrapper(
+                  alignment: Alignment.topRight,
+                  actionChild: _MessageQuickActions(
+                    messageId: msg.id,
+                    copyText: msg.content,
+                    bookmarkChild: _buildBookmarkMenu(context, msg, ext),
+                    ext: ext,
+                  ),
+                  child: bubble,
                 )
               : bubble,
         ),
@@ -2740,6 +2824,11 @@ class _ChatScreenState extends State<ChatScreen> {
         chatCtrl.isAwaitingAcceptance ||
         chatCtrl.isCreatingConversation ||
         _isSubmitting;
+    final activeConv = chatCtrl.activeConversation;
+    final rawCharName = activeConv != null
+        ? chatCtrl.getConversationCharacterName(activeConv)
+        : chatCtrl.getActiveProfileCharacterName();
+    final safeCharName = resolveSafeCompanionDisplayName(rawCharName);
 
     return NeumorphicSurface(
       surfaceType: NeumorphicSurfaceType.glassElevated,
@@ -2753,8 +2842,8 @@ class _ChatScreenState extends State<ChatScreen> {
             children: [
               const NeumorphicButton(
                 size: NeumorphicButtonSize.sm,
-                icon: Icon(Icons.attach_file_rounded),
-                tooltip: 'Attach images or files (Planned M2)',
+                icon: Icon(LucideIcons.paperclip),
+                tooltip: 'Attachments coming soon',
                 onPressed: null,
               ),
               const SizedBox(width: CompanionSpacing.sm),
@@ -2774,7 +2863,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     keyboardType: TextInputType.multiline,
                     textInputAction: TextInputAction.newline,
                     decoration: InputDecoration(
-                      hintText: 'Message AI Companion... (Shift+Enter for newline)',
+                      hintText: 'Message $safeCharName... (Shift+Enter for newline)',
                       hintStyle: CompanionTypography.bodyMedium.copyWith(
                         color: ext?.textMuted,
                       ),
@@ -2805,8 +2894,8 @@ class _ChatScreenState extends State<ChatScreen> {
                             )
                           : Icon(
                               dictating
-                                  ? Icons.stop_circle_rounded
-                                  : Icons.mic_none_rounded,
+                                  ? LucideIcons.circleStop
+                                  : LucideIcons.mic,
                               color: dictating
                                   ? (ext?.danger ?? CompanionColors.danger)
                                   : null,
@@ -2824,22 +2913,24 @@ class _ChatScreenState extends State<ChatScreen> {
                 const NeumorphicButton(
                   key: Key('chat_dictate_button'),
                   size: NeumorphicButtonSize.sm,
-                  icon: Icon(Icons.mic_none_rounded),
+                  icon: Icon(LucideIcons.mic),
                   tooltip: 'Dictation unavailable (voice controller disconnected)',
                   onPressed: null,
                 ),
               const SizedBox(width: CompanionSpacing.sm),
               if (isBusy)
                 NeumorphicButton(
+                  key: const Key('chat_stop_button'),
                   size: NeumorphicButtonSize.sm,
-                  icon: const Icon(Icons.stop_rounded, color: Colors.amber),
+                  icon: const Icon(LucideIcons.square, color: Colors.amber),
                   tooltip: 'Stop generation (Esc)',
                   onPressed: () => chatCtrl.cancelGeneration(),
                 )
               else
                 NeumorphicButton(
+                  key: const Key('chat_send_button'),
                   size: NeumorphicButtonSize.sm,
-                  icon: const Icon(Icons.send_rounded, size: 18),
+                  icon: const Icon(LucideIcons.send, size: 18),
                   tooltip: 'Send message (Enter)',
                   onPressed: (_canSend && chatCtrl.canSend) ? _handleSend : null,
                 ),
@@ -2949,6 +3040,144 @@ class _WeatherForecastScrollStripState
             child: Row(children: widget.children),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Hover and keyboard-focus reveal wrapper that keeps child actions mounted
+/// and hittable so Tab navigation, screen readers, and automated taps work
+/// cleanly without flicker.
+class _HoverActionBubbleWrapper extends StatefulWidget {
+  const _HoverActionBubbleWrapper({
+    required this.alignment,
+    required this.actionChild,
+    required this.child,
+  });
+
+  final Alignment alignment;
+  final Widget actionChild;
+  final Widget child;
+
+  @override
+  State<_HoverActionBubbleWrapper> createState() =>
+      _HoverActionBubbleWrapperState();
+}
+
+class _HoverActionBubbleWrapperState extends State<_HoverActionBubbleWrapper> {
+  bool _hovered = false;
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final visible = _hovered || _focused;
+    return MouseRegion(
+      onEnter: (_) {
+        if (!_hovered) setState(() => _hovered = true);
+      },
+      onExit: (_) {
+        if (_hovered) setState(() => _hovered = false);
+      },
+      child: Focus(
+        onFocusChange: (hasFocus) {
+          if (_focused != hasFocus) setState(() => _focused = hasFocus);
+        },
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            widget.child,
+            Positioned(
+              top: 4,
+              right: 6,
+              child: AnimatedOpacity(
+                opacity: visible ? 1.0 : 0.0,
+                duration: CompanionMotion.fast,
+                child: widget.actionChild,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MessageQuickActions extends StatefulWidget {
+  const _MessageQuickActions({
+    required this.messageId,
+    required this.copyText,
+    required this.bookmarkChild,
+    required this.ext,
+  });
+
+  final String messageId;
+  final String copyText;
+  final Widget bookmarkChild;
+  final CompanionThemeExtension? ext;
+
+  @override
+  State<_MessageQuickActions> createState() => _MessageQuickActionsState();
+}
+
+class _MessageQuickActionsState extends State<_MessageQuickActions> {
+  bool _copied = false;
+  Timer? _copiedResetTimer;
+
+  @override
+  void dispose() {
+    _copiedResetTimer?.cancel();
+    super.dispose();
+  }
+
+  void _handleCopy() {
+    unawaited(Clipboard.setData(ClipboardData(text: widget.copyText)));
+    if (!mounted) return;
+    setState(() => _copied = true);
+    _copiedResetTimer?.cancel();
+    _copiedResetTimer = Timer(const Duration(milliseconds: 1500), () {
+      if (mounted) setState(() => _copied = false);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ext = widget.ext;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: (ext?.surfaceElevated ?? const Color(0xFF0F172A))
+            .withValues(alpha: 0.85),
+        borderRadius: CompanionRadius.borderSm,
+        border: Border.all(
+          color: ext?.borderSubtle ?? Colors.grey.withValues(alpha: 0.2),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Tooltip(
+            message: _copied ? 'Copied' : 'Copy message',
+            child: InkWell(
+              key: Key('copy_message_${widget.messageId}'),
+              borderRadius: CompanionRadius.borderSm,
+              onTap: _handleCopy,
+              child: Padding(
+                padding: const EdgeInsets.all(4),
+                child: Icon(
+                  _copied ? LucideIcons.check : LucideIcons.copy,
+                  size: 13,
+                  color: _copied
+                      ? (ext?.success ?? CompanionColors.success)
+                      : (ext?.textMuted ?? CompanionColors.lightTextMuted),
+                ),
+              ),
+            ),
+          ),
+          SizedBox(
+            width: 24,
+            height: 24,
+            child: widget.bookmarkChild,
+          ),
+        ],
       ),
     );
   }

@@ -87,6 +87,10 @@ class _LiveAppearancePreviewState extends State<LiveAppearancePreview> {
                     label: 'Overlay: ${bg.overlayOpacity}%',
                     size: CompanionBadgeSize.sm,
                   ),
+                  CompanionBadge(
+                    label: 'Text: ${config.textSize.label}',
+                    size: CompanionBadgeSize.sm,
+                  ),
                 ],
               );
 

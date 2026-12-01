@@ -41,12 +41,12 @@ For characters with configured multi-expression asset bundles, the desktop clien
 ## 4. Ambient Mood Glow & Accent Lighting
 
 ### 4.1 Subtle Halo / Edge Accents
-- The circular avatar frame features a soft 2px radial halo that subtly shifts hue to reflect the current emotion state:
+- The circular avatar frame and Character Studio Showcase Stage (`CharacterShowcaseStage` via `CharacterStagePresenter.resolveMoodHaloColor` / `resolveMoodHaloOpacity`) render a soft ambient radial halo that subtly shifts hue to reflect the current emotion state:
   - *Calm / Content:* Soft azure / cyan glow.
-  - *Excited / Engaged:* Warm amber / gold glow.
-  - *Reflective / Curious:* Deep indigo / violet glow.
-  - *Attentive / Alert:* Coral / emerald accent.
-- **Opacity Cap:** Glow opacity is capped at 25% to prevent visual distraction during extended reading or working sessions.
+  - *Excited / Engaged / Cheerful / Playful:* Warm amber / gold glow.
+  - *Reflective / Curious / Thoughtful:* Deep indigo / violet glow.
+  - *Attentive / Empathetic / Alert:* Emerald / coral accent.
+- **Opacity Cap & Low-Impact Yield:** Glow opacity is strictly capped at `<= 25%` (`0.08..0.25`) to prevent visual distraction during extended sessions and drops immediately to `0.0` whenever `lowImpactYield` is active.
 
 ### 4.2 Conversational State Ring
 - A thin concentric ring around the avatar communicates runtime operational state:

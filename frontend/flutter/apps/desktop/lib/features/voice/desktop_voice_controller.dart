@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:companion_api/companion_api.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../platform/companion_error_formatter.dart';
 import '../../platform/desktop_audio_adapter.dart';
 import '../../platform/desktop_client_settings.dart';
 
@@ -209,7 +210,7 @@ class DesktopVoiceController extends ChangeNotifier {
       _voiceSettings = results[2] as VoiceSettingsOut;
     } catch (e) {
       if (!_isDisposed) {
-        _errorMessage = e.toString();
+        _errorMessage = formatCompanionError(e);
       }
     } finally {
       if (!_isDisposed) {
@@ -244,7 +245,7 @@ class DesktopVoiceController extends ChangeNotifier {
       }
     } catch (e) {
       if (!_isDisposed) {
-        _errorMessage = e.toString();
+        _errorMessage = formatCompanionError(e);
       }
     } finally {
       if (!_isDisposed) {
@@ -288,7 +289,7 @@ class DesktopVoiceController extends ChangeNotifier {
       );
     } catch (e) {
       _isTestingMic = false;
-      _errorMessage = 'Failed to open Windows microphone: $e';
+      _errorMessage = 'Failed to open Windows microphone: ${formatCompanionError(e)}';
       notifyListeners();
     }
   }
@@ -378,7 +379,7 @@ class DesktopVoiceController extends ChangeNotifier {
         );
         _errorMessage = null;
       } catch (e) {
-        _errorMessage = 'Failed to resume Windows microphone: $e';
+        _errorMessage = 'Failed to resume Windows microphone: ${formatCompanionError(e)}';
       }
     }
     if (!_isDisposed) notifyListeners();
@@ -415,7 +416,7 @@ class DesktopVoiceController extends ChangeNotifier {
       return true;
     } catch (e) {
       _phase = VoiceSessionPhase.errored;
-      _errorMessage = 'Failed to open Windows microphone: $e';
+      _errorMessage = 'Failed to open Windows microphone: ${formatCompanionError(e)}';
       notifyListeners();
       return false;
     }
@@ -456,7 +457,7 @@ class DesktopVoiceController extends ChangeNotifier {
     } catch (e) {
       if (!_isDisposed) {
         _phase = VoiceSessionPhase.idle;
-        _errorMessage = e.toString();
+        _errorMessage = formatCompanionError(e);
         notifyListeners();
       }
       return null;
@@ -605,7 +606,7 @@ class DesktopVoiceController extends ChangeNotifier {
     } catch (e) {
       if (!_isDisposed && gen == _playbackGeneration) {
         _speakingMessageId = null;
-        _errorMessage = e.toString();
+        _errorMessage = formatCompanionError(e);
         notifyListeners();
       }
     }
@@ -693,7 +694,7 @@ class DesktopVoiceController extends ChangeNotifier {
         _handleWsEvent,
         onError: (Object error) {
           if (_isDisposed) return;
-          _errorMessage = error.toString();
+          _errorMessage = formatCompanionError(error);
           notifyListeners();
         },
       );
@@ -722,7 +723,7 @@ class DesktopVoiceController extends ChangeNotifier {
       await _teardownLiveSessionOnly();
       if (!_isDisposed) {
         _phase = VoiceSessionPhase.idle;
-        _errorMessage = 'Failed to start Live Voice session: $e';
+        _errorMessage = 'Failed to start Live Voice session: ${formatCompanionError(e)}';
         notifyListeners();
       }
     }

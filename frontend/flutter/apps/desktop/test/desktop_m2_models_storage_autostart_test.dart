@@ -1088,6 +1088,16 @@ class _FakeDesktopShellAdapter implements DesktopShellAdapter {
   }
 
   @override
+  Future<List<String>> pickStudioMediaFiles({
+    String? title,
+    bool allowMultiple = false,
+    String? initialDirectory,
+  }) async {
+    pickFilesCalls++;
+    return filesResult;
+  }
+
+  @override
   Future<void> openFolder(String path, {bool createIfMissing = false}) async {}
 
   @override

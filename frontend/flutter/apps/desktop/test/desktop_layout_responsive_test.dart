@@ -4,7 +4,10 @@ import 'package:ai_companion_desktop/controllers/desktop_settings_controller.dar
 import 'package:ai_companion_desktop/diagnostics/windows_storage_diagnostic_reader.dart';
 import 'package:ai_companion_desktop/features/schedule/desktop_schedule_controller.dart';
 import 'package:ai_companion_desktop/platform/windows_toast_adapter.dart';
+import 'package:ai_companion_desktop/screens/chat_screen.dart';
+import 'package:ai_companion_desktop/screens/home_screen.dart';
 import 'package:ai_companion_desktop/screens/schedule_screen.dart';
+import 'package:ai_companion_desktop/shell/desktop_navigation_rail.dart';
 import 'package:ai_companion_desktop/shell/desktop_shell.dart';
 import 'package:companion_api/companion_api.dart';
 import 'package:companion_design/companion_design.dart';
@@ -63,34 +66,41 @@ void main() {
 
     testWidgets('Chat screen renders without overflow at default 1280x800 with expanded rail', (tester) async {
       setupViewport(tester, const Size(1280, 800));
-      final controller = DesktopSettingsController();
+      final controller = DesktopSettingsController(
+        initialDestination: DesktopNavDestination.chat,
+      );
 
       await tester.pumpWidget(createTestApp(controller: controller));
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
+      expect(find.byType(ChatScreen), findsOneWidget);
       expect(find.text('Chat'), findsWidgets);
-      expect(find.text('Conversational workspace'), findsOneWidget);
+      expect(find.byKey(const Key('chat_history_button')), findsOneWidget);
       expect(find.text('AI Companion Desktop'), findsOneWidget);
       expect(find.byType(TextField), findsOneWidget);
     });
 
     testWidgets('Chat screen renders without overflow at minimum 1024x640 with expanded rail', (tester) async {
       setupViewport(tester, const Size(1024, 640));
-      final controller = DesktopSettingsController();
+      final controller = DesktopSettingsController(
+        initialDestination: DesktopNavDestination.chat,
+      );
 
       await tester.pumpWidget(createTestApp(controller: controller));
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
+      expect(find.byType(ChatScreen), findsOneWidget);
       expect(find.text('Chat'), findsWidgets);
-      expect(find.text('Conversational workspace'), findsOneWidget);
       expect(find.byType(TextField), findsOneWidget);
     });
 
     testWidgets('Chat screen renders without overflow at minimum 1024x640 with collapsed rail', (tester) async {
       setupViewport(tester, const Size(1024, 640));
-      final controller = DesktopSettingsController();
+      final controller = DesktopSettingsController(
+        initialDestination: DesktopNavDestination.chat,
+      );
       controller.toggleRailCollapsed();
 
       await tester.pumpWidget(createTestApp(controller: controller));
@@ -98,8 +108,33 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(controller.isRailCollapsed, isTrue);
+      expect(find.byType(ChatScreen), findsOneWidget);
       expect(find.text('Chat'), findsWidgets);
       expect(find.byType(TextField), findsOneWidget);
+    });
+
+    testWidgets('Home dashboard renders cleanly at 1280x800 and 1024x640 with XXL text scale', (tester) async {
+      for (final size in const [Size(1280, 800), Size(1024, 640)]) {
+        setupViewport(tester, size);
+        final controller = DesktopSettingsController(
+          initialDestination: DesktopNavDestination.home,
+          initialAppearanceConfig: const AppearanceConfig(
+            textSize: TextSizePreset.xxl,
+          ),
+        );
+
+        await tester.pumpWidget(
+          createTestApp(
+            controller: controller,
+            textScaleFactor: TextSizePreset.xxl.scaleFactor,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.byType(HomeScreen), findsOneWidget);
+        expect(find.byKey(const Key('global_ask_pill')), findsOneWidget);
+      }
     });
 
     testWidgets('Settings appearance controls render cleanly at 1280x800 and 1024x640', (tester) async {
@@ -111,7 +146,12 @@ void main() {
         await tester.pumpAndSettle();
 
         // Switch to Settings
-        await tester.tap(find.text('Settings'));
+        await tester.tap(
+          find.descendant(
+            of: find.byType(DesktopNavigationRail),
+            matching: find.text('Settings'),
+          ),
+        );
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);

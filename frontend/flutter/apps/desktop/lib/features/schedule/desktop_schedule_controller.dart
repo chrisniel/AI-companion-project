@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:companion_api/companion_api.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../platform/companion_error_formatter.dart';
 import '../../platform/windows_toast_adapter.dart';
 
 enum ScheduleSection { tasks, reminders, alarms, routines, notifications }
@@ -1238,12 +1239,13 @@ class DesktopScheduleController extends ChangeNotifier {
     }
   }
 
-  String _formatError(Object error) {
-    if (error is CompanionApiException) {
-      return error.message;
-    }
-    return error.toString();
+  void clearError() {
+    if (_errorMessage == null) return;
+    _errorMessage = null;
+    _safeNotify();
   }
+
+  String _formatError(Object error) => formatCompanionError(error);
 
   @override
   void dispose() {

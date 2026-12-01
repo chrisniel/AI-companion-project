@@ -6,13 +6,21 @@ import 'package:ai_companion_desktop/features/profiles/desktop_profile_controlle
 import 'package:ai_companion_desktop/features/profiles/profile_selector_header.dart';
 import 'package:ai_companion_desktop/features/schedule/desktop_schedule_controller.dart';
 import 'package:ai_companion_desktop/features/studio/desktop_studio_controller.dart';
+import 'package:ai_companion_desktop/features/studio/studio_library_panel.dart';
+import 'package:ai_companion_desktop/features/voice/desktop_voice_controller.dart';
+import 'package:ai_companion_desktop/harness/preview_ui_harness.dart';
 import 'package:ai_companion_desktop/lifecycle/desktop_lifecycle_coordinator.dart';
 import 'package:ai_companion_desktop/platform/windows_toast_adapter.dart';
+import 'package:ai_companion_desktop/screens/home_screen.dart';
+import 'package:ai_companion_desktop/shell/companion_toast_overlay.dart';
+import 'package:ai_companion_desktop/shell/desktop_navigation_rail.dart';
 import 'package:ai_companion_desktop/shell/desktop_shell.dart';
+import 'package:ai_companion_desktop/shell/desktop_shortcuts_dialog.dart';
 import 'package:companion_api/companion_api.dart';
 import 'package:companion_design/companion_design.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -28,7 +36,7 @@ void main() {
       });
     }
 
-    testWidgets('renders navigation rail, brand title, and default Chat destination', (tester) async {
+    testWidgets('renders navigation rail, brand title, and default Home destination', (tester) async {
       setupDesktopViewport(tester);
 
       final controller = DesktopSettingsController();
@@ -40,14 +48,21 @@ void main() {
         ),
       );
 
-      // Verify brand title and 5 Option A rail items (no standalone Voice tab)
+      expect(controller.currentDestination, DesktopNavDestination.home);
+      expect(find.byType(HomeScreen), findsOneWidget);
+
+      final railFinder = find.byType(DesktopNavigationRail);
+      expect(railFinder, findsOneWidget);
+
+      // Verify brand title and 6 Pass 2 rail items (no standalone Voice tab)
       expect(find.text('AI Companion'), findsWidgets);
-      expect(find.text('Chat'), findsWidgets);
+      expect(find.descendant(of: railFinder, matching: find.text('Home')), findsOneWidget);
+      expect(find.descendant(of: railFinder, matching: find.text('Chat')), findsOneWidget);
       expect(find.text('Voice'), findsNothing);
-      expect(find.text('Schedule'), findsOneWidget);
-      expect(find.text('Memory'), findsOneWidget);
-      expect(find.text('Studio'), findsOneWidget);
-      expect(find.text('Settings'), findsOneWidget);
+      expect(find.descendant(of: railFinder, matching: find.text('Schedule')), findsOneWidget);
+      expect(find.descendant(of: railFinder, matching: find.text('Memory')), findsOneWidget);
+      expect(find.descendant(of: railFinder, matching: find.text('Studio')), findsOneWidget);
+      expect(find.descendant(of: railFinder, matching: find.text('Settings')), findsOneWidget);
 
       // Verify truthful runtime status & clean consumer nav without milestone clutter
       expect(find.byKey(const Key('shell_top_utility_strip')), findsOneWidget);
@@ -904,7 +919,613 @@ void main() {
         expect(find.byType(BackdropFilter), findsNothing);
       },
     );
+
+    testWidgets(
+      'Tray hide & restore preserves active non-Home tab while cold launch defaults to Home',
+      (tester) async {
+        setupDesktopViewport(tester);
+
+        final coordinator = _TrayPersistenceRecordingCoordinator();
+        final settings = DesktopSettingsController();
+        expect(settings.currentDestination, DesktopNavDestination.home);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: CompanionTheme.dark(),
+            home: DesktopShell(
+              controller: settings,
+              coordinator: coordinator,
+              enableSchedulePolling: false,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          find.descendant(
+            of: find.byType(DesktopNavigationRail),
+            matching: find.text('Schedule'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(settings.currentDestination, DesktopNavDestination.schedule);
+
+        // Hide to tray and restore: must keep active Schedule tab
+        await coordinator.hideToTray();
+        await coordinator.restoreAndFocusWindow();
+        await tester.pumpAndSettle();
+
+        expect(coordinator.hideCalls, 1);
+        expect(coordinator.restoreCalls, 1);
+        expect(settings.currentDestination, DesktopNavDestination.schedule);
+
+        // Fresh launch/restart instance always opens on Home by default
+        final restartedSettings = DesktopSettingsController();
+        expect(restartedSettings.currentDestination, DesktopNavDestination.home);
+
+        settings.dispose();
+        restartedSettings.dispose();
+      },
+    );
+
+    testWidgets(
+      'Global shortcuts Ctrl+1..6, Ctrl+B, Ctrl++/-/0, and slash (/) route and adjust state cleanly',
+      (tester) async {
+        setupDesktopViewport(tester);
+
+        final settings = DesktopSettingsController();
+        addTearDown(settings.dispose);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: CompanionTheme.dark(),
+            home: DesktopShell(
+              controller: settings,
+              enableSchedulePolling: false,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Ctrl+3 -> Schedule (index 2)
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.digit3);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pumpAndSettle();
+        expect(settings.currentDestination, DesktopNavDestination.schedule);
+
+        // Ctrl+B -> toggles navigation rail collapsed state
+        expect(settings.isRailCollapsed, isFalse);
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyB);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pumpAndSettle();
+        expect(settings.isRailCollapsed, isTrue);
+
+        // Ctrl+= / Ctrl+- / Ctrl+0 adjust TextSizePreset globally
+        expect(settings.textSize, TextSizePreset.medium);
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.equal);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pumpAndSettle();
+        expect(settings.textSize, TextSizePreset.large);
+
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.minus);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pumpAndSettle();
+        expect(settings.textSize, TextSizePreset.medium);
+
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.equal);
+        await tester.sendKeyEvent(LogicalKeyboardKey.digit0);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pumpAndSettle();
+        expect(settings.textSize, TextSizePreset.medium);
+
+        // Slash (/) when no TextField is focused jumps to Chat
+        await tester.sendKeyEvent(LogicalKeyboardKey.slash);
+        await tester.pumpAndSettle();
+        expect(settings.currentDestination, DesktopNavDestination.chat);
+
+        // Ctrl+1 jumps back to Home
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.digit1);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pumpAndSettle();
+        expect(settings.currentDestination, DesktopNavDestination.home);
+      },
+    );
+
+    testWidgets(
+      'GlobalAskPill renders on Home & Studio Showcase without overlapping Right Roster at 1024x640 and hides on Chat/Studio Edit',
+      (tester) async {
+        tester.view.devicePixelRatio = 1.0;
+        tester.view.physicalSize = const Size(1024, 640);
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final client = CompanionClient(
+          sessionStore: InMemoryCredentialStore('psk_test'),
+          httpClient: MockClient((req) async {
+            if (req.url.path.endsWith('/health')) {
+              return http.Response('{"status":"healthy"}', 200);
+            }
+            if (req.url.path.endsWith('/me')) {
+              return http.Response('{"id":"p1","expires_at":"2099-01-01T00:00:00Z"}', 200);
+            }
+            if (req.url.path.endsWith('/models')) {
+              return http.Response('{"provider":"llama.cpp","runtime_state":"MODEL_READY"}', 200);
+            }
+            if (req.url.path.endsWith('/characters/presets')) {
+              return http.Response('[]', 200);
+            }
+            if (req.url.path.endsWith('/characters/templates')) {
+              return http.Response(
+                jsonEncode([
+                  {
+                    'id': 'warm-companion',
+                    'template_version': 1,
+                    'name': 'Warm Companion',
+                    'summary': 'Helpful desktop companion.',
+                    'lore': '',
+                    'system_prompt': 'Be warm.',
+                    'avatar_asset': 'warm_companion_avatar',
+                    'default_preset_id': 'warm_companion',
+                    'is_neutral_fallback': false,
+                    'traits': {
+                      'warmth': 80,
+                      'teasing': 30,
+                      'guardedness': 20,
+                      'directness': 70,
+                      'expressiveness': 75,
+                      'affection': 75,
+                      'formality': 25,
+                      'verbosity': 50,
+                    },
+                    'created_at': '2026-01-01',
+                    'updated_at': '2026-01-01',
+                  }
+                ]),
+                200,
+              );
+            }
+            if (req.url.path.endsWith('/characters/neutral')) {
+              return http.Response('{"id":"neutral-assistant","name":"Neutral Assistant","system_prompt":"Be neutral.","avatar_asset":"neutral_avatar","is_neutral_fallback":true,"summary":""}', 200);
+            }
+            if (req.url.path.endsWith('/characters/instances')) {
+              return http.Response('[]', 200);
+            }
+            if (req.url.path.endsWith('/characters/active')) {
+              return http.Response('{"profile_id":"p1","is_neutral_fallback":true,"active_character_id":"neutral-assistant","active_character_instance_id":null,"neutral_fallback":{"id":"neutral-assistant","name":"Neutral Assistant","system_prompt":"Be neutral.","avatar_asset":"neutral_avatar","is_neutral_fallback":true,"summary":""}}', 200);
+            }
+            return http.Response('{}', 200);
+          }),
+        );
+        final chat = DesktopChatController(client: client);
+        await chat.checkConnection();
+        final studio = DesktopStudioController(chat: chat);
+        await studio.loadStudioCatalog();
+
+        final settings = DesktopSettingsController(
+          initialRailCollapsed: true,
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: CompanionTheme.dark(),
+            home: DesktopShell(
+              controller: settings,
+              chatController: chat,
+              studioController: studio,
+              enableSchedulePolling: false,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Visible on Home
+        expect(find.byKey(const Key('global_ask_pill')), findsOneWidget);
+
+        // Visible on Studio Showcase at 1024x640 (collapsed rail -> wide split with Right Roster)
+        settings.requestDestination(DesktopNavDestination.studio);
+        await tester.pumpAndSettle();
+        final pillFinder = find.byKey(const Key('global_ask_pill'));
+        final rosterFinder = find.byType(StudioLibraryPanel);
+        expect(pillFinder, findsOneWidget);
+        expect(rosterFinder, findsOneWidget);
+        final pillRect = tester.getRect(pillFinder);
+        final rosterRect = tester.getRect(rosterFinder);
+        expect(pillRect.right, lessThanOrEqualTo(rosterRect.left + 1.0));
+
+        // Hidden when entering Studio Edit mode
+        studio.selectTemplate(studio.templates.first);
+        studio.enterEditMode();
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('global_ask_pill')), findsNothing);
+
+        // Hidden on Chat tab
+        studio.exitEditMode();
+        settings.requestDestination(DesktopNavDestination.chat);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('global_ask_pill')), findsNothing);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        studio.dispose();
+        chat.dispose();
+        settings.dispose();
+      },
+    );
+
+    testWidgets(
+      'Option 1A rail footer shows Shortcuts when expanded, Power-only when collapsed, and opens Shortcuts modal',
+      (tester) async {
+        setupDesktopViewport(tester);
+        final settings = DesktopSettingsController();
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: CompanionTheme.dark(),
+            home: DesktopShell(controller: settings),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('rail_shortcuts_button')), findsOneWidget);
+        expect(find.byKey(const Key('rail_power_menu_button')), findsOneWidget);
+        expect(find.text('Runtime Connected'), findsNothing);
+
+        await tester.tap(find.byKey(const Key('rail_shortcuts_button')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('desktop_shortcuts_dialog')), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('desktop_shortcuts_close_button')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('desktop_shortcuts_dialog')), findsNothing);
+
+        // Ctrl+/ toggles Shortcuts dialog open and closed
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.slash);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('desktop_shortcuts_dialog')), findsOneWidget);
+
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.slash);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('desktop_shortcuts_dialog')), findsNothing);
+
+        // Collapse navigation rail -> Shortcuts button hides, Power button remains
+        settings.setRailCollapsed(true);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('rail_shortcuts_button')), findsNothing);
+        expect(find.byKey(const Key('rail_power_menu_button')), findsOneWidget);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        settings.dispose();
+      },
+    );
+
+    testWidgets(
+      'CompanionToastOverlay renders top-center with sliding progress bar (no seconds label), manual close and 3s/4s auto-dismiss',
+      (tester) async {
+        setupDesktopViewport(tester);
+        final toastCtrl = CompanionToastController();
+        addTearDown(toastCtrl.dispose);
+
+        expect(
+          CompanionToastController.defaultDurationFor(CompanionToastSeverity.info),
+          equals(const Duration(seconds: 3)),
+        );
+        expect(
+          CompanionToastController.defaultDurationFor(CompanionToastSeverity.error),
+          equals(const Duration(seconds: 4)),
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: CompanionTheme.dark(),
+            home: Scaffold(
+              body: Stack(
+                children: [
+                  const SizedBox.expand(),
+                  CompanionToastOverlay(controller: toastCtrl),
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final firstId = toastCtrl.show(
+          severity: CompanionToastSeverity.error,
+          title: 'Sync Failed',
+          message: 'Could not reach the local runtime.',
+          duration: const Duration(seconds: 4),
+        );
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(find.text('Sync Failed'), findsOneWidget);
+        expect(find.byKey(Key('companion_toast_close_$firstId')), findsOneWidget);
+        expect(find.byKey(Key('companion_toast_progress_$firstId')), findsOneWidget);
+        expect(find.textContaining('4.0s'), findsNothing);
+        expect(find.textContaining('3.8s'), findsNothing);
+
+        final toastPos = tester.widget<Positioned>(
+          find
+              .ancestor(
+                of: find.byKey(Key('companion_toast_$firstId')),
+                matching: find.byType(Positioned),
+              )
+              .first,
+        );
+        expect(toastPos.top, equals(16.0));
+        expect(toastPos.bottom, isNull);
+
+        await tester.tap(find.byKey(Key('companion_toast_close_$firstId')));
+        await tester.pumpAndSettle();
+        expect(find.text('Sync Failed'), findsNothing);
+
+        // Second toast auto-dismisses when shortened 3s duration elapses
+        toastCtrl.show(
+          severity: CompanionToastSeverity.info,
+          title: 'Saved',
+          message: 'Preferences updated.',
+        );
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(find.text('Saved'), findsOneWidget);
+        await tester.pump(const Duration(seconds: 3));
+        await tester.pumpAndSettle();
+        expect(find.text('Saved'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'showDesktopShortcutsDialog fits 1024x640 at XXL text scale without overflow',
+      (tester) async {
+        tester.view.devicePixelRatio = 1.0;
+        tester.view.physicalSize = const Size(1024, 640);
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: CompanionTheme.dark(),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                textScaler: TextScaler.linear(TextSizePreset.xxl.scaleFactor),
+              ),
+              child: child!,
+            ),
+            home: Scaffold(
+              body: Builder(
+                builder: (ctx) => Center(
+                  child: ElevatedButton(
+                    key: const Key('open_shortcuts_test_button'),
+                    onPressed: () => unawaited(showDesktopShortcutsDialog(ctx)),
+                    child: const Text('Open Shortcuts'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('open_shortcuts_test_button')));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('desktop_shortcuts_dialog')), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        await tester.tap(find.byKey(const Key('desktop_shortcuts_close_button')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('desktop_shortcuts_dialog')), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'DesktopScheduleController error shows sanitized Top-Center CompanionToastOverlay with Retry and clears inline',
+      (tester) async {
+        setupDesktopViewport(tester);
+
+        var failReminders = true;
+        var reminderCalls = 0;
+        final mockClient = MockClient((req) async {
+          if (req.url.path == '/api/v1/health') {
+            return http.Response(
+              jsonEncode({
+                'status': 'ok',
+                'model_loaded': true,
+                'loaded_model': 'Qwen3-VL 4B Instruct',
+              }),
+              200,
+            );
+          }
+          if (req.url.path == '/api/v1/reminders') {
+            reminderCalls++;
+            if (failReminders) {
+              throw http.ClientException(
+                'SocketException: The remote computer refused the network connection, uri=http://127.0.0.1:8000/api/v1/reminders',
+              );
+            }
+            return http.Response(
+              jsonEncode({'items': <dynamic>[], 'total': 0}),
+              200,
+            );
+          }
+          if (req.url.path == '/api/v1/notifications') {
+            return http.Response(
+              jsonEncode({
+                'items': <dynamic>[],
+                'total': 0,
+                'unread_count': 0,
+                'missed_count': 0,
+              }),
+              200,
+            );
+          }
+          if (req.url.path == '/api/v1/profiles/me/quiet-hours') {
+            return http.Response(
+              jsonEncode({
+                'quiet_hours_enabled': false,
+                'quiet_hours_start': '22:00',
+                'quiet_hours_end': '07:00',
+                'quiet_hours_timezone': 'UTC',
+              }),
+              200,
+            );
+          }
+          return http.Response(
+            jsonEncode({'items': <dynamic>[], 'total': 0}),
+            200,
+          );
+        });
+
+        final apiClient = CompanionClient(
+          baseUrl: 'http://127.0.0.1:8000',
+          sessionStore: InMemoryCredentialStore('psk_test'),
+          httpClient: mockClient,
+        );
+        addTearDown(apiClient.close);
+
+        final chatCtrl = DesktopChatController(client: apiClient);
+        addTearDown(chatCtrl.dispose);
+        await chatCtrl.checkConnection();
+
+        final studioCtrl = DesktopStudioController(chat: chatCtrl);
+        addTearDown(studioCtrl.dispose);
+
+        final schedCtrl = DesktopScheduleController(
+          client: apiClient,
+          toastAdapter: NoOpDesktopToastAdapter(),
+          profileId: 'prof-1',
+        );
+        addTearDown(schedCtrl.dispose);
+
+        final settingsCtrl = DesktopSettingsController();
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: CompanionTheme.dark(),
+            home: DesktopShell(
+              controller: settingsCtrl,
+              chatController: chatCtrl,
+              studioController: studioCtrl,
+              scheduleController: schedCtrl,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Trigger a raw ClientException / SocketException during schedule refresh.
+        await schedCtrl.refreshAll();
+        await tester.pump(const Duration(milliseconds: 200));
+
+        expect(find.text('Schedule & Notification Sync'), findsOneWidget);
+        expect(find.textContaining('SocketException'), findsNothing);
+        expect(find.textContaining('127.0.0.1'), findsNothing);
+        expect(
+          find.text(
+            "Can't reach AI Companion right now. Make sure the local service is running and try again.",
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Retry'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        final toastPos = tester.widget<Positioned>(
+          find
+              .ancestor(
+                of: find.text('Schedule & Notification Sync'),
+                matching: find.byType(Positioned),
+              )
+              .first,
+        );
+        expect(toastPos.top, equals(16.0));
+        expect(toastPos.bottom, isNull);
+
+        // Tapping Retry clears error and re-fetches cleanly.
+        failReminders = false;
+        final callsBeforeRetry = reminderCalls;
+        await tester.tap(find.text('Retry'));
+        await tester.pumpAndSettle();
+        expect(reminderCalls, greaterThan(callsBeforeRetry));
+        expect(schedCtrl.errorMessage, isNull);
+        expect(find.text('Schedule & Notification Sync'), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'Voice offline preview notice in ChatScreen routes to Top-Center CompanionToastOverlay without inline error banner',
+      (tester) async {
+        setupDesktopViewport(tester);
+
+        final seed = PreviewUiSeedBundle();
+        final previewClient = PreviewOfflineCompanionClient(seed: seed);
+        addTearDown(previewClient.close);
+
+        final chatCtrl = DesktopChatController(client: previewClient);
+        await chatCtrl.checkConnection();
+        await chatCtrl.loadConversations();
+
+        final voiceCtrl = DesktopVoiceController(clientProvider: () => previewClient);
+
+        final settingsCtrl = DesktopSettingsController(
+          initialDestination: DesktopNavDestination.chat,
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: CompanionTheme.dark(),
+            home: DesktopShell(
+              controller: settingsCtrl,
+              chatController: chatCtrl,
+              voiceController: voiceCtrl,
+              enableSchedulePolling: false,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await voiceCtrl.speakMessage(messageId: 'msg-2', text: 'Hello Lyra');
+        await tester.pump(const Duration(milliseconds: 200));
+
+        expect(find.byKey(const Key('chat_voice_error_banner')), findsNothing);
+        expect(find.text('Offline Preview'), findsOneWidget);
+        expect(
+          find.text("Voice playback isn't available in offline preview mode."),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+
+        await tester.pump(const Duration(seconds: 4));
+        await tester.pumpAndSettle();
+        expect(find.text('Offline Preview'), findsNothing);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        voiceCtrl.dispose();
+        chatCtrl.dispose();
+      },
+    );
   });
+}
+
+class _TrayPersistenceRecordingCoordinator extends _RecordingCoordinator {
+  int hideCalls = 0;
+
+  @override
+  bool get isTrayAvailable => true;
+
+  @override
+  Future<bool> hideToTray() async {
+    hideCalls++;
+    return true;
+  }
 }
 
 class _RecordingCoordinator extends Fake implements DesktopLifecycleCoordinator {

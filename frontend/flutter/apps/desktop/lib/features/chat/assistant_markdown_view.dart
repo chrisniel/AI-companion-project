@@ -861,6 +861,13 @@ class _CodeBlockWidget extends StatefulWidget {
 
 class _CodeBlockWidgetState extends State<_CodeBlockWidget> {
   bool _copied = false;
+  late final ScrollController _horizontalScrollController = ScrollController();
+
+  @override
+  void dispose() {
+    _horizontalScrollController.dispose();
+    super.dispose();
+  }
 
   void _handleCopy() async {
     await Clipboard.setData(ClipboardData(text: widget.code));
@@ -964,16 +971,21 @@ class _CodeBlockWidgetState extends State<_CodeBlockWidget> {
             ),
           ),
           // Code Content
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.all(CompanionSpacing.md),
-            child: SelectableText(
-              widget.code,
-              style: TextStyle(
-                fontFamily: 'Consolas, monospace',
-                fontSize: 12.5,
-                height: 1.5,
-                color: ext?.textPrimary,
+          Scrollbar(
+            controller: _horizontalScrollController,
+            thumbVisibility: true,
+            child: SingleChildScrollView(
+              controller: _horizontalScrollController,
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.all(CompanionSpacing.md),
+              child: SelectableText(
+                widget.code,
+                style: TextStyle(
+                  fontFamily: 'Consolas, monospace',
+                  fontSize: 12.5,
+                  height: 1.5,
+                  color: ext?.textPrimary,
+                ),
               ),
             ),
           ),
