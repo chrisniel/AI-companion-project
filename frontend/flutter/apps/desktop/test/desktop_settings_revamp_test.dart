@@ -307,13 +307,17 @@ void main() {
       expect(controller.selectedSettingsSection, equals(SettingsSectionId.tools));
       expect(find.textContaining('Tools & Safety Controls'), findsOneWidget);
 
-      // Tap Notifications & Profiles without wired controllers shows clean fallback
-      await tester.tap(find.byKey(const Key('settings_nav_notifications')));
+      // Tap Notifications & Profiles sub-tabs inside General without wired controllers
+      await tester.tap(find.byKey(const Key('settings_nav_general')));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('settings_subtab_notifications')));
+      await tester.pumpAndSettle();
+      expect(controller.selectedSettingsSection, equals(SettingsSectionId.notifications));
       expect(find.textContaining('Schedule service unavailable'), findsOneWidget);
 
-      await tester.tap(find.byKey(const Key('settings_nav_profiles')));
+      await tester.tap(find.byKey(const Key('settings_subtab_profiles')));
       await tester.pumpAndSettle();
+      expect(controller.selectedSettingsSection, equals(SettingsSectionId.profiles));
       expect(find.textContaining('Profile management unavailable'), findsOneWidget);
     });
 
@@ -439,8 +443,9 @@ void main() {
 
       await tester.enterText(find.byKey(const Key('settings_search_input')), 'storage');
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('settings_nav_storage')));
+      await tester.tap(find.byKey(const Key('settings_nav_health')));
       await tester.pumpAndSettle();
+      expect(controller.selectedSettingsSection, equals(SettingsSectionId.storage));
 
       expect(reader.readCount, equals(1));
     });

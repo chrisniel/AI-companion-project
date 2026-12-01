@@ -21,6 +21,15 @@ class LiveAppearancePreview extends StatefulWidget {
 
 class _LiveAppearancePreviewState extends State<LiveAppearancePreview> {
   bool _demoPressed = false;
+  bool _expanded = false;
+
+  String _themeLabel(ThemeMode mode) {
+    return switch (mode) {
+      ThemeMode.light => 'Light',
+      ThemeMode.dark => 'Dark',
+      ThemeMode.system => 'System',
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -37,44 +46,23 @@ class _LiveAppearancePreviewState extends State<LiveAppearancePreview> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Header + Live Metrics Chips
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final titleColumn = Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(LucideIcons.sparkles, size: 16, color: accent),
-                      const SizedBox(width: CompanionSpacing.xs),
-                      Expanded(
-                        child: Text(
-                          'Live Appearance & Glass Preview',
-                          style: CompanionTypography.bodyMedium.copyWith(
-                            color: ext?.textPrimary,
-                            fontWeight: FontWeight.w700,
-                          ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Real-time preview of environmental background diffusion, frosted glass opacity, and tactile controls.',
-                    style: CompanionTypography.caption.copyWith(
-                      color: ext?.textSecondary,
-                    ),
-                  ),
-                ],
-              );
-
-              final metricChips = Wrap(
+          // Compact 1-row summary bar (collapsed by default) + Show/Hide Preview toggle
+          Wrap(
+            spacing: CompanionSpacing.sm,
+            runSpacing: CompanionSpacing.xs,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            alignment: WrapAlignment.spaceBetween,
+            children: [
+              Wrap(
                 spacing: 6,
                 runSpacing: 6,
-                alignment: WrapAlignment.end,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
+                  Icon(LucideIcons.sparkles, size: 16, color: accent),
+                  CompanionBadge(
+                    label: 'Theme: ${_themeLabel(config.themeMode)}',
+                    size: CompanionBadgeSize.sm,
+                  ),
                   CompanionBadge(
                     label: 'Opacity: ${glass.transparency}%',
                     size: CompanionBadgeSize.sm,
@@ -84,41 +72,46 @@ class _LiveAppearancePreviewState extends State<LiveAppearancePreview> {
                     size: CompanionBadgeSize.sm,
                   ),
                   CompanionBadge(
-                    label: 'Overlay: ${bg.overlayOpacity}%',
-                    size: CompanionBadgeSize.sm,
-                  ),
-                  CompanionBadge(
                     label: 'Text: ${config.textSize.label}',
                     size: CompanionBadgeSize.sm,
                   ),
                 ],
-              );
-
-              if (constraints.maxWidth < 560) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    titleColumn,
-                    const SizedBox(height: CompanionSpacing.sm),
-                    metricChips,
-                  ],
-                );
-              }
-
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: titleColumn),
-                  const SizedBox(width: CompanionSpacing.sm),
-                  Flexible(child: metricChips),
-                ],
-              );
-            },
+              ),
+              CompanionButton(
+                key: const Key('appearance_preview_toggle'),
+                size: CompanionButtonSize.sm,
+                variant: CompanionButtonVariant.secondary,
+                leftIcon: Icon(
+                  _expanded ? LucideIcons.chevronUp : LucideIcons.eye,
+                  size: 14,
+                ),
+                onPressed: () => setState(() => _expanded = !_expanded),
+                child: Text(_expanded ? 'Hide Preview' : 'Show Preview'),
+              ),
+            ],
           ),
 
-          const SizedBox(height: CompanionSpacing.md),
+          if (_expanded) ...[
+            const SizedBox(height: CompanionSpacing.md),
+            Text(
+              'Live Appearance & Glass Preview',
+              style: CompanionTypography.bodyMedium.copyWith(
+                color: ext?.textPrimary,
+                fontWeight: FontWeight.w700,
+              ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 2),
+            Text(
+              'Real-time preview of environmental background diffusion, frosted glass opacity, and tactile controls.',
+              style: CompanionTypography.caption.copyWith(
+                color: ext?.textSecondary,
+              ),
+            ),
+            const SizedBox(height: CompanionSpacing.md),
 
-          // Simulated Environmental Wallpaper Canvas Frame
+            // Simulated Environmental Wallpaper Canvas Frame
           ClipRRect(
             borderRadius: CompanionRadius.borderLg,
             child: Container(
@@ -463,6 +456,7 @@ class _LiveAppearancePreviewState extends State<LiveAppearancePreview> {
               ),
             ),
           ),
+          ],
         ],
       ),
     );

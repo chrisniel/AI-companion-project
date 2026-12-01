@@ -4,7 +4,11 @@ import 'package:flutter/services.dart';
 
 import '../../../controllers/desktop_settings_controller.dart';
 import '../../../platform/windows_shell_adapter.dart';
+import '../../../shell/companion_toast_overlay.dart';
+import '../widgets/settings_sub_tab_bar.dart';
 import 'live_appearance_preview.dart';
+
+enum _AppearanceSubTab { theme, backdrop, text, motion }
 
 /// Full 8-section Web-parity Appearance & Visual Styling configuration view.
 class SettingsAppearanceSection extends StatefulWidget {
@@ -23,6 +27,7 @@ class SettingsAppearanceSection extends StatefulWidget {
 }
 
 class _SettingsAppearanceSectionState extends State<SettingsAppearanceSection> {
+  _AppearanceSubTab _activeTab = _AppearanceSubTab.theme;
   String _presetCategory = 'dark';
   bool _categoryInitialized = false;
   bool _customAccentExpanded = false;
@@ -141,112 +146,187 @@ class _SettingsAppearanceSectionState extends State<SettingsAppearanceSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const CompanionSectionHeader(
-          title: 'Appearance & Theme',
-          description:
-              'Customize wallpaper depth, frosted glass diffusion, motion dynamics, and accent palettes.',
-          icon: Icon(LucideIcons.palette),
-          showDivider: false,
+        Wrap(
+          spacing: CompanionSpacing.md,
+          runSpacing: CompanionSpacing.sm,
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            const CompanionSectionHeader(
+              title: 'Appearance & Theme',
+              description:
+                  'Customize wallpaper depth, frosted glass diffusion, motion dynamics, and accent palettes.',
+              icon: Icon(LucideIcons.palette),
+              showDivider: false,
+            ),
+            CompanionButton(
+              key: const Key('appearance_reset_button'),
+              variant: CompanionButtonVariant.ghost,
+              size: CompanionButtonSize.sm,
+              leftIcon: const Icon(LucideIcons.rotateCcw, size: 14),
+              onPressed: () => _confirmResetAppearance(context, ctrl),
+              child: const Text('Reset to Defaults'),
+            ),
+          ],
         ),
         const SizedBox(height: CompanionSpacing.md),
 
-        // 1. Live Appearance & Glass Preview Card
+        // 1. Live Appearance & Glass Preview (collapsed 1-row summary bar by default)
         LiveAppearancePreview(controller: ctrl),
-        const SizedBox(height: CompanionSpacing.lg),
+        const SizedBox(height: CompanionSpacing.md),
 
-        // 2. Color Mode Selection (System / Light / Dark)
-        CompanionCard(
-          variant: CompanionCardVariant.raised,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(
-                    isDark ? LucideIcons.moon : LucideIcons.sun,
-                    size: 16,
-                    color: accent,
-                  ),
-                  const SizedBox(width: CompanionSpacing.sm),
-                  Expanded(
-                    child: Text(
-                      'Color Mode',
-                      style: CompanionTypography.titleSmall.copyWith(
-                        color: ext?.textPrimary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: CompanionSpacing.xs),
-              Text(
-                'Switch between Light high-contrast neutrals, Dark OLED slate, or automatic OS synchronization.',
-                style: CompanionTypography.caption.copyWith(
-                  color: ext?.textSecondary,
-                ),
-              ),
-              const SizedBox(height: CompanionSpacing.md),
-              NeumorphicSegmentedControl<ThemeMode>(
-                selected: ctrl.themeMode,
-                onChanged: (mode) {
-                  ctrl.setThemeMode(mode);
-                  if (mode == ThemeMode.light) {
-                    setState(() => _presetCategory = 'light');
-                  } else if (mode == ThemeMode.dark) {
-                    setState(() => _presetCategory = 'dark');
-                  }
-                },
-                segments: const [
-                  NeumorphicSegment(
-                    value: ThemeMode.system,
-                    label: 'System',
-                    icon: LucideIcons.laptop,
-                  ),
-                  NeumorphicSegment(
-                    value: ThemeMode.light,
-                    label: 'Light',
-                    icon: LucideIcons.sun,
-                  ),
-                  NeumorphicSegment(
-                    value: ThemeMode.dark,
-                    label: 'Dark',
-                    icon: LucideIcons.moon,
-                  ),
-                ],
-              ),
-            ],
-          ),
+        // 2. 4 Calm Appearance Sub-Tabs
+        SettingsSubTabBar<_AppearanceSubTab>(
+          selected: _activeTab,
+          onChanged: (tab) => setState(() => _activeTab = tab),
+          items: const [
+            SettingsSubTabItem(
+              value: _AppearanceSubTab.theme,
+              label: 'Theme',
+              icon: LucideIcons.palette,
+              buttonKey: Key('appearance_tab_theme'),
+            ),
+            SettingsSubTabItem(
+              value: _AppearanceSubTab.backdrop,
+              label: 'Backdrop & Glass',
+              icon: LucideIcons.layers,
+              buttonKey: Key('appearance_tab_backdrop'),
+            ),
+            SettingsSubTabItem(
+              value: _AppearanceSubTab.text,
+              label: 'Text & Layout',
+              icon: LucideIcons.type,
+              buttonKey: Key('appearance_tab_text'),
+            ),
+            SettingsSubTabItem(
+              value: _AppearanceSubTab.motion,
+              label: 'Motion & Effects',
+              icon: LucideIcons.sparkles,
+              buttonKey: Key('appearance_tab_motion'),
+            ),
+          ],
         ),
         const SizedBox(height: CompanionSpacing.lg),
 
-        // 3. Application Background & Optical Adjustments
-        _buildBackgroundSection(context, ext, isDark, ctrl, bg, accent),
-        const SizedBox(height: CompanionSpacing.lg),
-
-        // 4. Glass Appearance & Frosted Diffusion
-        _buildGlassSection(context, ext, isDark, ctrl, glass, accent),
-        const SizedBox(height: CompanionSpacing.lg),
-
-        // 5. Accent Color Preset & Custom Hex
-        _buildAccentSection(context, ext, isDark, ctrl, cfg, accent),
-        const SizedBox(height: CompanionSpacing.lg),
-
-        // 6. Tactile Effect Intensity
-        _buildEffectIntensitySection(context, ext, ctrl, cfg, accent),
-        const SizedBox(height: CompanionSpacing.lg),
-
-        // 7. Animations & Motion Dynamics
-        _buildAnimationsSection(context, ext, ctrl, cfg, accent),
-        const SizedBox(height: CompanionSpacing.lg),
-
-        // 8. Interface Density & Text Size
-        _buildDensitySection(context, ext, ctrl, cfg, accent),
-        const SizedBox(height: CompanionSpacing.lg),
-
-        // 9. Preset-Only Text Size Selector
-        _buildTextSizeSection(context, ext, ctrl, cfg, accent),
+        if (_activeTab == _AppearanceSubTab.theme) ...[
+          // Color Mode Selection (System / Light / Dark)
+          CompanionCard(
+            variant: CompanionCardVariant.raised,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      isDark ? LucideIcons.moon : LucideIcons.sun,
+                      size: 16,
+                      color: accent,
+                    ),
+                    const SizedBox(width: CompanionSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        'Color Mode',
+                        style: CompanionTypography.titleSmall.copyWith(
+                          color: ext?.textPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: CompanionSpacing.xs),
+                Text(
+                  'Switch between Light high-contrast neutrals, Dark OLED slate, or automatic OS synchronization.',
+                  style: CompanionTypography.caption.copyWith(
+                    color: ext?.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: CompanionSpacing.md),
+                NeumorphicSegmentedControl<ThemeMode>(
+                  selected: ctrl.themeMode,
+                  onChanged: (mode) {
+                    ctrl.setThemeMode(mode);
+                    if (mode == ThemeMode.light) {
+                      setState(() => _presetCategory = 'light');
+                    } else if (mode == ThemeMode.dark) {
+                      setState(() => _presetCategory = 'dark');
+                    }
+                  },
+                  segments: const [
+                    NeumorphicSegment(
+                      value: ThemeMode.system,
+                      label: 'System',
+                      icon: LucideIcons.laptop,
+                    ),
+                    NeumorphicSegment(
+                      value: ThemeMode.light,
+                      label: 'Light',
+                      icon: LucideIcons.sun,
+                    ),
+                    NeumorphicSegment(
+                      value: ThemeMode.dark,
+                      label: 'Dark',
+                      icon: LucideIcons.moon,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: CompanionSpacing.lg),
+          _buildAccentSection(context, ext, isDark, ctrl, cfg, accent),
+        ] else if (_activeTab == _AppearanceSubTab.backdrop) ...[
+          _buildBackgroundSection(context, ext, isDark, ctrl, bg, accent),
+          const SizedBox(height: CompanionSpacing.lg),
+          _buildGlassSection(context, ext, isDark, ctrl, glass, accent),
+        ] else if (_activeTab == _AppearanceSubTab.text) ...[
+          _buildTextSizeSection(context, ext, ctrl, cfg, accent),
+          const SizedBox(height: CompanionSpacing.lg),
+          _buildDensitySection(context, ext, ctrl, cfg, accent),
+        ] else ...[
+          _buildEffectIntensitySection(context, ext, ctrl, cfg, accent),
+          const SizedBox(height: CompanionSpacing.lg),
+          _buildAnimationsSection(context, ext, ctrl, cfg, accent),
+        ],
       ],
+    );
+  }
+
+  Future<void> _confirmResetAppearance(
+    BuildContext context,
+    DesktopSettingsController ctrl,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Reset Appearance?'),
+        content: const Text(
+          'Restore theme, accent color, wallpaper, frosted glass, text size, and motion settings back to their defaults.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const Key('appearance_reset_confirm_button'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Reset'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    ctrl.resetAppearanceSettings();
+    setState(() {
+      _imageErrorText = null;
+      _customAccentExpanded = false;
+    });
+    if (!context.mounted) return;
+    CompanionToastScope.maybeOf(context)?.show(
+      title: 'Appearance reset',
+      message: 'Appearance settings restored to defaults.',
+      severity: CompanionToastSeverity.success,
     );
   }
 

@@ -295,9 +295,15 @@ void main() {
         expect(find.text('Light'), findsOneWidget);
         expect(find.text('Dark'), findsOneWidget);
 
-        // 1. LiveAppearancePreview card + interactive toggle (neutral pressed surface).
+        // 1. LiveAppearancePreview is collapsed by default with live summary chips,
+        // and expands on Show Preview toggle.
         expect(find.byType(LiveAppearancePreview), findsOneWidget);
+        expect(find.text('Live Appearance & Glass Preview'), findsNothing);
+        expect(find.text('Show Preview'), findsOneWidget);
+        await tester.tap(find.byKey(const Key('appearance_preview_toggle')));
+        await tester.pumpAndSettle();
         expect(find.text('Live Appearance & Glass Preview'), findsOneWidget);
+        expect(find.text('Hide Preview'), findsOneWidget);
         await tester.tap(find.text('Click to Press'));
         await tester.pumpAndSettle();
         expect(find.text('Pressed State Active'), findsOneWidget);
@@ -307,7 +313,16 @@ void main() {
         expect(pressedButton.selected, isTrue);
         expect(pressedButton.accentOnSelected, isFalse);
 
-        // 3. Built-in Wallpaper Preset selection (`Dark Presets` / `Light Presets`).
+        // 5. Custom Accent Hex toggle & entry (inside Theme sub-tab).
+        await tester.ensureVisible(find.text('Custom Accent Color'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Custom Accent Color'));
+        await tester.pumpAndSettle();
+        expect(controller.customAccentColor, isNotNull);
+
+        // 3. Built-in Wallpaper Preset selection (`Dark Presets` / `Light Presets`) inside Backdrop & Glass tab.
+        await tester.tap(find.byKey(const Key('appearance_tab_backdrop')));
+        await tester.pumpAndSettle();
         expect(find.text('Light Presets'), findsOneWidget);
         expect(find.text('Dark Presets'), findsOneWidget);
         await tester.ensureVisible(find.text('Blue Ember'));
@@ -339,21 +354,29 @@ void main() {
         expect(controller.backgroundSettings.customImagePath,
             equals(sampleImageFile.path));
 
-        // 4. Glass preset switching.
+        // 4. Glass preset switching inside Backdrop & Glass tab.
         await tester.ensureVisible(find.text('Enhanced (Glass)'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Enhanced (Glass)'));
         await tester.pumpAndSettle();
         expect(controller.glassSettings.preset, equals(GlassPreset.enhanced));
 
-        // 5. Custom Accent Hex toggle & entry.
-        await tester.ensureVisible(find.text('Custom Accent Color'));
+        // 6. Interface Density inside Text & Layout tab.
+        await tester.ensureVisible(find.byKey(const Key('appearance_tab_text')));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Custom Accent Color'));
+        await tester.tap(find.byKey(const Key('appearance_tab_text')));
         await tester.pumpAndSettle();
-        expect(controller.customAccentColor, isNotNull);
+        await tester.ensureVisible(find.text('Compact Density'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Compact Density'));
+        await tester.pumpAndSettle();
+        expect(controller.interfaceDensity, equals(InterfaceDensity.compact));
 
-        // 6-8. Effect Intensity, Animations & Interface Density.
+        // 7-8. Effect Intensity & Animations inside Motion & Effects tab.
+        await tester.ensureVisible(find.byKey(const Key('appearance_tab_motion')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('appearance_tab_motion')));
+        await tester.pumpAndSettle();
         await tester.ensureVisible(find.text('Reduced (Intensity)'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Reduced (Intensity)'));
@@ -367,11 +390,16 @@ void main() {
         expect(controller.animationPreference,
             equals(AnimationPreference.reduced));
 
-        await tester.ensureVisible(find.text('Compact Density'));
+        // 9. QoL #4 Reset Appearance confirmation dialog.
+        await tester.ensureVisible(find.byKey(const Key('appearance_reset_button')));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Compact Density'));
+        await tester.tap(find.byKey(const Key('appearance_reset_button')));
         await tester.pumpAndSettle();
-        expect(controller.interfaceDensity, equals(InterfaceDensity.compact));
+        expect(find.text('Reset Appearance?'), findsOneWidget);
+        await tester.tap(find.byKey(const Key('appearance_reset_confirm_button')));
+        await tester.pumpAndSettle();
+        expect(controller.interfaceDensity, equals(InterfaceDensity.comfortable));
+        expect(controller.effectIntensity, equals(EffectIntensity.normal));
       },
     );
 
@@ -394,6 +422,9 @@ void main() {
       await tester.tap(find.text('Settings'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+      expect(find.byKey(const Key('appearance_preview_toggle')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('appearance_preview_toggle')));
+      await tester.pumpAndSettle();
       expect(find.text('Live Appearance & Glass Preview'), findsOneWidget);
     });
   });

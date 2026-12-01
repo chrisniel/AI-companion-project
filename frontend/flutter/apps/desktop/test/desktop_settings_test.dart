@@ -91,7 +91,9 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const Key('settings_nav_storage')));
+      await tester.tap(find.byKey(const Key('settings_nav_health')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('settings_subtab_storage')));
       await tester.pumpAndSettle();
 
       expect(find.text('Storage Diagnostics'), findsOneWidget);
@@ -632,7 +634,9 @@ void main() {
         await schedCtrl.refreshAll();
         await tester.pumpAndSettle();
 
-        await tester.tap(find.byKey(const Key('settings_nav_notifications')));
+        await tester.tap(find.byKey(const Key('settings_nav_general')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('settings_subtab_notifications')));
         await tester.pumpAndSettle();
 
         await tester.ensureVisible(
