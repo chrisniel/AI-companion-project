@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:companion_design/companion_design.dart';
 import 'package:flutter/material.dart';
 import '../features/studio/character_showcase_stage.dart';
@@ -25,6 +27,7 @@ class StudioScreen extends StatefulWidget {
     this.lowImpactYield = false,
     this.animationPreference = AnimationPreference.fluid,
     this.onNavigateToSettings,
+    this.onRegisterBackToRoster,
   });
 
   final DesktopStudioController controller;
@@ -33,6 +36,7 @@ class StudioScreen extends StatefulWidget {
   final bool lowImpactYield;
   final AnimationPreference animationPreference;
   final VoidCallback? onNavigateToSettings;
+  final ValueChanged<VoidCallback?>? onRegisterBackToRoster;
 
   @override
   State<StudioScreen> createState() => _StudioScreenState();
@@ -40,6 +44,50 @@ class StudioScreen extends StatefulWidget {
 
 class _StudioScreenState extends State<StudioScreen> {
   bool _isCompactDrawerOpen = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.onRegisterBackToRoster?.call(_handleBackToRoster);
+  }
+
+  @override
+  void didUpdateWidget(covariant StudioScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.onRegisterBackToRoster != widget.onRegisterBackToRoster) {
+      oldWidget.onRegisterBackToRoster?.call(null);
+      widget.onRegisterBackToRoster?.call(_handleBackToRoster);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.onRegisterBackToRoster?.call(null);
+    super.dispose();
+  }
+
+  void _handleBackToRoster() {
+    final ctrl = widget.controller;
+    if (!ctrl.isEditing || ctrl.isNeutralSelected || ctrl.draft == null) {
+      return;
+    }
+    unawaited(
+      _handleUnsavedGuardedAction(() {
+        if (ctrl.draft?.isNew == true) {
+          final activeId = ctrl.activeInstanceId;
+          final activeInst = activeId != null
+              ? ctrl.instances.where((i) => i.id == activeId).firstOrNull
+              : null;
+          if (activeInst != null) {
+            ctrl.selectInstance(activeInst);
+          } else {
+            ctrl.selectNeutral();
+          }
+        }
+        ctrl.exitEditMode();
+      }),
+    );
+  }
 
   void _toggleCompactDrawer() {
     setState(() => _isCompactDrawerOpen = !_isCompactDrawerOpen);
@@ -130,20 +178,7 @@ class _StudioScreenState extends State<StudioScreen> {
         controller: ctrl,
         voiceController: widget.voiceController,
         shellAdapter: widget.shellAdapter,
-        onBackToRoster: () => _handleUnsavedGuardedAction(() {
-          if (ctrl.draft?.isNew == true) {
-            final activeId = ctrl.activeInstanceId;
-            final activeInst = activeId != null
-                ? ctrl.instances.where((i) => i.id == activeId).firstOrNull
-                : null;
-            if (activeInst != null) {
-              ctrl.selectInstance(activeInst);
-            } else {
-              ctrl.selectNeutral();
-            }
-          }
-          ctrl.exitEditMode();
-        }),
+        onBackToRoster: _handleBackToRoster,
         onSave: ctrl.saveDraft,
         onActivate: ctrl.activateCharacter,
         onResetNeutral: ctrl.resetProfileToNeutral,

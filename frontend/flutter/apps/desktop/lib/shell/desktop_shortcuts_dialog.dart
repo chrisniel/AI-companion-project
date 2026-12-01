@@ -28,6 +28,7 @@ class _DesktopShortcutsDialog extends StatelessWidget {
     _ShortcutItem('Chat History Drawer', 'Ctrl + H'),
     _ShortcutItem('Open Settings', 'Ctrl + ,'),
     _ShortcutItem('Toggle Shortcuts Help', 'Ctrl + /'),
+    _ShortcutItem('Dismiss Dialog / Drawer / Edit', 'Esc'),
   ];
 
   static const _zoomShortcuts = <_ShortcutItem>[

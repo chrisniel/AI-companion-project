@@ -173,6 +173,13 @@ class CompanionToastController extends ChangeNotifier {
     }
   }
 
+  /// Dismisses the most recently shown floating toast if one is visible.
+  bool dismissLatest() {
+    if (_items.isEmpty) return false;
+    dismiss(_items.last.entry.id);
+    return true;
+  }
+
   @override
   void dispose() {
     _disposed = true;

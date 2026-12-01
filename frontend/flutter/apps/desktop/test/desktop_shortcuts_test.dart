@@ -3,8 +3,10 @@ import 'dart:convert';
 
 import 'package:ai_companion_desktop/controllers/desktop_settings_controller.dart';
 import 'package:ai_companion_desktop/features/chat/desktop_chat_controller.dart';
+import 'package:ai_companion_desktop/features/studio/desktop_studio_controller.dart';
 import 'package:ai_companion_desktop/features/voice/desktop_voice_controller.dart';
 import 'package:ai_companion_desktop/features/voice/voice_shortcut_recorder.dart';
+import 'package:ai_companion_desktop/harness/preview_ui_harness.dart';
 import 'package:ai_companion_desktop/lifecycle/desktop_lifecycle_coordinator.dart';
 import 'package:ai_companion_desktop/platform/desktop_audio_adapter.dart';
 import 'package:ai_companion_desktop/shell/desktop_shell.dart';
@@ -55,7 +57,7 @@ void main() {
       expect(find.text('Appearance & Theme'), findsOneWidget);
     });
 
-    testWidgets('Escape hides to tray when system tray is active', (tester) async {
+    testWidgets('Escape does not hide or minimize window when idle even if system tray is active', (tester) async {
       setupDesktopViewport(tester);
 
       final windowAdapter = FakeDesktopWindowAdapter();
@@ -80,12 +82,12 @@ void main() {
 
       expect(windowAdapter.visible, isTrue);
 
-      // Trigger Escape
+      // Trigger Escape when nothing modal/drawer/edit is open
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
 
-      expect(windowAdapter.visible, isFalse);
-      expect(windowAdapter.hideCallCount, equals(1));
+      expect(windowAdapter.visible, isTrue);
+      expect(windowAdapter.hideCallCount, equals(0));
     });
 
     testWidgets('Escape does not hide window when system tray is unavailable', (tester) async {
@@ -124,7 +126,7 @@ void main() {
     });
 
     testWidgets(
-      'Ctrl+Shift+V and F8 work regardless of widget focus, and Escape closes Chat history before hiding to tray',
+      'Ctrl+Shift+V and F8 work regardless of widget focus, and Escape closes Chat history without hiding to tray',
       (tester) async {
         setupDesktopViewport(tester);
 
@@ -280,10 +282,11 @@ void main() {
         expect(find.text('Conversation History'), findsNothing);
         expect(windowAdapter.hideCallCount, 0);
 
-        // Second Escape hides window to tray
+        // Second Escape when idle does NOT hide window to tray
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await tester.pumpAndSettle();
-        expect(windowAdapter.hideCallCount, 1);
+        expect(windowAdapter.hideCallCount, 0);
+        expect(windowAdapter.visible, isTrue);
 
         // Press F8 backup mute toggle -> mutes & unmutes cleanly
         await tester.sendKeyEvent(LogicalKeyboardKey.f8);
@@ -334,6 +337,101 @@ void main() {
 
         expect(controller.currentDestination, DesktopNavDestination.chat);
         expect(find.text('Conversation History'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Escape closes Shortcuts modal, dismisses active toast, and exits Studio Edit mode cleanly without hiding to tray',
+      (tester) async {
+        setupDesktopViewport(tester);
+
+        final windowAdapter = FakeDesktopWindowAdapter();
+        final trayAdapter = FakeDesktopTrayAdapter();
+        final coordinator = DesktopLifecycleCoordinator(
+          windowAdapter: windowAdapter,
+          trayAdapter: trayAdapter,
+        );
+        await coordinator.initialize();
+
+        final seed = PreviewUiSeedBundle();
+        final previewClient = PreviewOfflineCompanionClient(seed: seed);
+        addTearDown(previewClient.close);
+
+        final chatCtrl = DesktopChatController(client: previewClient);
+        await chatCtrl.checkConnection();
+        await chatCtrl.loadConversations();
+
+        final studioCtrl = DesktopStudioController(chat: chatCtrl);
+        await studioCtrl.loadStudioCatalog();
+
+        final voiceCtrl = DesktopVoiceController(clientProvider: () => previewClient);
+
+        final controller = DesktopSettingsController(
+          initialDestination: DesktopNavDestination.chat,
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: CompanionTheme.dark(),
+            home: DesktopShell(
+              controller: controller,
+              coordinator: coordinator,
+              chatController: chatCtrl,
+              studioController: studioCtrl,
+              voiceController: voiceCtrl,
+              enableSchedulePolling: false,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // 1. Ctrl+/ opens Shortcuts Help modal; Esc closes ONLY the modal (not window).
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.slash);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('desktop_shortcuts_dialog')), findsOneWidget);
+        expect(find.text('Dismiss Dialog / Drawer / Edit'), findsOneWidget);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('desktop_shortcuts_dialog')), findsNothing);
+        expect(windowAdapter.hideCallCount, equals(0));
+
+        // 2. Active Top-Center toast is dismissed by Esc cleanly.
+        await voiceCtrl.speakMessage(messageId: 'msg-2', text: 'Hello Lyra');
+        await tester.pump(const Duration(milliseconds: 150));
+        expect(find.text('Offline Preview'), findsOneWidget);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(find.text('Offline Preview'), findsNothing);
+        expect(windowAdapter.hideCallCount, equals(0));
+
+        // 3. In Studio Edit/Create mode, Esc cancels directly back to Roster.
+        controller.setDestination(DesktopNavDestination.studio);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('studio_roster_new_button')));
+        await tester.pumpAndSettle();
+        expect(studioCtrl.isEditing, isTrue);
+        expect(find.byKey(const Key('studio_inspector_dock')), findsOneWidget);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(studioCtrl.isEditing, isFalse);
+        expect(find.byKey(const Key('studio_roster_dock')), findsOneWidget);
+        expect(windowAdapter.hideCallCount, equals(0));
+
+        // 4. Esc when idle does not hide or close window.
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(windowAdapter.hideCallCount, equals(0));
+        expect(windowAdapter.visible, isTrue);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        voiceCtrl.dispose();
+        studioCtrl.dispose();
+        chatCtrl.dispose();
       },
     );
   });

@@ -102,6 +102,7 @@ class _DesktopShellState extends State<DesktopShell> {
   bool Function()? _chatHistoryDrawerCloser;
   VoidCallback? _chatHistoryDrawerToggler;
   VoidCallback? _chatComposerFocusRequester;
+  VoidCallback? _studioBackToRosterRequester;
   bool _pendingToggleHistoryDrawer = false;
   bool _pendingFocusComposer = false;
   bool _hasHydratedMemoryForConnection = false;
@@ -897,7 +898,10 @@ class _DesktopShellState extends State<DesktopShell> {
     }
 
     if (event.logicalKey == LogicalKeyboardKey.escape && hasNoModifiers) {
-      if (_isEditableTextFocused()) {
+      // Yield to any open modal route (e.g. Shortcuts Help or confirmation dialogs)
+      // so Flutter's Navigator closes the dialog cleanly on Esc.
+      if (ModalRoute.of(context)?.isCurrent != true ||
+          _isEditableTextFocused()) {
         return false;
       }
       if (_isBacklogDrawerOpen) {
@@ -908,10 +912,16 @@ class _DesktopShellState extends State<DesktopShell> {
           (_chatHistoryDrawerCloser?.call() ?? false)) {
         return true;
       }
-      if (widget.coordinator?.isTrayAvailable == true) {
-        widget.coordinator?.hideToTray();
+      if (_toastController.dismissLatest()) {
         return true;
       }
+      if (widget.controller.currentDestination == DesktopNavDestination.studio &&
+          (_studioController?.isEditing ?? false) &&
+          _studioBackToRosterRequester != null) {
+        _studioBackToRosterRequester!.call();
+        return true;
+      }
+      return false;
     }
     return false;
   }
@@ -919,6 +929,7 @@ class _DesktopShellState extends State<DesktopShell> {
   @override
   void dispose() {
     _chatComposerFocusRequester = null;
+    _studioBackToRosterRequester = null;
     HardwareKeyboard.instance.removeHandler(_handleShellHardwareKey);
     widget.controller.removeListener(_handleDestinationChange);
     widget.profileController?.removeListener(_handleProfileChange);
@@ -1448,6 +1459,7 @@ class _DesktopShellState extends State<DesktopShell> {
             lowImpactYield: widget.controller.lowImpactVisualYield,
             animationPreference: widget.controller.animationPreference,
             onNavigateToSettings: () => widget.controller.requestDestination(DesktopNavDestination.settings),
+            onRegisterBackToRoster: (cb) => _studioBackToRosterRequester = cb,
           );
         }
         return const Center(child: Text('Studio unavailable'));

@@ -21,7 +21,7 @@ Voice Mode is integrated directly into the primary `ChatScreen` workspace (`Live
 - **Stage Interaction Controls:**
   - **Mute Microphone Toggle (`Ctrl+Shift+M` w/ physical-key fallback + `F8` backup):** Pauses Live Voice OS capture **in-place** (showing `Mic Muted` while preserving the WebSocket session, resuming cleanly on unmute), flushes playback, and syncs shell/chat pills and tray check state.
   - **Interrupt / Barge-In Button (`Spacebar` when composer is unfocused):** Immediately cuts companion speech and dispatches WS `barge_in`.
-  - **End Voice Session (`Ctrl+Shift+V` via root `HardwareKeyboard` across Chat/Settings, or `Ctrl+Alt+V` global Win32 hotkey, customizable):** Closes the WebSocket channel, stops WASAPI capture, and hides `LiveVoiceStagePanel`. (`Ctrl+H` switches to Chat from any screen to toggle History; `Escape` closes active History/Bell drawers before minimizing to tray).
+  - **End Voice Session (`Ctrl+Shift+V` via root `HardwareKeyboard` across Chat/Settings, or `Ctrl+Alt+V` global Win32 hotkey, customizable):** Closes the WebSocket channel, stops WASAPI capture, and hides `LiveVoiceStagePanel`. (`Ctrl+H` switches to Chat from any screen to toggle History; `Escape` closes open dialogs, History/Bell drawers, active toasts, or Studio Edit mode without minimizing the app to tray).
 
 ---
 
