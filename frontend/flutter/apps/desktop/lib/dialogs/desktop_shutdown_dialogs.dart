@@ -69,7 +69,7 @@ class DesktopShutdownDialogs {
         title: const Text('Incomplete Shutdown'),
         content: Text(
           diagnostic ??
-              'In-flight database operations or model operations did not complete within the quiescence deadline. Forcing shutdown now may result in unsaved work or data corruption.',
+              'Background saves or active replies are still finishing. Force-closing now could lose unsaved changes.',
         ),
         actions: [
           TextButton(
@@ -105,7 +105,7 @@ class DesktopShutdownDialogs {
         title: const Text('Runtime Unresponsive'),
         content: Text(
           diagnostic ??
-              'The local runtime could not be terminated cooperatively and process fallback could not be verified.',
+              'The AI engine did not respond in time. You can close just the app window or force-stop the background engine.',
         ),
         actions: [
           TextButton(

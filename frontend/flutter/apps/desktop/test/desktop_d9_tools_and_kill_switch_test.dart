@@ -255,6 +255,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('tools_kill_switch_toggle_button')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('tools_tab_web')));
+      await tester.pumpAndSettle();
       expect(find.byKey(const Key('web_search_api_key_input')), findsOneWidget);
       expect(find.byKey(const Key('web_clear_api_key_button')), findsOneWidget);
 

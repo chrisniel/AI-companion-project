@@ -30,7 +30,7 @@ class SettingsProfilesSection extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Icon(Icons.manage_accounts_rounded,
+                    Icon(LucideIcons.userCog,
                         size: 20, color: ext?.accent),
                     const SizedBox(width: CompanionSpacing.sm),
                     Expanded(
@@ -59,11 +59,11 @@ class SettingsProfilesSection extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Icon(Icons.pin_rounded, size: 18, color: ext?.textSecondary),
+                  Icon(LucideIcons.keyRound, size: 18, color: ext?.textSecondary),
                   const SizedBox(width: CompanionSpacing.sm),
                   Expanded(
                     child: Text(
-                      'Device PIN & Satellite Enrollment',
+                      'Device PIN & Companion Pairing',
                       style: CompanionTypography.titleSmall
                           .copyWith(color: ext?.textPrimary),
                     ),
@@ -80,7 +80,7 @@ class SettingsProfilesSection extends StatelessWidget {
                       borderRadius: CompanionRadius.borderSm,
                     ),
                     child: Text(
-                      'PLANNED • PC-IDENTITY-003',
+                      'Coming Soon',
                       style: CompanionTypography.caption.copyWith(
                         color: ext?.accent ?? Theme.of(context).colorScheme.primary,
                         fontWeight: FontWeight.w700,
@@ -92,7 +92,7 @@ class SettingsProfilesSection extends StatelessWidget {
               ),
               const SizedBox(height: CompanionSpacing.xs),
               Text(
-                'Local profile PIN locking and mobile/satellite device enrollment are scheduled for upcoming identity hardening work.',
+                'Local profile PIN locking and mobile companion device pairing will be added in an upcoming update.',
                 style: CompanionTypography.caption
                     .copyWith(color: ext?.textSecondary),
               ),

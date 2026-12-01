@@ -7,6 +7,9 @@ import 'package:flutter/material.dart';
 import '../../../platform/desktop_audio_adapter.dart';
 import '../../voice/desktop_voice_controller.dart';
 import '../../voice/voice_shortcut_recorder.dart';
+import '../widgets/settings_sub_tab_bar.dart';
+
+enum _VoiceSubTab { devices, speech, shortcuts }
 
 /// Settings -> Voice & Audio: Engine readiness, Windows WASAPI hardware,
 /// customizable shortcuts, and per-Profile speech & privacy controls.
@@ -23,7 +26,7 @@ class SettingsVoiceSection extends StatefulWidget {
 }
 
 class _SettingsVoiceSectionState extends State<SettingsVoiceSection> {
-  double? _pendingTtsSpeed;
+  _VoiceSubTab _activeTab = _VoiceSubTab.devices;
 
   @override
   void initState() {
@@ -67,7 +70,7 @@ class _SettingsVoiceSectionState extends State<SettingsVoiceSection> {
             ),
             const SizedBox(height: CompanionSpacing.sm),
             Text(
-              'Connect to the Local AI Runtime to configure Windows microphone/speaker routing, customizable voice shortcuts, and per-Profile STT/TTS preferences.',
+              'Connect to the Local AI Runtime to configure your microphone and speaker, voice shortcuts, and speech preferences.',
               style: CompanionTypography.bodySmall.copyWith(
                 color: ext?.textSecondary,
               ),
@@ -83,13 +86,46 @@ class _SettingsVoiceSectionState extends State<SettingsVoiceSection> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _buildReadinessCard(context, ctrl),
+            SettingsSubTabBar<_VoiceSubTab>(
+              selected: _activeTab,
+              onChanged: (tab) => setState(() => _activeTab = tab),
+              items: const [
+                SettingsSubTabItem(
+                  value: _VoiceSubTab.devices,
+                  label: 'Devices & Mic',
+                  icon: LucideIcons.mic,
+                  buttonKey: Key('voice_tab_devices'),
+                ),
+                SettingsSubTabItem(
+                  value: _VoiceSubTab.speech,
+                  label: 'Speech & Playback',
+                  icon: LucideIcons.volume2,
+                  buttonKey: Key('voice_tab_speech'),
+                ),
+                SettingsSubTabItem(
+                  value: _VoiceSubTab.shortcuts,
+                  label: 'Shortcuts',
+                  icon: LucideIcons.keyboard,
+                  buttonKey: Key('voice_tab_shortcuts'),
+                ),
+              ],
+            ),
             const SizedBox(height: CompanionSpacing.md),
-            _buildHardwareCard(context, ctrl),
-            const SizedBox(height: CompanionSpacing.md),
-            _buildShortcutsCard(context, ctrl),
-            const SizedBox(height: CompanionSpacing.md),
-            _buildBehaviorCard(context, ctrl),
+            IndexedStack(
+              index: _activeTab.index,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildReadinessCard(context, ctrl),
+                    const SizedBox(height: CompanionSpacing.md),
+                    _buildHardwareCard(context, ctrl),
+                  ],
+                ),
+                _buildBehaviorCard(context, ctrl),
+                _buildShortcutsCard(context, ctrl),
+              ],
+            ),
           ],
         );
       },
@@ -108,7 +144,7 @@ class _SettingsVoiceSectionState extends State<SettingsVoiceSection> {
         children: [
           Row(
             children: [
-              Icon(Icons.spatial_audio_off_rounded, size: 18, color: ext?.accent),
+              Icon(LucideIcons.audioLines, size: 18, color: ext?.accent),
               const SizedBox(width: CompanionSpacing.sm),
               Expanded(
                 child: Text(
@@ -121,7 +157,7 @@ class _SettingsVoiceSectionState extends State<SettingsVoiceSection> {
               NeumorphicButton(
                 key: const ValueKey('settings_voice_refresh_button'),
                 size: NeumorphicButtonSize.sm,
-                icon: const Icon(Icons.refresh_rounded),
+                icon: const Icon(LucideIcons.refreshCw),
                 onPressed: ctrl.isLoading ? null : ctrl.refreshAll,
                 child: const Text('Refresh'),
               ),
@@ -131,8 +167,8 @@ class _SettingsVoiceSectionState extends State<SettingsVoiceSection> {
           if (status == null)
             Text(
               ctrl.isLoading
-                  ? 'Checking local STT, VAD, and TTS subsystems...'
-                  : 'Connect to the Local AI Runtime to inspect STT/VAD/TTS engine readiness.',
+                  ? 'Checking local speech and voice engines...'
+                  : 'Connect to the Local AI Runtime to inspect voice engine readiness.',
               style: CompanionTypography.bodySmall.copyWith(
                 color: ext?.textSecondary,
               ),
@@ -143,19 +179,19 @@ class _SettingsVoiceSectionState extends State<SettingsVoiceSection> {
               runSpacing: CompanionSpacing.xs,
               children: [
                 _StatusBadge(
-                  label: 'STT: ${status.sttAvailable ? "Ready (${status.sttProvider}${status.sttModel != null ? " · ${status.sttModel}" : ""})" : (status.sttUnavailableReason ?? "Unavailable")}',
+                  label: 'Speech Recognition: ${status.sttAvailable ? "Ready (${status.sttProvider}${status.sttModel != null ? " · ${status.sttModel}" : ""})" : (status.sttUnavailableReason ?? "Unavailable")}',
                   ready: status.sttAvailable,
                 ),
                 _StatusBadge(
-                  label: 'VAD: ${status.vadAvailable ? "Ready (${status.vadProvider})" : "Energy Fallback"}',
+                  label: 'Voice Detection: ${status.vadAvailable ? "Ready (${status.vadProvider})" : "Basic Fallback"}',
                   ready: status.vadAvailable,
                 ),
                 _StatusBadge(
-                  label: 'TTS: ${status.ttsAvailable ? "Ready (${status.ttsProvider})" : (status.ttsUnavailableReason ?? "Unavailable")}',
+                  label: 'Voice Output: ${status.ttsAvailable ? "Ready (${status.ttsProvider})" : (status.ttsUnavailableReason ?? "Unavailable")}',
                   ready: status.ttsAvailable,
                 ),
                 _StatusBadge(
-                  label: status.cpuFirst ? 'CPU-First Local' : 'Hardware Accelerated',
+                  label: status.cpuFirst ? 'Runs Locally (CPU)' : 'Hardware Accelerated',
                   ready: true,
                 ),
               ],
@@ -183,7 +219,7 @@ class _SettingsVoiceSectionState extends State<SettingsVoiceSection> {
             ),
             child: Row(
               children: [
-                Icon(Icons.shield_outlined, size: 16, color: ext?.accent),
+                Icon(LucideIcons.shield, size: 16, color: ext?.accent),
                 const SizedBox(width: CompanionSpacing.sm),
                 Expanded(
                   child: Text(
@@ -225,11 +261,11 @@ class _SettingsVoiceSectionState extends State<SettingsVoiceSection> {
         children: [
           Row(
             children: [
-              Icon(Icons.headset_mic_rounded, size: 18, color: ext?.accent),
+              Icon(LucideIcons.headphones, size: 18, color: ext?.accent),
               const SizedBox(width: CompanionSpacing.sm),
               Expanded(
                 child: Text(
-                  'Windows Audio Devices',
+                  'Audio Devices',
                   style: CompanionTypography.titleSmall.copyWith(
                     color: ext?.textPrimary,
                   ),
@@ -238,7 +274,7 @@ class _SettingsVoiceSectionState extends State<SettingsVoiceSection> {
               NeumorphicButton(
                 key: const ValueKey('settings_voice_refresh_devices_button'),
                 size: NeumorphicButtonSize.sm,
-                icon: const Icon(Icons.sync_rounded),
+                icon: const Icon(LucideIcons.refreshCw),
                 onPressed: ctrl.refreshDevices,
                 child: const Text('Refresh Devices'),
               ),
@@ -250,7 +286,7 @@ class _SettingsVoiceSectionState extends State<SettingsVoiceSection> {
             initialValue: micId,
             isExpanded: true,
             decoration: const InputDecoration(
-              labelText: 'Input Microphone (WASAPI)',
+              labelText: 'Input Microphone',
             ),
             items: micItems,
             onChanged: (val) {
@@ -263,7 +299,7 @@ class _SettingsVoiceSectionState extends State<SettingsVoiceSection> {
           Row(
             children: [
               Icon(
-                ctrl.isAudioMuted ? Icons.mic_off_rounded : Icons.mic_rounded,
+                ctrl.isAudioMuted ? LucideIcons.micOff : LucideIcons.mic,
                 size: 16,
                 color: ctrl.isAudioMuted
                     ? (ext?.warning ?? Colors.amber)
@@ -297,7 +333,7 @@ class _SettingsVoiceSectionState extends State<SettingsVoiceSection> {
                 size: NeumorphicButtonSize.sm,
                 selected: ctrl.isTestingMic,
                 icon: Icon(
-                  ctrl.isTestingMic ? Icons.stop_rounded : Icons.mic_none_rounded,
+                  ctrl.isTestingMic ? LucideIcons.square : LucideIcons.mic,
                   size: 16,
                 ),
                 onPressed: ctrl.isAudioMuted
@@ -308,11 +344,12 @@ class _SettingsVoiceSectionState extends State<SettingsVoiceSection> {
                 child: Text(ctrl.isTestingMic ? 'Stop Test' : 'Test Mic'),
               ),
               const SizedBox(width: CompanionSpacing.sm),
-              Switch(
+              CompanionToggle(
                 key: const ValueKey('settings_voice_mute_switch'),
                 value: ctrl.isAudioMuted,
                 onChanged: ctrl.setMuted,
               ),
+              const SizedBox(width: 6),
               Text(
                 ctrl.isAudioMuted ? 'Muted' : 'Active',
                 style: CompanionTypography.caption.copyWith(
@@ -333,7 +370,7 @@ class _SettingsVoiceSectionState extends State<SettingsVoiceSection> {
                   initialValue: speakerId,
                   isExpanded: true,
                   decoration: const InputDecoration(
-                    labelText: 'Output Speaker (WASAPI)',
+                    labelText: 'Output Speaker',
                   ),
                   items: speakerItems,
                   onChanged: (val) {
@@ -349,7 +386,7 @@ class _SettingsVoiceSectionState extends State<SettingsVoiceSection> {
                 child: NeumorphicButton(
                   key: const ValueKey('settings_voice_test_tone_button'),
                   size: NeumorphicButtonSize.sm,
-                  icon: const Icon(Icons.volume_up_rounded),
+                  icon: const Icon(LucideIcons.volume2),
                   onPressed: ctrl.playTestTone,
                   child: const Text('Test Sound'),
                 ),
@@ -373,7 +410,7 @@ class _SettingsVoiceSectionState extends State<SettingsVoiceSection> {
         children: [
           Row(
             children: [
-              Icon(Icons.keyboard_rounded, size: 18, color: ext?.accent),
+              Icon(LucideIcons.keyboard, size: 18, color: ext?.accent),
               const SizedBox(width: CompanionSpacing.sm),
               Expanded(
                 child: Text(
@@ -386,7 +423,7 @@ class _SettingsVoiceSectionState extends State<SettingsVoiceSection> {
               NeumorphicButton(
                 key: const ValueKey('settings_voice_reset_shortcuts_button'),
                 size: NeumorphicButtonSize.sm,
-                icon: const Icon(Icons.restart_alt_rounded),
+                icon: const Icon(LucideIcons.rotateCcw),
                 onPressed: ctrl.resetShortcutsToDefaults,
                 child: const Text('Reset Defaults'),
               ),
@@ -408,7 +445,7 @@ class _SettingsVoiceSectionState extends State<SettingsVoiceSection> {
               child: Row(
                 children: [
                   Icon(
-                    Icons.warning_amber_rounded,
+                    LucideIcons.triangleAlert,
                     size: 16,
                     color: ext?.warning ?? Colors.amber,
                   ),
@@ -484,8 +521,7 @@ class _SettingsVoiceSectionState extends State<SettingsVoiceSection> {
       );
     }
 
-    final currentSpeed =
-        (_pendingTtsSpeed ?? settings.ttsSpeed).clamp(0.5, 2.0);
+    final currentSpeed = settings.ttsSpeed.clamp(0.5, 2.0);
     final voiceItems = <DropdownMenuItem<String>>[
       for (final v in catalog)
         DropdownMenuItem<String>(
@@ -557,11 +593,11 @@ class _SettingsVoiceSectionState extends State<SettingsVoiceSection> {
         children: [
           Row(
             children: [
-              Icon(Icons.tune_rounded, size: 18, color: ext?.accent),
+              Icon(LucideIcons.slidersHorizontal, size: 18, color: ext?.accent),
               const SizedBox(width: CompanionSpacing.sm),
               Expanded(
                 child: Text(
-                  'Speech, Barge-In & Playback',
+                  'Speech, Interrupt & Playback',
                   style: CompanionTypography.titleSmall.copyWith(
                     color: ext?.textPrimary,
                   ),
@@ -574,7 +610,7 @@ class _SettingsVoiceSectionState extends State<SettingsVoiceSection> {
             key: const ValueKey('settings_voice_barge_in_dropdown'),
             initialValue: settings.bargeInPolicy,
             isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Barge-In Policy'),
+            decoration: const InputDecoration(labelText: 'Interrupt While Speaking'),
             items: bargeInItems,
             onChanged: ctrl.isSaving
                 ? null
@@ -591,7 +627,7 @@ class _SettingsVoiceSectionState extends State<SettingsVoiceSection> {
             key: const ValueKey('settings_voice_vad_dropdown'),
             initialValue: settings.vadSensitivity,
             isExpanded: true,
-            decoration: const InputDecoration(labelText: 'VAD Sensitivity'),
+            decoration: const InputDecoration(labelText: 'Voice Detection Sensitivity'),
             items: vadItems,
             onChanged: ctrl.isSaving
                 ? null
@@ -629,7 +665,7 @@ class _SettingsVoiceSectionState extends State<SettingsVoiceSection> {
                   key: const ValueKey('settings_voice_default_voice_dropdown'),
                   initialValue: settings.defaultVoiceId,
                   isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Default TTS Voice'),
+                  decoration: const InputDecoration(labelText: 'Default Voice'),
                   items: voiceItems,
                   onChanged: ctrl.isSaving
                       ? null
@@ -648,7 +684,7 @@ class _SettingsVoiceSectionState extends State<SettingsVoiceSection> {
                 child: NeumorphicButton(
                   key: const ValueKey('settings_voice_preview_default_button'),
                   size: NeumorphicButtonSize.sm,
-                  icon: const Icon(Icons.volume_up_rounded),
+                  icon: const Icon(LucideIcons.volume2),
                   onPressed: () => ctrl.previewVoice(settings.defaultVoiceId),
                   child: const Text('Preview'),
                 ),
@@ -656,42 +692,20 @@ class _SettingsVoiceSectionState extends State<SettingsVoiceSection> {
             ],
           ),
           const SizedBox(height: CompanionSpacing.md),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Speech Speed',
-                style: CompanionTypography.bodyMedium.copyWith(
-                  color: ext?.textPrimary,
-                ),
-              ),
-              Text(
-                '${currentSpeed.toStringAsFixed(2)}x',
-                style: CompanionTypography.caption.copyWith(
-                  color: ext?.accent,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-          Slider(
+          CompanionSlider(
             key: const ValueKey('settings_voice_speed_slider'),
+            label: 'Speech Speed',
             value: currentSpeed,
             min: 0.5,
             max: 2.0,
-            divisions: 15,
-            label: '${currentSpeed.toStringAsFixed(2)}x',
-            onChanged: ctrl.isSaving
-                ? null
-                : (val) => setState(() => _pendingTtsSpeed = val),
-            onChangeEnd: ctrl.isSaving
-                ? null
-                : (val) {
-                    setState(() => _pendingTtsSpeed = null);
-                    ctrl.updateBackendSettings(
-                      VoiceSettingsUpdate(ttsSpeed: val),
-                    );
-                  },
+            step: 0.1,
+            unit: 'x',
+            disabled: ctrl.isSaving,
+            onChanged: (val) {
+              ctrl.updateBackendSettings(
+                VoiceSettingsUpdate(ttsSpeed: val),
+              );
+            },
           ),
           const Divider(height: CompanionSpacing.lg),
           _SwitchSettingRow(
@@ -798,9 +812,10 @@ class _SwitchSettingRow extends StatelessWidget {
           ),
         ),
         const SizedBox(width: CompanionSpacing.md),
-        Switch(
+        CompanionToggle(
           key: switchKey,
           value: value,
+          disabled: onChanged == null,
           onChanged: onChanged,
         ),
       ],
@@ -835,7 +850,7 @@ class _StatusBadge extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(
-            ready ? Icons.check_circle_outline_rounded : Icons.info_outline_rounded,
+            ready ? LucideIcons.circleCheck : LucideIcons.info,
             size: 13,
             color: color,
           ),

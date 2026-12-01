@@ -97,7 +97,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Storage Diagnostics'), findsOneWidget);
-      expect(find.text('Client Fail-Closed Inspection'), findsOneWidget);
+      expect(find.text('Local Path Check'), findsOneWidget);
       expect(find.text('Bootstrap Locator'), findsOneWidget);
       expect(find.text('Absent (Default OS Path)'), findsWidgets);
     });
@@ -140,6 +140,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Local LLM Model Selection'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('runtime_tab_library')));
+      await tester.pumpAndSettle();
       expect(find.text('Qwen3-VL 2B Instruct'), findsOneWidget);
       expect(find.text('Qwen3-VL 4B Instruct'), findsOneWidget);
       expect(find.text('Verified'), findsOneWidget);
@@ -419,6 +421,8 @@ void main() {
 
       await tester.tap(find.byKey(const Key('settings_nav_runtime')));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('runtime_tab_library')));
+      await tester.pumpAndSettle();
 
       final loadButtons = find.widgetWithText(FilledButton, 'Load Model');
       expect(loadButtons, findsWidgets);
@@ -427,6 +431,10 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.tap(loadButtons.first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      await tester.tap(find.byKey(const Key('runtime_tab_active_model')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 

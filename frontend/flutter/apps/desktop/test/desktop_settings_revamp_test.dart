@@ -380,8 +380,10 @@ void main() {
       expect(controller.selectedSettingsSection, equals(SettingsSectionId.storage));
       expect(find.text('Storage Diagnostics'), findsOneWidget);
 
-      // Switch to Runtime, enter custom URL
+      // Switch to Runtime -> Connection & Logs sub-tab, enter custom URL
       await tester.tap(find.byKey(const Key('settings_nav_runtime')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('runtime_tab_connection')));
       await tester.pumpAndSettle();
       final urlField = find.byKey(const Key('runtime_host_url_input'));
       expect(urlField, findsOneWidget);
@@ -479,10 +481,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(fakeClient.registryCalls, equals(initialCalls + 1));
 
-      // Expand Advanced diagnostics when connected before accessing pairing token field
-      final advToggle = find.byKey(const Key('runtime_advanced_toggle'));
-      await tester.ensureVisible(advToggle);
-      await tester.tap(advToggle);
+      // Switch to Connection & Logs sub-tab to access pairing token field
+      await tester.tap(find.byKey(const Key('runtime_tab_connection')));
       await tester.pumpAndSettle();
 
       // Clear pairing token (marks dirty), switch away and back -> cleared token is not overwritten
