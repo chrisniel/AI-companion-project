@@ -11,15 +11,15 @@
 - [x] Verify clean `develop` baseline (`55995d9`) and create branch `feature/flutter-ui-polish-pass-3`
 - [x] Author implementation plan (`plan-flutter-ui-polish-pass-3.md`)
 - [x] Author branch active tracker (`task-feature-flutter-ui-polish-pass-3.md`)
-- [ ] Commit and push Phase 1 planning files to `origin feature/flutter-ui-polish-pass-3`
+- [ ] Commit and push updated Phase 1 planning files to `origin feature/flutter-ui-polish-pass-3`
 - [ ] Complete Independent Phase 1 Plan Review
 - [ ] Receive Human Owner Plan Approval (**STOP Gate**)
 
 ## Phase 2: Implementation & Verification (Blocked until Phase 1 Approval)
-- [ ] Slice 3A — Settings Shell, Sidebar Cleanup, Reset Confirmation & 4-Tab Appearance
-- [ ] Slice 3B — Remaining 9 Settings Sections (Lucide, Consumer Copy, Collapsible Diagnostics, Error Sanitization)
-- [ ] Slice 3C — `ScheduleScreen` & `NotificationBacklogDrawer` (Lucide, Consumer Copy, Inline Quick-Add, Success Toasts)
-- [ ] Slice 3D — `MemoryScreen` (Text-First Cards, Lucide, `CompanionToggle`, Search & Clear Filters)
+- [ ] Slice 3A — Settings 6-Row Sidebar Consolidation, Shared Top Sub-Tabs, Reset Confirmation & 4-Tab Appearance
+- [ ] Slice 3B — Circular Resource Rings (RAM, Disk, VRAM Budget + CPU Tile), Runtime 3-Tab Split, `profile_access_card` Dark-Mode Fix, `CompanionToggle`/`CompanionSlider` & Consumer Copy
+- [ ] Slice 3C — Home Hero Typography Upgrade, `ScheduleScreen` & `NotificationBacklogDrawer` Polish (Inline Quick-Add, Enum Formatting, Success Toasts) & Studio Dev-Note Cleanup
+- [ ] Slice 3D — `MemoryScreen` (Text-First Cards, `CompanionToggle`, Search & Clear Filters) + Full-App 294/294 Lucide Icon & 26 Raw Error Leak Sweep
 - [ ] Slice 3E — `Ctrl+F` Shortcuts, `--preview-ui` Enrichment & Pass 3 Visual Evidence (`1024×640` `XXL` zero-overflow)
 - [ ] Full `flutter analyze` and `flutter test` clean pass
 
