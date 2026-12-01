@@ -1134,8 +1134,8 @@ class _ProfileChip extends StatelessWidget {
                 children: [
                   Icon(
                     isActive
-                        ? Icons.check_circle_rounded
-                        : Icons.person_outline_rounded,
+                        ? LucideIcons.circleCheck
+                        : LucideIcons.user,
                     size: 16,
                     color: isActive
                         ? accent
@@ -1173,7 +1173,7 @@ class _ProfileChip extends StatelessWidget {
             value: '__create__',
             child: Row(
               children: [
-                Icon(Icons.add_rounded, size: 16),
+                Icon(LucideIcons.plus, size: 16),
                 SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -1192,7 +1192,7 @@ class _ProfileChip extends StatelessWidget {
               value: '__rename__',
               child: Row(
                 children: [
-                  Icon(Icons.edit_outlined, size: 16),
+                  Icon(LucideIcons.pencil, size: 16),
                   SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -1209,7 +1209,7 @@ class _ProfileChip extends StatelessWidget {
               value: '__sign_out__',
               child: Row(
                 children: [
-                  Icon(Icons.logout_rounded, size: 16),
+                  Icon(LucideIcons.logOut, size: 16),
                   SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -1228,7 +1228,7 @@ class _ProfileChip extends StatelessWidget {
             value: '__settings__',
             child: Row(
               children: [
-                Icon(Icons.settings_outlined, size: 16),
+                Icon(LucideIcons.settings, size: 16),
                 SizedBox(width: 8),
                 Expanded(
                   child: Text(

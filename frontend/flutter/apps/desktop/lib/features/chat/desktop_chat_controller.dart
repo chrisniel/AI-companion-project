@@ -3,6 +3,8 @@ import 'package:companion_api/companion_api.dart';
 import 'package:companion_core/companion_core.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../platform/companion_error_formatter.dart';
+
 /// Connection status between the Flutter desktop client and the Local AI Runtime.
 enum RuntimeConnectionStatus {
   unconnected,
@@ -757,7 +759,7 @@ class DesktopChatController extends ChangeNotifier {
     } catch (e) {
       if (_configEpoch != epoch || _isDisposed) return;
       _connectionStatus = RuntimeConnectionStatus.unconnected;
-      _errorMessage = e.toString();
+      _errorMessage = formatCompanionError(e);
       _activeModelName = null;
     }
 
@@ -782,7 +784,7 @@ class DesktopChatController extends ChangeNotifier {
       }
     } catch (e) {
       if (_isDisposed || epoch != _configEpoch) return;
-      _conversationError = e.toString();
+      _conversationError = formatCompanionError(e);
     } finally {
       if (!_isDisposed && epoch == _configEpoch) {
         _isLoadingConversations = false;
@@ -881,7 +883,7 @@ class DesktopChatController extends ChangeNotifier {
       await selectConversation(created);
     } catch (e) {
       if (_isDisposed || epoch != _configEpoch) return;
-      _errorMessage = 'Failed to create conversation: $e';
+      _errorMessage = 'Failed to create conversation: ${formatCompanionError(e)}';
       if (!_isDisposed) notifyListeners();
       rethrow;
     } finally {
@@ -933,7 +935,7 @@ class DesktopChatController extends ChangeNotifier {
       }
     } catch (e) {
       if (_isDisposed || epoch != _configEpoch) return;
-      _errorMessage = 'Failed to delete conversation: $e';
+      _errorMessage = 'Failed to delete conversation: ${formatCompanionError(e)}';
       if (!_isDisposed) notifyListeners();
       rethrow;
     }
@@ -995,7 +997,7 @@ class DesktopChatController extends ChangeNotifier {
       return response;
     } catch (e) {
       if (_isDisposed || epoch != _configEpoch) return null;
-      _errorMessage = 'Failed to compact context: $e';
+      _errorMessage = 'Failed to compact context: ${formatCompanionError(e)}';
       return null;
     } finally {
       if (!_isDisposed && epoch == _configEpoch) {
@@ -1031,7 +1033,7 @@ class DesktopChatController extends ChangeNotifier {
       return !_isDisposed && epoch == _configEpoch;
     } catch (e) {
       if (_isDisposed || epoch != _configEpoch) return false;
-      _errorMessage = 'Failed to bookmark message: $e';
+      _errorMessage = 'Failed to bookmark message: ${formatCompanionError(e)}';
       notifyListeners();
       return false;
     }
@@ -1121,7 +1123,7 @@ class DesktopChatController extends ChangeNotifier {
         if (_isDisposed || epoch != _configEpoch) return false;
       } catch (e) {
         if (_isDisposed || epoch != _configEpoch) return false;
-        _errorMessage = 'Failed to prepare conversation: $e';
+        _errorMessage = 'Failed to prepare conversation: ${formatCompanionError(e)}';
         if (!_isDisposed) notifyListeners();
         return false;
       }
@@ -1421,7 +1423,7 @@ class DesktopChatController extends ChangeNotifier {
             // Transport error before HTTP response or mid-stream
             if (!hasBeenAccepted) {
               _errorMessage =
-                  'Connection interrupted before server confirmed message acceptance: $err. Please check connection and reload conversation before retrying.';
+                  'Connection interrupted before server confirmed message acceptance: ${formatCompanionError(err)}. Please check connection and reload conversation before retrying.';
               // Reconcile uncertain outcome without blindly retrying
               loadMessages(boundConvId, expectedTurnToken: turnToken);
             } else {
@@ -1485,7 +1487,7 @@ class DesktopChatController extends ChangeNotifier {
           _errorMessage = e.message;
         }
       } else {
-        _errorMessage = e.toString();
+        _errorMessage = formatCompanionError(e);
       }
       _finalizeTurn(boundConvId, turnToken, hasBeenAccepted: false);
       if (!completer.isCompleted) completer.complete(false);
@@ -1573,7 +1575,7 @@ class DesktopChatController extends ChangeNotifier {
       return null;
     } catch (e) {
       if (_isDisposed || epoch != _configEpoch) return null;
-      _errorMessage = e.toString();
+      _errorMessage = formatCompanionError(e);
       notifyListeners();
       return null;
     }
@@ -1701,7 +1703,7 @@ class DesktopChatController extends ChangeNotifier {
       notifyListeners();
     } catch (e) {
       if (_isDisposed || epoch != _configEpoch) return;
-      _errorMessage = 'Failed to rename conversation: $e';
+      _errorMessage = 'Failed to rename conversation: ${formatCompanionError(e)}';
       if (!_isDisposed) notifyListeners();
       rethrow;
     }

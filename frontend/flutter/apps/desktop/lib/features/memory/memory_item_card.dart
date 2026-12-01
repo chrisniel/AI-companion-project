@@ -43,76 +43,29 @@ class MemoryItemCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Header Badges
+          // 1. Memory Statement FIRST (calm text-first hierarchy) + Core Star
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: Wrap(
-                  spacing: CompanionSpacing.xs,
-                  runSpacing: CompanionSpacing.xs,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    // Category badge
-                    _buildBadge(
-                      label: memory.category.toUpperCase(),
-                      backgroundColor: (ext?.accent ?? CompanionColors.lightAccent).withValues(alpha: 0.12),
-                      textColor: ext?.accent ?? CompanionColors.lightAccent,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    memory.content,
+                    style: CompanionTypography.bodyLarge.copyWith(
+                      color: ext?.textPrimary,
+                      fontWeight: FontWeight.w500,
+                      height: 1.45,
                     ),
-
-                    // Scope badge
-                    _buildBadge(
-                      label: memory.scope.toUpperCase(),
-                      backgroundColor: isDark ? Colors.white10 : Colors.black12,
-                      textColor: ext?.textSecondary ?? Colors.grey,
-                    ),
-
-                    // Status badge
-                    if (isConflict)
-                      _buildBadge(
-                        label: 'CONFLICT',
-                        backgroundColor: Colors.red.withValues(alpha: 0.15),
-                        textColor: Colors.redAccent,
-                      )
-                    else if (isPending)
-                      _buildBadge(
-                        label: 'PENDING REVIEW',
-                        backgroundColor: Colors.amber.withValues(alpha: 0.15),
-                        textColor: Colors.amber,
-                      )
-                    else
-                      _buildBadge(
-                        label: 'VERIFIED',
-                        backgroundColor: Colors.green.withValues(alpha: 0.12),
-                        textColor: Colors.green,
-                      ),
-
-                    // Recall Frequency Counter Badge
-                    if (memory.recallCount > 0)
-                      _buildBadge(
-                        label: 'RECALLED ${memory.recallCount}×',
-                        backgroundColor: (ext?.accentSecondary ?? ext?.accent ?? CompanionColors.lightAccent)
-                            .withValues(alpha: 0.14),
-                        textColor: ext?.accent ?? CompanionColors.lightAccent,
-                      ),
-
-                    // Remaining TTL Badge for Short-Term Context
-                    if (ttlLabel != null)
-                      _buildBadge(
-                        label: ttlLabel,
-                        backgroundColor: Colors.orange.withValues(alpha: 0.15),
-                        textColor: Colors.orangeAccent,
-                      ),
-                  ],
+                  ),
                 ),
               ),
-
-              // Core Star
+              const SizedBox(width: CompanionSpacing.xs),
               IconButton(
                 icon: Icon(
-                  memory.isCore ? Icons.star_rounded : Icons.star_outline_rounded,
+                  memory.isCore ? LucideIcons.star : LucideIcons.starOff,
                   color: memory.isCore ? Colors.amber : ext?.textSecondary,
-                  size: 20,
+                  size: 18,
                 ),
                 tooltip: memory.isCore ? 'Unpin from Core' : 'Pin as Core Memory',
                 visualDensity: VisualDensity.compact,
@@ -126,18 +79,8 @@ class MemoryItemCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: CompanionSpacing.sm),
 
-          // Content
-          Text(
-            memory.content,
-            style: CompanionTypography.bodyMedium.copyWith(
-              color: ext?.textPrimary,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-
-          // Trigger Keyword Pills (Lorebook Activation Triggers)
+          // 2. Trigger Keyword Pills
           if (keywords.isNotEmpty) ...[
             const SizedBox(height: CompanionSpacing.xs),
             Wrap(
@@ -167,6 +110,61 @@ class MemoryItemCard extends StatelessWidget {
                   .toList(),
             ),
           ],
+
+          const SizedBox(height: CompanionSpacing.sm),
+
+          // 3. Calm Metadata Row Underneath (colored pills only for notable/actionable states)
+          Wrap(
+            spacing: CompanionSpacing.xs,
+            runSpacing: CompanionSpacing.xs,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (isConflict)
+                _buildBadge(
+                  label: 'CONFLICT',
+                  backgroundColor: Colors.red.withValues(alpha: 0.15),
+                  textColor: Colors.redAccent,
+                )
+              else if (isPending)
+                _buildBadge(
+                  label: 'PENDING REVIEW',
+                  backgroundColor: Colors.amber.withValues(alpha: 0.15),
+                  textColor: Colors.amber,
+                )
+              else
+                _buildBadge(
+                  label: 'VERIFIED',
+                  backgroundColor: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05),
+                  textColor: ext?.textSecondary ?? CompanionColors.lightTextSecondary,
+                ),
+
+              if (ttlLabel != null)
+                _buildBadge(
+                  label: ttlLabel,
+                  backgroundColor: Colors.orange.withValues(alpha: 0.15),
+                  textColor: Colors.orangeAccent,
+                ),
+
+              _buildBadge(
+                label: memory.category.toUpperCase(),
+                backgroundColor: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05),
+                textColor: ext?.textSecondary ?? CompanionColors.lightTextSecondary,
+              ),
+
+              _buildBadge(
+                label: memory.scope.toUpperCase(),
+                backgroundColor: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05),
+                textColor: ext?.textMuted ?? CompanionColors.lightTextMuted,
+              ),
+
+              if (memory.recallCount > 0)
+                _buildBadge(
+                  label: 'RECALLED ${memory.recallCount}×',
+                  backgroundColor: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05),
+                  textColor: ext?.textSecondary ?? CompanionColors.lightTextSecondary,
+                ),
+            ],
+          ),
           const SizedBox(height: CompanionSpacing.sm),
 
           // Action Bar
@@ -176,7 +174,7 @@ class MemoryItemCard extends StatelessWidget {
               if (isShortTerm && !isConflict) ...[
                 OutlinedButton.icon(
                   key: Key('promote_memory_${memory.id}'),
-                  icon: const Icon(Icons.arrow_upward_rounded, size: 15),
+                  icon: const Icon(LucideIcons.arrowUp, size: 15),
                   label: const Text('Promote'),
                   style: OutlinedButton.styleFrom(
                     visualDensity: VisualDensity.compact,
@@ -188,7 +186,7 @@ class MemoryItemCard extends StatelessWidget {
               ],
               if (isPending && !isConflict) ...[
                 FilledButton.tonalIcon(
-                  icon: const Icon(Icons.check_rounded, size: 16),
+                  icon: const Icon(LucideIcons.check, size: 16),
                   label: const Text('Approve'),
                   style: FilledButton.styleFrom(
                     visualDensity: VisualDensity.compact,
@@ -199,7 +197,7 @@ class MemoryItemCard extends StatelessWidget {
                 const SizedBox(width: CompanionSpacing.sm),
               ],
               IconButton(
-                icon: Icon(Icons.edit_outlined, size: 18, color: ext?.textSecondary),
+                icon: Icon(LucideIcons.pencil, size: 18, color: ext?.textSecondary),
                 tooltip: 'Edit Memory',
                 visualDensity: VisualDensity.compact,
                 splashRadius: 16,
@@ -217,7 +215,7 @@ class MemoryItemCard extends StatelessWidget {
                 },
               ),
               IconButton(
-                icon: const Icon(Icons.delete_outline_rounded, size: 18, color: Colors.redAccent),
+                icon: const Icon(LucideIcons.trash2, size: 18, color: Colors.redAccent),
                 tooltip: 'Delete Memory',
                 visualDensity: VisualDensity.compact,
                 splashRadius: 16,
@@ -257,12 +255,12 @@ class MemoryItemCard extends StatelessWidget {
     final parsed = DateTime.tryParse(expiresAtIso);
     if (parsed == null) return null;
     final diff = parsed.toUtc().difference(DateTime.now().toUtc());
-    if (diff <= Duration.zero) return 'EXPIRED';
+    if (diff <= Duration.zero) return 'Expired';
     if (diff.inHours < 24) {
       final hours = diff.inHours < 1 ? 1 : diff.inHours;
-      return 'TTL ${hours}H LEFT';
+      return 'Expires in ${hours}h';
     }
-    return 'TTL ${diff.inDays}D LEFT';
+    return 'Expires in ${diff.inDays}d';
   }
 
   Widget _buildBadge({

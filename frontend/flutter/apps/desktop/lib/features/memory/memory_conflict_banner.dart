@@ -38,7 +38,7 @@ class MemoryConflictBanner extends StatelessWidget {
           Row(
             children: [
               const Icon(
-                Icons.warning_amber_rounded,
+                LucideIcons.triangleAlert,
                 color: Colors.amber,
                 size: 22,
               ),
@@ -132,7 +132,7 @@ class _ConflictItemCard extends StatelessWidget {
             runSpacing: CompanionSpacing.xs,
             children: [
               OutlinedButton.icon(
-                icon: const Icon(Icons.check_rounded, size: 16),
+                icon: const Icon(LucideIcons.check, size: 16),
                 label: const Text('Keep New'),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: ext?.accent ?? CompanionColors.lightAccent,
@@ -141,7 +141,7 @@ class _ConflictItemCard extends StatelessWidget {
                 onPressed: () => controller.resolveConflictKeepNew(conflictMemory: conflict),
               ),
               OutlinedButton.icon(
-                icon: const Icon(Icons.close_rounded, size: 16),
+                icon: const Icon(LucideIcons.x, size: 16),
                 label: const Text('Keep Old (Discard New)'),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: ext?.textSecondary,
@@ -150,7 +150,7 @@ class _ConflictItemCard extends StatelessWidget {
                 onPressed: () => controller.resolveConflictKeepOld(conflictMemory: conflict),
               ),
               OutlinedButton.icon(
-                icon: const Icon(Icons.edit_rounded, size: 16),
+                icon: const Icon(LucideIcons.pencil, size: 16),
                 label: const Text('Edit & Merge'),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: ext?.textPrimary,

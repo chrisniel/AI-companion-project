@@ -124,7 +124,7 @@ class LiveVoiceStagePanel extends StatelessWidget {
                               Row(
                                 children: [
                                   Icon(
-                                    muted ? Icons.mic_off_rounded : Icons.graphic_eq_rounded,
+                                    muted ? LucideIcons.micOff : LucideIcons.audioLines,
                                     size: 14,
                                     color: ext?.textSecondary,
                                   ),
@@ -165,8 +165,8 @@ class LiveVoiceStagePanel extends StatelessWidget {
                               icon: Icon(
                                 controller.liveInputMode ==
                                         LiveVoiceInputMode.tapToSend
-                                    ? Icons.touch_app_rounded
-                                    : Icons.hearing_rounded,
+                                    ? LucideIcons.pointer
+                                    : LucideIcons.ear,
                               ),
                               tooltip: controller.liveInputMode ==
                                       LiveVoiceInputMode.tapToSend
@@ -188,7 +188,7 @@ class LiveVoiceStagePanel extends StatelessWidget {
                             NeumorphicButton(
                               key: const ValueKey('live_voice_send_now_button'),
                               size: NeumorphicButtonSize.sm,
-                              icon: const Icon(Icons.send_rounded),
+                              icon: const Icon(LucideIcons.send),
                               tooltip: 'Send buffered speech now',
                               onPressed: controller.isLiveVoiceActive &&
                                       !muted &&
@@ -202,7 +202,7 @@ class LiveVoiceStagePanel extends StatelessWidget {
                               size: NeumorphicButtonSize.sm,
                               selected: muted,
                               icon: Icon(
-                                muted ? Icons.mic_off_rounded : Icons.mic_rounded,
+                                muted ? LucideIcons.micOff : LucideIcons.mic,
                                 color: muted ? ext?.warning : null,
                               ),
                               tooltip:
@@ -213,7 +213,7 @@ class LiveVoiceStagePanel extends StatelessWidget {
                             NeumorphicButton(
                               key: const ValueKey('live_voice_interrupt_button'),
                               size: NeumorphicButtonSize.sm,
-                              icon: const Icon(Icons.pan_tool_alt_rounded),
+                              icon: const Icon(LucideIcons.hand),
                               tooltip: 'Interrupt reply (Space when composer unfocused)',
                               onPressed: phase == VoiceSessionPhase.speaking ||
                                       phase == VoiceSessionPhase.thinking
@@ -225,7 +225,7 @@ class LiveVoiceStagePanel extends StatelessWidget {
                               key: const ValueKey('live_voice_end_button'),
                               size: NeumorphicButtonSize.sm,
                               icon: Icon(
-                                Icons.call_end_rounded,
+                                LucideIcons.phoneOff,
                                 color: ext?.danger ?? Colors.redAccent,
                               ),
                               tooltip:
@@ -249,7 +249,7 @@ class LiveVoiceStagePanel extends StatelessWidget {
                   Row(
                     children: [
                       Icon(
-                        Icons.build_circle_outlined,
+                        LucideIcons.wrench,
                         size: 14,
                         color: ext?.accent,
                       ),
@@ -366,14 +366,14 @@ class LiveVoiceStagePanel extends StatelessWidget {
   }
 
   IconData _phaseIcon(VoiceSessionPhase phase, bool muted) {
-    if (muted) return Icons.mic_off_rounded;
+    if (muted) return LucideIcons.micOff;
     return switch (phase) {
-      VoiceSessionPhase.listening => Icons.mic_rounded,
-      VoiceSessionPhase.thinking => Icons.auto_awesome_rounded,
-      VoiceSessionPhase.speaking => Icons.graphic_eq_rounded,
-      VoiceSessionPhase.connectingWs => Icons.sync_rounded,
-      VoiceSessionPhase.errored => Icons.error_outline_rounded,
-      _ => Icons.mic_rounded,
+      VoiceSessionPhase.listening => LucideIcons.mic,
+      VoiceSessionPhase.thinking => LucideIcons.sparkles,
+      VoiceSessionPhase.speaking => LucideIcons.audioLines,
+      VoiceSessionPhase.connectingWs => LucideIcons.refreshCw,
+      VoiceSessionPhase.errored => LucideIcons.circleAlert,
+      _ => LucideIcons.mic,
     };
   }
 }

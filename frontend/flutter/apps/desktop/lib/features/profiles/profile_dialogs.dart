@@ -1,4 +1,5 @@
 import 'package:companion_api/companion_api.dart';
+import 'package:companion_design/companion_design.dart';
 import 'package:flutter/material.dart';
 import 'desktop_profile_controller.dart';
 
@@ -555,7 +556,7 @@ class _PermanentDeleteProfileDialogState
           children: [
             const Row(
               children: [
-                Icon(Icons.warning_amber_rounded, color: Colors.red, size: 22),
+                Icon(LucideIcons.triangleAlert, color: Colors.red, size: 22),
                 SizedBox(width: 8),
                 Expanded(
                   child: Text(

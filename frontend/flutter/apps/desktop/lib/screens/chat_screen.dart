@@ -699,7 +699,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 height: 12,
                 child: CircularProgressIndicator(strokeWidth: 2),
               )
-            : const Icon(Icons.compress_rounded, size: 14);
+            : const Icon(LucideIcons.minimize2, size: 14);
         final List<Widget> compactionControls = [
           const SizedBox(width: CompanionSpacing.xs),
           Tooltip(
@@ -792,7 +792,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
-                        Icons.summarize_outlined,
+                        LucideIcons.fileText,
                         size: 12,
                         color: ext?.accent ?? CompanionColors.lightAccent,
                       ),
@@ -879,7 +879,7 @@ class _ChatScreenState extends State<ChatScreen> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
-                              Icons.person_outline_rounded,
+                              LucideIcons.user,
                               size: 12,
                               color: ext?.textSecondary,
                             ),
@@ -915,7 +915,7 @@ class _ChatScreenState extends State<ChatScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
-                            Icons.face_rounded,
+                            LucideIcons.smile,
                             size: 12,
                             color: ext?.accent ?? CompanionColors.lightAccent,
                           ),
@@ -972,7 +972,7 @@ class _ChatScreenState extends State<ChatScreen> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
-                              Icons.add_circle_outline_rounded,
+                              LucideIcons.circlePlus,
                               size: 12,
                               color: ext?.textSecondary,
                             ),
@@ -1055,8 +1055,8 @@ class _ChatScreenState extends State<ChatScreen> {
                     accentOnSelected: false,
                     icon: Icon(
                       isLive
-                          ? Icons.call_end_rounded
-                          : Icons.record_voice_over_rounded,
+                          ? LucideIcons.phoneOff
+                          : LucideIcons.speech,
                       size: 16,
                       color: isLive
                           ? (ext?.danger ?? CompanionColors.danger)
@@ -1084,8 +1084,8 @@ class _ChatScreenState extends State<ChatScreen> {
                     selected: autoRead,
                     icon: Icon(
                       autoRead
-                          ? Icons.volume_up_rounded
-                          : Icons.volume_off_rounded,
+                          ? LucideIcons.volume2
+                          : LucideIcons.volumeX,
                       size: 16,
                       color: autoRead ? ext?.accent : null,
                     ),
@@ -1106,8 +1106,8 @@ class _ChatScreenState extends State<ChatScreen> {
                     selected: vc.isAudioMuted,
                     icon: Icon(
                       vc.isAudioMuted
-                          ? Icons.mic_off_rounded
-                          : Icons.mic_none_rounded,
+                          ? LucideIcons.micOff
+                          : LucideIcons.mic,
                       size: 16,
                       color: vc.isAudioMuted
                           ? (ext?.warning ?? CompanionColors.warning)
@@ -1145,7 +1145,7 @@ class _ChatScreenState extends State<ChatScreen> {
           title: Row(
             children: [
               Icon(
-                Icons.summarize_outlined,
+                LucideIcons.fileText,
                 size: 20,
                 color: ext?.accent ?? CompanionColors.lightAccent,
               ),
@@ -1212,21 +1212,21 @@ class _ChatScreenState extends State<ChatScreen> {
   IconData _modelBadgeIcon(ModelRuntimeStateCategory category) {
     switch (category) {
       case ModelRuntimeStateCategory.modelReady:
-        return Icons.auto_awesome_rounded;
+        return LucideIcons.sparkles;
       case ModelRuntimeStateCategory.modelSleeping:
-        return Icons.bedtime_rounded;
+        return LucideIcons.moon;
       case ModelRuntimeStateCategory.modelLoading:
-        return Icons.hourglass_top_rounded;
+        return LucideIcons.hourglass;
       case ModelRuntimeStateCategory.modelSelectionRequired:
-        return Icons.tune_rounded;
+        return LucideIcons.slidersHorizontal;
       case ModelRuntimeStateCategory.modelLoadFailed:
-        return Icons.error_outline_rounded;
+        return LucideIcons.circleAlert;
       case ModelRuntimeStateCategory.pairingRequired:
-        return Icons.key_rounded;
+        return LucideIcons.key;
       case ModelRuntimeStateCategory.modelUnloaded:
       case ModelRuntimeStateCategory.authenticatedNoModel:
       case ModelRuntimeStateCategory.unreachable:
-        return Icons.memory_rounded;
+        return LucideIcons.cpu;
     }
   }
 
@@ -1324,7 +1324,7 @@ class _ChatScreenState extends State<ChatScreen> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
-                          Icons.face_rounded,
+                          LucideIcons.smile,
                           size: 14,
                           color: ext?.accent ?? CompanionColors.lightAccent,
                         ),
@@ -1377,7 +1377,7 @@ class _ChatScreenState extends State<ChatScreen> {
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.tune_rounded, size: 18, color: ext?.warning ?? CompanionColors.warning),
+                          Icon(LucideIcons.slidersHorizontal, size: 18, color: ext?.warning ?? CompanionColors.warning),
                           const SizedBox(width: CompanionSpacing.xs),
                           Text(
                             'No Model Selected',
@@ -1398,7 +1398,7 @@ class _ChatScreenState extends State<ChatScreen> {
                         const SizedBox(height: CompanionSpacing.md),
                         FilledButton.tonalIcon(
                           onPressed: widget.onNavigateToSettings,
-                          icon: const Icon(Icons.settings_rounded, size: 16),
+                          icon: const Icon(LucideIcons.settings, size: 16),
                           label: const Text('Choose a Model in Settings'),
                         ),
                       ],
@@ -1935,7 +1935,7 @@ class _ChatScreenState extends State<ChatScreen> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(
-                                Icons.timer_outlined,
+                                LucideIcons.timer,
                                 size: 16,
                                 color: ext?.warning ?? CompanionColors.warning,
                               ),
@@ -1955,7 +1955,7 @@ class _ChatScreenState extends State<ChatScreen> {
                               visualDensity: VisualDensity.compact,
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                             ),
-                            icon: const Icon(Icons.arrow_forward_rounded, size: 14),
+                            icon: const Icon(LucideIcons.arrowRight, size: 14),
                             label: const Text('Continue response', style: TextStyle(fontSize: 12)),
                             onPressed: () {
                               _effectiveController.sendMessage('Continue');
@@ -2002,8 +2002,8 @@ class _ChatScreenState extends State<ChatScreen> {
                             ),
                             icon: Icon(
                               isSpeakingThis
-                                  ? Icons.stop_rounded
-                                  : Icons.volume_up_rounded,
+                                  ? LucideIcons.square
+                                  : LucideIcons.volume2,
                               size: 14,
                             ),
                             label: Text(
@@ -2040,7 +2040,7 @@ class _ChatScreenState extends State<ChatScreen> {
             shape: BoxShape.circle,
           ),
           child: Icon(
-            Icons.smart_toy_rounded,
+            LucideIcons.bot,
             size: 18,
             color: ext?.accent ?? CompanionColors.lightAccent,
           ),
@@ -2150,18 +2150,18 @@ class _ChatScreenState extends State<ChatScreen> {
   ) {
     final low = condition.toLowerCase();
     if (low.contains('thunder') || low.contains('storm')) {
-      return (icon: Icons.thunderstorm_rounded, color: Colors.amberAccent);
+      return (icon: LucideIcons.cloudLightning, color: Colors.amberAccent);
     }
     if (low.contains('drizzle') || low.contains('rain') || low.contains('shower')) {
-      return (icon: Icons.water_drop_rounded, color: Colors.lightBlueAccent);
+      return (icon: LucideIcons.droplet, color: Colors.lightBlueAccent);
     }
     if (low.contains('partly')) {
-      return (icon: Icons.wb_cloudy_rounded, color: ext?.accent ?? CompanionColors.lightAccent);
+      return (icon: LucideIcons.cloudy, color: ext?.accent ?? CompanionColors.lightAccent);
     }
     if (low.contains('overcast') || low.contains('cloud') || low.contains('fog')) {
-      return (icon: Icons.cloud_rounded, color: ext?.textSecondary ?? Colors.blueGrey);
+      return (icon: LucideIcons.cloud, color: ext?.textSecondary ?? Colors.blueGrey);
     }
-    return (icon: Icons.wb_sunny_rounded, color: Colors.orangeAccent);
+    return (icon: LucideIcons.sun, color: Colors.orangeAccent);
   }
 
   String _formatShortDateLabel(String isoDate) {
@@ -2358,7 +2358,7 @@ class _ChatScreenState extends State<ChatScreen> {
           Row(
             children: [
               Icon(
-                Icons.water_drop_outlined,
+                LucideIcons.droplet,
                 size: 11,
                 color: Colors.lightBlueAccent.withValues(alpha: 0.9),
               ),
@@ -2383,18 +2383,18 @@ class _ChatScreenState extends State<ChatScreen> {
     bool isDark,
   ) {
     final (IconData icon, String title) = switch (receipt.toolName) {
-      'create_reminder' => (Icons.alarm_add_rounded, 'Reminder Set'),
-      'list_reminders' => (Icons.event_note_rounded, 'Reminders Checked'),
-      'delete_reminder' => (Icons.event_busy_rounded, 'Reminder Removed'),
-      'create_task' => (Icons.task_alt_rounded, 'Task Added'),
-      'update_task' => (Icons.check_circle_outline_rounded, 'Task Updated'),
-      'list_tasks' => (Icons.checklist_rounded, 'Tasks Checked'),
-      'delete_task' => (Icons.delete_outline_rounded, 'Task Removed'),
-      'create_alarm' => (Icons.alarm_rounded, 'Alarm Set'),
-      'list_alarms' => (Icons.access_alarms_rounded, 'Alarms Checked'),
-      'delete_alarm' => (Icons.alarm_off_rounded, 'Alarm Removed'),
-      'search_memories' => (Icons.psychology_alt_rounded, 'Memories Checked'),
-      _ => (Icons.auto_awesome_rounded, 'Assistant Action'),
+      'create_reminder' => (LucideIcons.alarmClockPlus, 'Reminder Set'),
+      'list_reminders' => (LucideIcons.calendar, 'Reminders Checked'),
+      'delete_reminder' => (LucideIcons.calendarX, 'Reminder Removed'),
+      'create_task' => (LucideIcons.circleCheck, 'Task Added'),
+      'update_task' => (LucideIcons.circleCheck, 'Task Updated'),
+      'list_tasks' => (LucideIcons.listChecks, 'Tasks Checked'),
+      'delete_task' => (LucideIcons.trash2, 'Task Removed'),
+      'create_alarm' => (LucideIcons.alarmClock, 'Alarm Set'),
+      'list_alarms' => (LucideIcons.alarmClock, 'Alarms Checked'),
+      'delete_alarm' => (LucideIcons.alarmClockOff, 'Alarm Removed'),
+      'search_memories' => (LucideIcons.brain, 'Memories Checked'),
+      _ => (LucideIcons.sparkles, 'Assistant Action'),
     };
     final accent = ext?.accent ?? CompanionColors.lightAccent;
     return Container(
@@ -2471,7 +2471,7 @@ class _ChatScreenState extends State<ChatScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(
-            isWarning ? Icons.hourglass_bottom_rounded : Icons.shield_outlined,
+            isWarning ? LucideIcons.hourglass : LucideIcons.shield,
             size: 16,
             color: color,
           ),
@@ -2537,7 +2537,7 @@ class _ChatScreenState extends State<ChatScreen> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.public_rounded, size: 14, color: ext?.accent),
+                Icon(LucideIcons.globe, size: 14, color: ext?.accent),
                 const SizedBox(width: 6),
                 Text(
                   'Sources (${msg.sources.length})',
@@ -2548,7 +2548,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 ),
                 const SizedBox(width: 4),
                 Icon(
-                  expanded ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+                  expanded ? LucideIcons.chevronUp : LucideIcons.chevronDown,
                   size: 16,
                   color: ext?.textSecondary,
                 ),
@@ -2595,7 +2595,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   ),
                   IconButton(
                     tooltip: 'Copy source URL',
-                    icon: const Icon(Icons.copy_rounded, size: 14),
+                    icon: const Icon(LucideIcons.copy, size: 14),
                     onPressed: () {
                       Clipboard.setData(ClipboardData(text: src.url));
                     },
@@ -2730,7 +2730,7 @@ class _ChatScreenState extends State<ChatScreen> {
       child: Row(
         children: [
           Icon(
-            vc.isAudioMuted ? Icons.mic_off_rounded : Icons.error_outline_rounded,
+            vc.isAudioMuted ? LucideIcons.micOff : LucideIcons.circleAlert,
             size: 16,
             color: bannerColor,
           ),
@@ -2751,7 +2751,7 @@ class _ChatScreenState extends State<ChatScreen> {
           ],
           IconButton(
             tooltip: 'Dismiss voice notice',
-            icon: Icon(Icons.close_rounded, size: 16, color: ext?.textSecondary),
+            icon: Icon(LucideIcons.x, size: 16, color: ext?.textSecondary),
             onPressed: vc.clearError,
           ),
         ],
@@ -2784,7 +2784,7 @@ class _ChatScreenState extends State<ChatScreen> {
       child: Row(
         children: [
           Icon(
-            isSelectionError ? Icons.tune_rounded : Icons.error_outline_rounded,
+            isSelectionError ? LucideIcons.slidersHorizontal : LucideIcons.circleAlert,
             size: 16,
             color: bannerColor,
           ),
@@ -2801,7 +2801,7 @@ class _ChatScreenState extends State<ChatScreen> {
             const SizedBox(width: CompanionSpacing.sm),
             OutlinedButton.icon(
               onPressed: widget.onNavigateToSettings,
-              icon: const Icon(Icons.settings_rounded, size: 14),
+              icon: const Icon(LucideIcons.settings, size: 14),
               label: const Text('Open Settings'),
               style: OutlinedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
