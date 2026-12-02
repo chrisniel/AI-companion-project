@@ -29,7 +29,7 @@
 
 5. **Slice 3E (`68f8479` + live-QA follow-up) — Overflow & Assertion Fixes, Live-QA Polish, Visual Evidence & Test Alignment:**
    - Fixed `ScheduleScreen` empty-state vertical overflow (`SingleChildScrollView`), `SettingsGeneralSection` `ExpansionTile` inside `DecoratedBox` assertion (`InkWell` toggle), and `ProfileAccessCard` `const` constructor lint.
-   - Live-QA follow-up: converted the Chat zoom pill into a non-interactive 3s auto-hiding top-right HUD (`chat_zoom_hud_pill`), removed the redundant `Appearance & Theme` hero header so sub-tabs align with `General` alongside right-aligned `Reset to Defaults` (Option A), removed `Ctrl+F` search focus, and added tier-aware Memory search placeholders (`Search Knowledge...` / `Long-Term` / `Short-Term`).
+   - Live-QA follow-up: converted the Chat zoom pill into a non-interactive 3s auto-hiding top-right HUD (`chat_zoom_hud_pill`), removed the redundant `Appearance & Theme` hero header so sub-tabs align with `General` alongside right-aligned `Reset to Defaults` (Option A), removed `Ctrl+F` search focus, added tier-aware Memory search placeholders (`Search Knowledge...` / `Long-Term` / `Short-Term`), and added an interactive pure-Flutter HSV `CompanionColorWheelPicker` / dialog for Custom Accent, Solid Background, and Gradient stops (with HEX reset sync).
    - Added Pass 3 visual evidence captures (`10`–`12`) in `visual_evidence_runner.dart` and aligned widget tests.
 
 ---
@@ -41,7 +41,7 @@
 | Material `Icons.` audit | `frontend/flutter/apps/desktop/lib/**/*.dart` | **0 matches** | Verified via `Select-String -Pattern '\bIcons\.'` |
 | Static analysis | `frontend/flutter` (`dart analyze .`) | **No issues found!** | Exit code 0 |
 | Package unit tests | `companion_core`, `companion_api`, `companion_design` | **175 / 175 passed** | Exit code 0 |
-| Desktop widget & unit tests | `apps/desktop/test/*_test.dart` (excluding `windows_runtime_supervision_acceptance_test.dart`) | **482 / 482 passed** | `windows_runtime_supervision_acceptance_test.dart` requires `backend/.venv/Scripts/pythonw.exe` (`COMPANION_RUNTIME_EXE`), which is verified in CI |
+| Desktop widget & unit tests | `apps/desktop/test/*_test.dart` (excluding `windows_runtime_supervision_acceptance_test.dart`) | **483 / 483 passed** | `windows_runtime_supervision_acceptance_test.dart` requires `backend/.venv/Scripts/pythonw.exe` (`COMPANION_RUNTIME_EXE`), which is verified in CI |
 
 ---
 

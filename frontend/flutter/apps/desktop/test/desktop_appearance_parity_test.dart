@@ -429,5 +429,92 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Live Appearance & Glass Preview'), findsOneWidget);
     });
+
+    testWidgets('HSV color wheel picks custom accent, solid background, and resets HEX state',
+        (tester) async {
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.physicalSize = const Size(1280, 900);
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final controller = DesktopSettingsController();
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: CompanionTheme.dark(),
+          home: Scaffold(
+            body: SettingsScreen(controller: controller),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 1. Expand Custom Accent Color and tap off-center on the inline HSV wheel
+      await tester.ensureVisible(find.text('Custom Accent Color'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Custom Accent Color'));
+      await tester.pumpAndSettle();
+
+      final wheelFinder = find.byKey(const Key('custom_accent_color_wheel'));
+      expect(wheelFinder, findsOneWidget);
+      await tester.ensureVisible(wheelFinder);
+      await tester.pumpAndSettle();
+      final wheelRect = tester.getRect(wheelFinder);
+      await tester.tapAt(wheelRect.center + Offset(wheelRect.width * 0.35, 0));
+      await tester.pumpAndSettle();
+
+      expect(controller.customAccentColor, isNotNull);
+      final hexField = tester.widget<TextField>(
+        find.descendant(
+          of: find.byKey(const Key('custom_accent_hex_field')),
+          matching: find.byType(TextField),
+        ),
+      );
+      expect(hexField.controller?.text, startsWith('#'));
+      expect(hexField.controller?.text, isNot(equals('#38BDF8')));
+
+      // 2. Switch to Backdrop & Glass -> Solid Color -> Pick Color dialog
+      await tester.ensureVisible(find.byKey(const Key('appearance_tab_backdrop')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('appearance_tab_backdrop')));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Solid Color'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Solid Color'));
+      await tester.pumpAndSettle();
+
+      final beforeSolid = controller.backgroundSettings.solidColor;
+      final solidBtn = find.byKey(const Key('solid_color_wheel_button'));
+      expect(solidBtn, findsOneWidget);
+      await tester.ensureVisible(solidBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(solidBtn);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('color_wheel_dialog')), findsOneWidget);
+      final dialogWheel = find.byKey(const Key('color_wheel_dialog_wheel'));
+      final dialogRect = tester.getRect(dialogWheel);
+      await tester.tapAt(
+        dialogRect.center + Offset(0, dialogRect.height * 0.35),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('color_wheel_dialog_apply')));
+      await tester.pumpAndSettle();
+
+      expect(controller.backgroundSettings.solidColor, isNot(equals(beforeSolid)));
+
+      // 3. Reset Appearance collapses custom accent and restores defaults
+      await tester.ensureVisible(find.byKey(const Key('appearance_reset_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('appearance_reset_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('appearance_reset_confirm_button')));
+      await tester.pumpAndSettle();
+
+      expect(controller.customAccentColor, isNull);
+      expect(find.byKey(const Key('custom_accent_color_wheel')), findsNothing);
+    });
   });
 }

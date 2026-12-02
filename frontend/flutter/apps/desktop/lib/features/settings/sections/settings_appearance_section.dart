@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import '../../../controllers/desktop_settings_controller.dart';
 import '../../../platform/windows_shell_adapter.dart';
 import '../../../shell/companion_toast_overlay.dart';
+import '../widgets/companion_color_wheel_picker.dart';
 import '../widgets/settings_sub_tab_bar.dart';
 import 'live_appearance_preview.dart';
 
@@ -309,6 +310,17 @@ class _SettingsAppearanceSectionState extends State<SettingsAppearanceSection> {
     );
     if (confirmed != true || !mounted) return;
     ctrl.resetAppearanceSettings();
+    final defaults = ctrl.appearanceConfig;
+    _accentHexController.text = _toHex(
+      defaults.customAccentColor ?? defaults.accentPreset.primary,
+    );
+    _solidHexController.text = _toHex(defaults.backgroundSettings.solidColor);
+    _gradPrimaryController.text =
+        _toHex(defaults.backgroundSettings.gradientPrimary);
+    _gradSecondaryController.text =
+        _toHex(defaults.backgroundSettings.gradientSecondary);
+    _gradTertiaryController.text =
+        _toHex(defaults.backgroundSettings.gradientTertiary);
     setState(() {
       _imageErrorText = null;
       _customAccentExpanded = false;
@@ -845,21 +857,58 @@ class _SettingsAppearanceSectionState extends State<SettingsAppearanceSection> {
               }).toList(),
             ),
             const SizedBox(height: CompanionSpacing.md),
-            SizedBox(
-              width: 240,
-              child: CompanionTextField(
-                controller: _solidHexController,
-                labelText: 'Custom Solid Hex',
-                hintText: '#0B0F17',
-                onChanged: (raw) {
-                  final parsed = _parseHex(raw);
-                  if (parsed != null) {
-                    ctrl.updateBackgroundSettings(
-                      bg.copyWith(solidColor: parsed),
+            Wrap(
+              spacing: CompanionSpacing.sm,
+              runSpacing: CompanionSpacing.sm,
+              crossAxisAlignment: WrapCrossAlignment.end,
+              children: [
+                SizedBox(
+                  width: 200,
+                  child: CompanionTextField(
+                    controller: _solidHexController,
+                    labelText: 'Custom Solid Hex',
+                    hintText: '#0B0F17',
+                    onChanged: (raw) {
+                      final parsed = _parseHex(raw);
+                      if (parsed != null) {
+                        ctrl.updateBackgroundSettings(
+                          bg.copyWith(solidColor: parsed),
+                        );
+                      }
+                    },
+                  ),
+                ),
+                CompanionButton(
+                  key: const Key('solid_color_wheel_button'),
+                  variant: CompanionButtonVariant.secondary,
+                  size: CompanionButtonSize.sm,
+                  leftIcon: Container(
+                    width: 14,
+                    height: 14,
+                    decoration: BoxDecoration(
+                      color: bg.solidColor,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: ext?.borderSubtle ?? Colors.white30,
+                      ),
+                    ),
+                  ),
+                  onPressed: () async {
+                    final picked = await showCompanionColorWheelDialog(
+                      context,
+                      initialColor: bg.solidColor,
+                      title: 'Pick Solid Background Color',
                     );
-                  }
-                },
-              ),
+                    if (picked != null && mounted) {
+                      _solidHexController.text = _toHex(picked);
+                      ctrl.updateBackgroundSettings(
+                        bg.copyWith(solidColor: picked),
+                      );
+                    }
+                  },
+                  child: const Text('Pick Color'),
+                ),
+              ],
             ),
           ],
 
@@ -1176,52 +1225,100 @@ class _SettingsAppearanceSectionState extends State<SettingsAppearanceSection> {
             NeumorphicSurface(
               surfaceType: NeumorphicSurfaceType.recessed,
               padding: const EdgeInsets.all(CompanionSpacing.md),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: Wrap(
+                spacing: CompanionSpacing.lg,
+                runSpacing: CompanionSpacing.md,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      for (final swatch
-                          in CompanionBackgroundSwatches.customAccentSwatches)
-                        InkWell(
-                          onTap: () {
-                            _accentHexController.text = _toHex(swatch);
-                            ctrl.setCustomAccentColor(swatch);
-                          },
-                          borderRadius: CompanionRadius.borderFull,
-                          child: Container(
-                            width: 26,
-                            height: 26,
-                            decoration: BoxDecoration(
-                              color: swatch,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: cfg.customAccentColor?.toARGB32() ==
-                                        swatch.toARGB32()
-                                    ? (ext?.textPrimary ?? Colors.white)
-                                    : Colors.white30,
-                                width: 2,
-                              ),
-                            ),
+                  CompanionColorWheelPicker(
+                    wheelKey: const Key('custom_accent_color_wheel'),
+                    color: cfg.customAccentColor ?? cfg.accentPreset.primary,
+                    wheelSize: 148,
+                    onColorChanged: (picked) {
+                      _accentHexController.text = _toHex(picked);
+                      ctrl.setCustomAccentColor(picked);
+                    },
+                  ),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 320),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Quick Swatches & Hex',
+                          style: CompanionTypography.caption.copyWith(
+                            color: ext?.textSecondary,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
-                      SizedBox(
-                        width: 170,
-                        child: CompanionTextField(
-                          controller: _accentHexController,
-                          hintText: '#2563EB',
-                          onChanged: (raw) {
-                            final parsed = _parseHex(raw);
-                            if (parsed != null) {
-                              ctrl.setCustomAccentColor(parsed);
-                            }
-                          },
+                        const SizedBox(height: CompanionSpacing.xs),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            for (final swatch
+                                in CompanionBackgroundSwatches.customAccentSwatches)
+                              InkWell(
+                                onTap: () {
+                                  _accentHexController.text = _toHex(swatch);
+                                  ctrl.setCustomAccentColor(swatch);
+                                },
+                                borderRadius: CompanionRadius.borderFull,
+                                child: Container(
+                                  width: 26,
+                                  height: 26,
+                                  decoration: BoxDecoration(
+                                    color: swatch,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: cfg.customAccentColor?.toARGB32() ==
+                                              swatch.toARGB32()
+                                          ? (ext?.textPrimary ?? Colors.white)
+                                          : Colors.white30,
+                                      width: 2,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: CompanionSpacing.md),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 32,
+                              height: 32,
+                              decoration: BoxDecoration(
+                                color: cfg.customAccentColor ??
+                                    cfg.accentPreset.primary,
+                                borderRadius: CompanionRadius.borderMd,
+                                border: Border.all(
+                                  color: ext?.borderSubtle ?? Colors.white24,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: CompanionSpacing.sm),
+                            SizedBox(
+                              width: 156,
+                              child: CompanionTextField(
+                                key: const Key('custom_accent_hex_field'),
+                                controller: _accentHexController,
+                                hintText: '#2563EB',
+                                onChanged: (raw) {
+                                  final parsed = _parseHex(raw);
+                                  if (parsed != null) {
+                                    ctrl.setCustomAccentColor(parsed);
+                                  }
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -1737,14 +1834,31 @@ class _ColorHexFieldCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Container(
-                  width: 18,
-                  height: 18,
-                  decoration: BoxDecoration(
-                    color: color,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: ext?.borderSubtle ?? Colors.black26,
+                InkWell(
+                  borderRadius: CompanionRadius.borderFull,
+                  onTap: enabled
+                      ? () async {
+                          final picked = await showCompanionColorWheelDialog(
+                            context,
+                            initialColor: color,
+                            title: 'Pick $label Color',
+                          );
+                          if (picked != null) {
+                            controller.text =
+                                _SettingsAppearanceSectionState._toHex(picked);
+                            onColorChanged(picked);
+                          }
+                        }
+                      : null,
+                  child: Container(
+                    width: 20,
+                    height: 20,
+                    decoration: BoxDecoration(
+                      color: color,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: ext?.borderSubtle ?? Colors.black26,
+                      ),
                     ),
                   ),
                 ),
@@ -1758,6 +1872,30 @@ class _ColorHexFieldCard extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (enabled)
+                  IconButton(
+                    icon: Icon(
+                      LucideIcons.palette,
+                      size: 14,
+                      color: ext?.textMuted,
+                    ),
+                    tooltip: 'Pick color from wheel',
+                    padding: EdgeInsets.zero,
+                    constraints:
+                        const BoxConstraints(minWidth: 26, minHeight: 26),
+                    onPressed: () async {
+                      final picked = await showCompanionColorWheelDialog(
+                        context,
+                        initialColor: color,
+                        title: 'Pick $label Color',
+                      );
+                      if (picked != null) {
+                        controller.text =
+                            _SettingsAppearanceSectionState._toHex(picked);
+                        onColorChanged(picked);
+                      }
+                    },
+                  ),
                 if (trailing != null) trailing!,
               ],
             ),
