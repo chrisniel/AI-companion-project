@@ -16,7 +16,6 @@ class SettingsSidebar extends StatelessWidget {
     required this.onSearchChanged,
     required this.onClearSearch,
     required this.onSectionSelected,
-    this.searchFocusNode,
     this.compact = false,
   });
 
@@ -26,7 +25,6 @@ class SettingsSidebar extends StatelessWidget {
   final ValueChanged<String> onSearchChanged;
   final VoidCallback onClearSearch;
   final ValueChanged<SettingsSectionId> onSectionSelected;
-  final FocusNode? searchFocusNode;
   final bool compact;
 
   SettingsSectionId _resolveTargetSection(SettingsCategoryMeta category) {
@@ -124,9 +122,7 @@ class SettingsSidebar extends StatelessWidget {
     return CompanionSearchField(
       key: const Key('settings_search_input'),
       controller: searchController,
-      focusNode: searchFocusNode,
       hintText: 'Search settings...',
-      shortcutHint: 'Ctrl+F',
       dense: true,
       onChanged: onSearchChanged,
       onClear: searchQuery.trim().isNotEmpty ? onClearSearch : null,

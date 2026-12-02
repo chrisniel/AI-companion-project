@@ -288,8 +288,8 @@ void main() {
         // Obsolete placeholder notice must be gone.
         expect(find.textContaining('Planned Follow-Up'), findsNothing);
 
-        // Required legacy headings & unique Light/Dark Color Mode labels.
-        expect(find.text('Appearance & Theme'), findsOneWidget);
+        // Required sub-tabs & unique Light/Dark Color Mode labels.
+        expect(find.byKey(const Key('appearance_tab_theme')), findsOneWidget);
         expect(find.text('Color Mode'), findsOneWidget);
         expect(find.text('Accent Color Preset'), findsOneWidget);
         expect(find.text('Light'), findsOneWidget);
@@ -321,6 +321,8 @@ void main() {
         expect(controller.customAccentColor, isNotNull);
 
         // 3. Built-in Wallpaper Preset selection (`Dark Presets` / `Light Presets`) inside Backdrop & Glass tab.
+        await tester.ensureVisible(find.byKey(const Key('appearance_tab_backdrop')));
+        await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('appearance_tab_backdrop')));
         await tester.pumpAndSettle();
         expect(find.text('Light Presets'), findsOneWidget);

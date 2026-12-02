@@ -13,11 +13,9 @@ class MemoryScreen extends StatefulWidget {
   const MemoryScreen({
     super.key,
     this.controller,
-    this.searchFocusNode,
   });
 
   final DesktopMemoryController? controller;
-  final FocusNode? searchFocusNode;
 
   @override
   State<MemoryScreen> createState() => _MemoryScreenState();
@@ -134,9 +132,8 @@ class _MemoryScreenState extends State<MemoryScreen> {
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
                                 MemoryFilterBar(
-              controller: controller,
-              searchFocusNode: widget.searchFocusNode,
-            ),
+                                  controller: controller,
+                                ),
                                 const SizedBox(height: CompanionSpacing.md),
                                 Expanded(
                                   child: _buildListContent(context, ext, controller),
@@ -154,9 +151,8 @@ class _MemoryScreenState extends State<MemoryScreen> {
                         MemoryTierSidebar(controller: controller, compact: true),
                         const SizedBox(height: CompanionSpacing.md),
                         MemoryFilterBar(
-              controller: controller,
-              searchFocusNode: widget.searchFocusNode,
-            ),
+                          controller: controller,
+                        ),
                         const SizedBox(height: CompanionSpacing.md),
                         Expanded(
                           child: _buildListContent(context, ext, controller),

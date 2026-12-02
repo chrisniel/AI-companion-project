@@ -66,6 +66,8 @@ class _ChatScreenState extends State<ChatScreen> {
   bool _wasGenerating = false;
   bool _pttHolding = false;
   double _chatZoomLevel = 1.0;
+  bool _showChatZoomHud = false;
+  Timer? _chatZoomHudTimer;
   int _lastChatWheelMs = 0;
   final Set<String> _expandedSourcesMessageIds = <String>{};
   final Set<String> _resolvingConfirmationIds = <String>{};
@@ -485,6 +487,7 @@ class _ChatScreenState extends State<ChatScreen> {
     _textController.removeListener(_onTextChanged);
     _scrollController.removeListener(_onScroll);
     _effectiveController.removeListener(_onChatControllerChanged);
+    _chatZoomHudTimer?.cancel();
     _textController.dispose();
     _screenFocusNode.dispose();
     _focusNode.dispose();
@@ -1418,19 +1421,19 @@ class _ChatScreenState extends State<ChatScreen> {
     final next = ((_chatZoomLevel + delta) * 100).roundToDouble() / 100.0;
     final clamped = next.clamp(0.85, 1.50).toDouble();
     if ((clamped - _chatZoomLevel).abs() < 0.001) return;
-    setState(() => _chatZoomLevel = clamped);
+    _chatZoomHudTimer?.cancel();
+    setState(() {
+      _chatZoomLevel = clamped;
+      _showChatZoomHud = true;
+    });
+    _chatZoomHudTimer = Timer(const Duration(seconds: 3), () {
+      if (mounted) {
+        setState(() => _showChatZoomHud = false);
+      }
+    });
     final settings = widget.clientSettings;
     if (settings != null) {
       unawaited(settings.writeChatZoomLevel(clamped));
-    }
-  }
-
-  void _resetChatZoom() {
-    if ((_chatZoomLevel - 1.0).abs() < 0.001) return;
-    setState(() => _chatZoomLevel = 1.0);
-    final settings = widget.clientSettings;
-    if (settings != null) {
-      unawaited(settings.writeChatZoomLevel(1.0));
     }
   }
 
@@ -1455,7 +1458,6 @@ class _ChatScreenState extends State<ChatScreen> {
   ) {
     final baseScale = MediaQuery.textScalerOf(context).scale(1.0);
     final transcriptScale = (baseScale * _chatZoomLevel).clamp(0.75, 2.25);
-    final isChatZoomed = (_chatZoomLevel - 1.0).abs() >= 0.01;
 
     return SoftGlassPanel(
       padding: const EdgeInsets.symmetric(
@@ -1499,39 +1501,36 @@ class _ChatScreenState extends State<ChatScreen> {
               onPointerSignal: _handleMessageListPointerSignal,
             ),
           ),
-          if (isChatZoomed)
+          if (_showChatZoomHud)
             Positioned(
-              top: CompanionSpacing.xs,
-              right: CompanionSpacing.xs,
-              child: SoftGlassPanel(
-                elevated: true,
-                borderRadius: CompanionRadius.borderFull,
-                padding: EdgeInsets.zero,
-                child: Tooltip(
-                  message: 'Reset conversation text zoom (Ctrl+Wheel)',
-                  child: TextButton.icon(
-                    key: const Key('chat_zoom_reset_pill'),
-                    style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
+              top: CompanionSpacing.sm,
+              right: CompanionSpacing.md,
+              child: IgnorePointer(
+                child: SoftGlassPanel(
+                  key: const Key('chat_zoom_hud_pill'),
+                  elevated: true,
+                  borderRadius: CompanionRadius.borderFull,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        LucideIcons.search,
+                        size: 16,
+                        color: ext?.accent ?? CompanionColors.lightAccent,
                       ),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    icon: Icon(
-                      LucideIcons.search,
-                      size: 13,
-                      color: ext?.accent ?? CompanionColors.lightAccent,
-                    ),
-                    label: Text(
-                      '${(_chatZoomLevel * 100).round()}% · Reset',
-                      style: CompanionTypography.caption.copyWith(
-                        color: ext?.textPrimary,
-                        fontWeight: FontWeight.w600,
+                      const SizedBox(width: 6),
+                      Text(
+                        '${(_chatZoomLevel * 100).round()}%',
+                        style: CompanionTypography.bodySmall.copyWith(
+                          color: ext?.textPrimary,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                    ),
-                    onPressed: _resetChatZoom,
+                    ],
                   ),
                 ),
               ),

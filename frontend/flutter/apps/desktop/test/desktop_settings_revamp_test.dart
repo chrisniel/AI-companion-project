@@ -4,7 +4,6 @@ import 'package:ai_companion_desktop/features/chat/desktop_chat_controller.dart'
 import 'package:ai_companion_desktop/features/profiles/desktop_profile_controller.dart';
 import 'package:ai_companion_desktop/features/settings/settings_section.dart';
 import 'package:ai_companion_desktop/lifecycle/desktop_lifecycle_coordinator.dart';
-import 'package:ai_companion_desktop/main.dart';
 import 'package:ai_companion_desktop/platform/desktop_client_settings.dart';
 import 'package:ai_companion_desktop/screens/settings_screen.dart';
 import 'package:ai_companion_desktop/shell/desktop_navigation_rail.dart';
@@ -12,7 +11,6 @@ import 'package:companion_api/companion_api.dart';
 import 'package:companion_core/companion_core.dart';
 import 'package:companion_design/companion_design.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'desktop_lifecycle_test.dart';
@@ -293,7 +291,7 @@ void main() {
       expect(find.text('Exit Companion'), findsNothing);
 
       // Default tab is Appearance
-      expect(find.text('Appearance & Theme'), findsOneWidget);
+      expect(find.byKey(const Key('appearance_tab_theme')), findsOneWidget);
       expect(find.byKey(const Key('settings_search_input')), findsOneWidget);
 
       // Tap Voice & Audio (Available M4 Batch C; standalone fallback without controller)
@@ -343,13 +341,13 @@ void main() {
       expect(find.byKey(const Key('settings_nav_runtime')), findsOneWidget);
       expect(find.byKey(const Key('settings_nav_voice')), findsNothing);
       // Right active pane remains Appearance until switched
-      expect(find.text('Appearance & Theme'), findsOneWidget);
+      expect(find.byKey(const Key('appearance_tab_theme')), findsOneWidget);
 
       // Unmatched query -> empty sidebar state + Clear button + active pane preserved
       await tester.enterText(find.byKey(const Key('settings_search_input')), 'zzzz-no-match');
       await tester.pumpAndSettle();
       expect(find.text('No matching settings categories'), findsOneWidget);
-      expect(find.text('Appearance & Theme'), findsOneWidget);
+      expect(find.byKey(const Key('appearance_tab_theme')), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('settings_search_clear_button')));
       await tester.pumpAndSettle();
@@ -542,54 +540,6 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.text('Restore'), findsOneWidget);
       expect(find.text('Permanently Delete'), findsOneWidget);
-    });
-  });
-
-  group('DesktopShell Ctrl+F search focus shortcut', () {
-    testWidgets('Ctrl+F focuses settings_search_input on Settings and memory_search_field on Memory', (tester) async {
-      setupViewport(tester);
-
-      final controller = DesktopSettingsController(
-        initialDestination: DesktopNavDestination.settings,
-      );
-
-      await tester.pumpWidget(
-        AiCompanionDesktopApp(
-          settingsController: controller,
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      // 1. On Settings: Ctrl+F focuses settings_search_input
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-      await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-      await tester.pumpAndSettle();
-
-      final settingsInput = tester.widget<TextField>(
-        find.descendant(
-          of: find.byKey(const Key('settings_search_input')),
-          matching: find.byType(TextField),
-        ),
-      );
-      expect(settingsInput.focusNode?.hasFocus, isTrue);
-
-      // 2. Switch to Memory: Ctrl+F focuses memory_search_field
-      controller.setDestination(DesktopNavDestination.memory);
-      await tester.pump(const Duration(milliseconds: 200));
-
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-      await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-      await tester.pump(const Duration(milliseconds: 200));
-
-      final memoryInput = tester.widget<TextField>(
-        find.descendant(
-          of: find.byKey(const Key('memory_search_field')),
-          matching: find.byType(TextField),
-        ),
-      );
-      expect(memoryInput.focusNode?.hasFocus, isTrue);
     });
   });
 }

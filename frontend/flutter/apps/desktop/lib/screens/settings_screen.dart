@@ -47,7 +47,6 @@ class SettingsScreen extends StatefulWidget {
     this.shellAdapter,
     this.resourceStatusListenable,
     this.onResourcePolicyChanged,
-    this.searchFocusNode,
   });
 
   final DesktopSettingsController controller;
@@ -64,7 +63,6 @@ class SettingsScreen extends StatefulWidget {
   final DesktopShellAdapter? shellAdapter;
   final ValueListenable<ResourcePolicyStatusOut?>? resourceStatusListenable;
   final ValueChanged<ResourcePolicyStatusOut>? onResourcePolicyChanged;
-  final FocusNode? searchFocusNode;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -163,7 +161,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               onClearSearch: _handleClearSearch,
                               onSectionSelected:
                                   widget.controller.setSettingsSection,
-                              searchFocusNode: widget.searchFocusNode,
                             ),
                           ),
                           const SizedBox(width: CompanionSpacing.lg),
@@ -184,7 +181,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           onClearSearch: _handleClearSearch,
                           onSectionSelected:
                               widget.controller.setSettingsSection,
-                          searchFocusNode: widget.searchFocusNode,
                         ),
                         const SizedBox(height: CompanionSpacing.md),
                         Expanded(child: contentPane),

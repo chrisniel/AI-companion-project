@@ -27,10 +27,10 @@
    - Upgraded `MemoryScreen` and supporting widgets (`memory_tier_sidebar.dart`, `memory_filter_bar.dart`, `memory_item_card.dart`, `memory_conflict_banner.dart`, `memory_edit_dialog.dart`) with text-first hierarchy, `CompanionToggle`, `CompanionSearchField`, 1-click Clear Filters, and plain-English TTL labels.
    - Converted all remaining Material `Icons.*` across `frontend/flutter/apps/desktop/lib/` to `LucideIcons.*` (`0` Material `Icons.*` remaining) and sanitized 12 raw error leaks in `desktop_chat_controller.dart`.
 
-5. **Slice 3E (`68f8479`) — `Ctrl+F` Shortcut, Overflow & Assertion Fixes, Visual Evidence & Test Alignment:**
-   - Wired `Ctrl+F` in `desktop_shell.dart` to focus `settings_search_input` on Settings and `memory_search_field` on Memory, and documented it in `desktop_shortcuts_dialog.dart`.
+5. **Slice 3E (`68f8479` + live-QA follow-up) — Overflow & Assertion Fixes, Live-QA Polish, Visual Evidence & Test Alignment:**
    - Fixed `ScheduleScreen` empty-state vertical overflow (`SingleChildScrollView`), `SettingsGeneralSection` `ExpansionTile` inside `DecoratedBox` assertion (`InkWell` toggle), and `ProfileAccessCard` `const` constructor lint.
-   - Added Pass 3 visual evidence captures (`10`–`12`) in `visual_evidence_runner.dart` and aligned widget tests + added `Ctrl+F` shortcut test coverage.
+   - Live-QA follow-up: converted the Chat zoom pill into a non-interactive 3s auto-hiding top-right HUD (`chat_zoom_hud_pill`), removed the redundant `Appearance & Theme` hero header so sub-tabs align with `General` alongside right-aligned `Reset to Defaults` (Option A), removed `Ctrl+F` search focus, and added tier-aware Memory search placeholders (`Search Knowledge...` / `Long-Term` / `Short-Term`).
+   - Added Pass 3 visual evidence captures (`10`–`12`) in `visual_evidence_runner.dart` and aligned widget tests.
 
 ---
 
@@ -41,12 +41,12 @@
 | Material `Icons.` audit | `frontend/flutter/apps/desktop/lib/**/*.dart` | **0 matches** | Verified via `Select-String -Pattern '\bIcons\.'` |
 | Static analysis | `frontend/flutter` (`dart analyze .`) | **No issues found!** | Exit code 0 |
 | Package unit tests | `companion_core`, `companion_api`, `companion_design` | **175 / 175 passed** | Exit code 0 |
-| Desktop widget & unit tests | `apps/desktop/test/*_test.dart` (excluding `windows_runtime_supervision_acceptance_test.dart`) | **483 / 483 passed** | `windows_runtime_supervision_acceptance_test.dart` requires `backend/.venv/Scripts/pythonw.exe` (`COMPANION_RUNTIME_EXE`), which is verified in CI |
+| Desktop widget & unit tests | `apps/desktop/test/*_test.dart` (excluding `windows_runtime_supervision_acceptance_test.dart`) | **482 / 482 passed** | `windows_runtime_supervision_acceptance_test.dart` requires `backend/.venv/Scripts/pythonw.exe` (`COMPANION_RUNTIME_EXE`), which is verified in CI |
 
 ---
 
 ## Manual Verification Checklist (Human Owner)
 - [ ] Launch desktop app (`--preview-ui` or live backend) and verify Home hero typography at `1280×800` and `1024×640` (`XXL` text scale).
-- [ ] Open Settings, confirm 6-category sidebar, test `Ctrl+F` search focus, switch sub-tabs in Appearance / AI & Local Models / Voice / Tools, and test Reset Appearance confirmation.
+- [ ] Open Settings, confirm 6-category sidebar, switch sub-tabs in Appearance (verify Option A top bar + `Reset to Defaults` alignment), AI & Local Models, Voice, and Tools.
 - [ ] Verify Resource Ring Gauges (System RAM, VRAM Budget, Library Drive Space) render cleanly in dark and light modes.
-- [ ] Open Schedule, test inline Quick-Add Task bar and 3s toast feedback; open Memory, test `Ctrl+F` search focus and Clear Filters.
+- [ ] Open Chat, `Ctrl+Wheel` zoom to verify the 3s auto-hiding top-right zoom HUD doesn't block Copy/Bookmark; open Schedule (inline Quick-Add + 3s toast) and Memory (tier-aware search + Clear Filters).

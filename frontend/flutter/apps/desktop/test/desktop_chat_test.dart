@@ -3343,7 +3343,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Runtime: Connected'), findsNothing);
-      expect(find.byKey(const Key('chat_zoom_reset_pill')), findsNothing);
+      expect(find.byKey(const Key('chat_zoom_hud_pill')), findsNothing);
 
       final scrollable = tester.state<ScrollableState>(find.byType(Scrollable).first);
       expect(scrollable.position.maxScrollExtent, greaterThan(0));
@@ -3364,8 +3364,8 @@ void main() {
       await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
 
       expect(scrollable.position.pixels, equals(pixelsBeforeZoom));
-      expect(find.byKey(const Key('chat_zoom_reset_pill')), findsOneWidget);
-      expect(find.text('110% · Reset'), findsOneWidget);
+      expect(find.byKey(const Key('chat_zoom_hud_pill')), findsOneWidget);
+      expect(find.text('110%'), findsOneWidget);
 
       final afterSize = MediaQuery.of(
         tester.element(find.textContaining('Transcript zoom verification message.').first),
@@ -3383,9 +3383,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(scrollable.position.pixels, isNot(equals(pixelsBeforeZoom)));
 
-      await tester.tap(find.byKey(const Key('chat_zoom_reset_pill')));
+      // Zoom HUD auto-hides after 3 seconds.
+      await tester.pump(const Duration(seconds: 3));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('chat_zoom_reset_pill')), findsNothing);
+      expect(find.byKey(const Key('chat_zoom_hud_pill')), findsNothing);
       controller.dispose();
     });
   });

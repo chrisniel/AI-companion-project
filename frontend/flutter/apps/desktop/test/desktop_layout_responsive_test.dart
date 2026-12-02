@@ -60,7 +60,7 @@ void main() {
 
         expect(tester.takeException(), isNull);
         expect(find.byKey(const Key('shell_top_utility_strip')), findsOneWidget);
-        expect(find.text('Appearance & Theme'), findsOneWidget);
+        expect(find.byKey(const Key('appearance_tab_theme')), findsOneWidget);
       }
     });
 
@@ -155,7 +155,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
-        expect(find.text('Appearance & Theme'), findsOneWidget);
+        expect(find.byKey(const Key('appearance_tab_theme')), findsOneWidget);
         expect(find.text('Color Mode'), findsOneWidget);
         expect(find.text('Accent Color Preset'), findsOneWidget);
 
@@ -221,7 +221,7 @@ void main() {
 
         expect(tester.takeException(), isNull);
         expect(find.byKey(const Key('rail_power_menu_button')), findsOneWidget);
-        expect(find.text('Appearance & Theme'), findsOneWidget);
+        expect(find.byKey(const Key('appearance_tab_theme')), findsOneWidget);
 
         await tester.tap(find.byKey(const Key('settings_nav_health')));
         await tester.pumpAndSettle();

@@ -146,18 +146,42 @@ class _SettingsAppearanceSectionState extends State<SettingsAppearanceSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // 1. Top Appearance Sub-Tabs + Right-Aligned Reset to Defaults (Option A)
         Wrap(
           spacing: CompanionSpacing.md,
           runSpacing: CompanionSpacing.sm,
           alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            const CompanionSectionHeader(
-              title: 'Appearance & Theme',
-              description:
-                  'Customize wallpaper depth, frosted glass diffusion, motion dynamics, and accent palettes.',
-              icon: Icon(LucideIcons.palette),
-              showDivider: false,
+            SettingsSubTabBar<_AppearanceSubTab>(
+              selected: _activeTab,
+              onChanged: (tab) => setState(() => _activeTab = tab),
+              items: const [
+                SettingsSubTabItem(
+                  value: _AppearanceSubTab.theme,
+                  label: 'Theme',
+                  icon: LucideIcons.palette,
+                  buttonKey: Key('appearance_tab_theme'),
+                ),
+                SettingsSubTabItem(
+                  value: _AppearanceSubTab.backdrop,
+                  label: 'Backdrop & Glass',
+                  icon: LucideIcons.layers,
+                  buttonKey: Key('appearance_tab_backdrop'),
+                ),
+                SettingsSubTabItem(
+                  value: _AppearanceSubTab.text,
+                  label: 'Text & Layout',
+                  icon: LucideIcons.type,
+                  buttonKey: Key('appearance_tab_text'),
+                ),
+                SettingsSubTabItem(
+                  value: _AppearanceSubTab.motion,
+                  label: 'Motion & Effects',
+                  icon: LucideIcons.sparkles,
+                  buttonKey: Key('appearance_tab_motion'),
+                ),
+              ],
             ),
             CompanionButton(
               key: const Key('appearance_reset_button'),
@@ -171,41 +195,8 @@ class _SettingsAppearanceSectionState extends State<SettingsAppearanceSection> {
         ),
         const SizedBox(height: CompanionSpacing.md),
 
-        // 1. Live Appearance & Glass Preview (collapsed 1-row summary bar by default)
+        // 2. Live Appearance & Glass Preview (collapsed 1-row summary bar by default)
         LiveAppearancePreview(controller: ctrl),
-        const SizedBox(height: CompanionSpacing.md),
-
-        // 2. 4 Calm Appearance Sub-Tabs
-        SettingsSubTabBar<_AppearanceSubTab>(
-          selected: _activeTab,
-          onChanged: (tab) => setState(() => _activeTab = tab),
-          items: const [
-            SettingsSubTabItem(
-              value: _AppearanceSubTab.theme,
-              label: 'Theme',
-              icon: LucideIcons.palette,
-              buttonKey: Key('appearance_tab_theme'),
-            ),
-            SettingsSubTabItem(
-              value: _AppearanceSubTab.backdrop,
-              label: 'Backdrop & Glass',
-              icon: LucideIcons.layers,
-              buttonKey: Key('appearance_tab_backdrop'),
-            ),
-            SettingsSubTabItem(
-              value: _AppearanceSubTab.text,
-              label: 'Text & Layout',
-              icon: LucideIcons.type,
-              buttonKey: Key('appearance_tab_text'),
-            ),
-            SettingsSubTabItem(
-              value: _AppearanceSubTab.motion,
-              label: 'Motion & Effects',
-              icon: LucideIcons.sparkles,
-              buttonKey: Key('appearance_tab_motion'),
-            ),
-          ],
-        ),
         const SizedBox(height: CompanionSpacing.lg),
 
         if (_activeTab == _AppearanceSubTab.theme) ...[

@@ -54,7 +54,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(controller.currentDestination, equals(DesktopNavDestination.settings));
-      expect(find.text('Appearance & Theme'), findsOneWidget);
+      expect(find.byKey(const Key('appearance_tab_theme')), findsOneWidget);
     });
 
     testWidgets('Escape does not hide or minimize window when idle even if system tray is active', (tester) async {

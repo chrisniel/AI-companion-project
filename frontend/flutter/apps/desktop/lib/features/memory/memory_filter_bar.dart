@@ -10,11 +10,9 @@ class MemoryFilterBar extends StatefulWidget {
   const MemoryFilterBar({
     super.key,
     required this.controller,
-    this.searchFocusNode,
   });
 
   final DesktopMemoryController controller;
-  final FocusNode? searchFocusNode;
 
   @override
   State<MemoryFilterBar> createState() => _MemoryFilterBarState();
@@ -74,9 +72,7 @@ class _MemoryFilterBarState extends State<MemoryFilterBar> {
               child: CompanionSearchField(
                 key: const Key('memory_search_field'),
                 controller: _searchController,
-                focusNode: widget.searchFocusNode,
-                hintText: 'Search memories by keyword...',
-                shortcutHint: 'Ctrl+F',
+                hintText: _searchHintForTier(ctrl.selectedTier),
                 dense: true,
                 onChanged: ctrl.setSearchQuery,
                 onClear: ctrl.searchQuery.isNotEmpty
@@ -219,5 +215,14 @@ class _MemoryFilterBarState extends State<MemoryFilterBar> {
         );
       }).toList(),
     );
+  }
+
+  String _searchHintForTier(String tier) {
+    return switch (tier) {
+      'knowledge' => 'Search Knowledge...',
+      'long_term' => 'Search Long-Term...',
+      'short_term' => 'Search Short-Term...',
+      _ => 'Search memories...',
+    };
   }
 }

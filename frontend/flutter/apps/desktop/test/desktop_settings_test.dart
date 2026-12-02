@@ -49,7 +49,7 @@ void main() {
         ),
       );
 
-      expect(find.text('Appearance & Theme'), findsOneWidget);
+      expect(find.byKey(const Key('appearance_tab_theme')), findsOneWidget);
       expect(find.text('Color Mode'), findsOneWidget);
       expect(find.text('Accent Color Preset'), findsOneWidget);
 
