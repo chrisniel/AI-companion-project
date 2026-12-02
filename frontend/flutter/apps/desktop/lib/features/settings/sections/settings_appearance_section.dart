@@ -380,6 +380,13 @@ class _SettingsAppearanceSectionState extends State<SettingsAppearanceSection> {
                 leftIcon: const Icon(LucideIcons.refreshCw),
                 onPressed: () {
                   ctrl.resetBackgroundSettings(isDark: isDark);
+                  final resetBg = ctrl.backgroundSettings;
+                  _solidHexController.text = _toHex(resetBg.solidColor);
+                  _gradPrimaryController.text = _toHex(resetBg.gradientPrimary);
+                  _gradSecondaryController.text =
+                      _toHex(resetBg.gradientSecondary);
+                  _gradTertiaryController.text =
+                      _toHex(resetBg.gradientTertiary);
                   setState(() => _imageErrorText = null);
                 },
                 child: const Text('Reset Background'),
@@ -1821,6 +1828,17 @@ class _ColorHexFieldCard extends StatelessWidget {
   final Widget? trailing;
   final bool enabled;
 
+  Future<void> _pickColor(BuildContext context) async {
+    final picked = await showCompanionColorWheelDialog(
+      context,
+      initialColor: color,
+      title: 'Pick $label Color',
+    );
+    if (picked == null || !context.mounted) return;
+    controller.text = _SettingsAppearanceSectionState._toHex(picked);
+    onColorChanged(picked);
+  }
+
   @override
   Widget build(BuildContext context) {
     final ext = Theme.of(context).extension<CompanionThemeExtension>();
@@ -1836,20 +1854,7 @@ class _ColorHexFieldCard extends StatelessWidget {
               children: [
                 InkWell(
                   borderRadius: CompanionRadius.borderFull,
-                  onTap: enabled
-                      ? () async {
-                          final picked = await showCompanionColorWheelDialog(
-                            context,
-                            initialColor: color,
-                            title: 'Pick $label Color',
-                          );
-                          if (picked != null) {
-                            controller.text =
-                                _SettingsAppearanceSectionState._toHex(picked);
-                            onColorChanged(picked);
-                          }
-                        }
-                      : null,
+                  onTap: enabled ? () => _pickColor(context) : null,
                   child: Container(
                     width: 20,
                     height: 20,
@@ -1883,18 +1888,7 @@ class _ColorHexFieldCard extends StatelessWidget {
                     padding: EdgeInsets.zero,
                     constraints:
                         const BoxConstraints(minWidth: 26, minHeight: 26),
-                    onPressed: () async {
-                      final picked = await showCompanionColorWheelDialog(
-                        context,
-                        initialColor: color,
-                        title: 'Pick $label Color',
-                      );
-                      if (picked != null) {
-                        controller.text =
-                            _SettingsAppearanceSectionState._toHex(picked);
-                        onColorChanged(picked);
-                      }
-                    },
+                    onPressed: () => _pickColor(context),
                   ),
                 if (trailing != null) trailing!,
               ],
