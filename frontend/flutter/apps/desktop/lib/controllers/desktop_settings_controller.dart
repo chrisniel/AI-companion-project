@@ -399,6 +399,11 @@ class DesktopSettingsController extends ChangeNotifier {
     );
   }
 
+  /// Resets all appearance preferences (theme, accent, background, glass, text, motion) to defaults.
+  void resetAppearanceSettings() {
+    _updateAppearance(const AppearanceConfig());
+  }
+
   void toggleRailCollapsed() {
     _isRailCollapsed = !_isRailCollapsed;
     notifyListeners();

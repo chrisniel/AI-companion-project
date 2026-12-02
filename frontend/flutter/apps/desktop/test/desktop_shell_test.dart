@@ -127,7 +127,7 @@ void main() {
       await tester.tap(find.text('Settings'));
       await tester.pumpAndSettle();
       expect(find.text('Settings'), findsWidgets);
-      expect(find.text('Appearance & Theme'), findsOneWidget);
+      expect(find.byKey(const Key('appearance_tab_theme')), findsOneWidget);
     });
 
     testWidgets('collapses and expands navigation rail with toggle button', (tester) async {

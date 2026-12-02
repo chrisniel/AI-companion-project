@@ -37,22 +37,22 @@ class MemoryTierSidebar extends StatelessWidget {
       _MemoryTierNavItem(
         id: 'knowledge',
         label: 'Knowledge & Profile',
-        subtitle: 'Pinned facts & lorebook',
-        icon: Icons.auto_stories_rounded,
+        subtitle: 'Pinned facts & personal details',
+        icon: LucideIcons.bookOpen,
         count: controller.knowledgeCount,
       ),
       _MemoryTierNavItem(
         id: 'long_term',
         label: 'Long-Term Memories',
         subtitle: 'Learned durable facts',
-        icon: Icons.psychology_rounded,
+        icon: LucideIcons.brain,
         count: controller.longTermCount,
       ),
       _MemoryTierNavItem(
         id: 'short_term',
         label: 'Short-Term Context',
-        subtitle: '72h episodic buffer',
-        icon: Icons.schedule_rounded,
+        subtitle: 'Recent 3-day context',
+        icon: LucideIcons.clock,
         count: controller.shortTermCount,
       ),
     ];

@@ -1524,8 +1524,8 @@ class _DesktopShellState extends State<DesktopShell> {
                   ),
                   child: Icon(
                     isRoutine
-                        ? Icons.auto_awesome_rounded
-                        : Icons.notifications_active_rounded,
+                        ? LucideIcons.sparkles
+                        : LucideIcons.bellRing,
                     size: 18,
                     color: accentColor,
                   ),
@@ -1685,8 +1685,8 @@ class _DesktopShellState extends State<DesktopShell> {
                       ),
                       child: Icon(
                         isUrgent
-                            ? Icons.alarm_on_rounded
-                            : Icons.notifications_active_rounded,
+                            ? LucideIcons.alarmClockCheck
+                            : LucideIcons.bellRing,
                         size: 24,
                         color: accentColor,
                       ),

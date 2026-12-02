@@ -177,28 +177,43 @@ class _MemoryEditDialogState extends State<MemoryEditDialog> {
                 key: const Key('memory_keywords_field'),
                 controller: _keywordsCtrl,
                 decoration: InputDecoration(
-                  labelText: 'Trigger Keywords (Optional Lorebook)',
+                  labelText: 'Trigger Keywords (Optional)',
                   hintText: 'e.g. sarah, cook, sourdough',
                   helperText:
-                      'Comma-separated keywords activate this entry on demand when mentioned.',
+                      'Comma-separated keywords bring up this memory when mentioned.',
                   helperMaxLines: 2,
                   border: const OutlineInputBorder(),
                   labelStyle: TextStyle(color: ext?.textSecondary),
                 ),
               ),
               const SizedBox(height: CompanionSpacing.md),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(
-                  'Core Memory (Always Retrieved)',
-                  style: CompanionTypography.bodyMedium.copyWith(color: ext?.textPrimary),
-                ),
-                subtitle: Text(
-                  'Core memories are pinned and prioritized during conversation context assembly.',
-                  style: CompanionTypography.caption.copyWith(color: ext?.textSecondary),
-                ),
-                value: _isCore,
-                onChanged: (val) => setState(() => _isCore = val),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Core Memory (Always Remembered)',
+                          style: CompanionTypography.bodyMedium
+                              .copyWith(color: ext?.textPrimary),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Core memories stay pinned so your companion always keeps them in mind.',
+                          style: CompanionTypography.caption
+                              .copyWith(color: ext?.textSecondary),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: CompanionSpacing.md),
+                  CompanionToggle(
+                    value: _isCore,
+                    onChanged: (val) => setState(() => _isCore = val),
+                  ),
+                ],
               ),
             ],
           ),

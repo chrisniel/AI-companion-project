@@ -117,6 +117,7 @@ class HomeHeroBannerCard extends StatelessWidget {
               Text(
                 '${_greetingText(effectiveNow)}, $profileName',
                 style: CompanionTypography.titleLarge.copyWith(
+                  fontSize: 28,
                   color: ext?.textPrimary,
                   fontWeight: FontWeight.w700,
                 ),
@@ -315,9 +316,10 @@ class HomeNextUpCard extends StatelessWidget {
                             ctrl?.isConnected == true
                                 ? 'No upcoming reminders or alarms'
                                 : 'Schedule sync standing by',
-                            style: CompanionTypography.bodyMedium.copyWith(
+                            style: CompanionTypography.titleMedium.copyWith(
+                              fontSize: 18,
                               color: ext?.textPrimary,
-                              fontWeight: FontWeight.w600,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                           const SizedBox(height: 4),
@@ -338,7 +340,8 @@ class HomeNextUpCard extends StatelessWidget {
                             nextItem.title,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: CompanionTypography.bodyMedium.copyWith(
+                            style: CompanionTypography.titleMedium.copyWith(
+                              fontSize: 18,
                               color: ext?.textPrimary,
                               fontWeight: FontWeight.w700,
                             ),
@@ -524,7 +527,8 @@ class HomeAiCompanionCard extends StatelessWidget {
                           : (connected ? 'No model loaded' : 'Runtime offline'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: CompanionTypography.bodyMedium.copyWith(
+                      style: CompanionTypography.titleMedium.copyWith(
+                        fontSize: 18,
                         color: ext?.textPrimary,
                         fontWeight: FontWeight.w700,
                       ),
@@ -640,7 +644,8 @@ class HomeTodayCard extends StatelessWidget {
                       openTasks.isEmpty
                           ? 'No pending tasks today'
                           : '${openTasks.length} pending task${openTasks.length == 1 ? "" : "s"}',
-                      style: CompanionTypography.bodyMedium.copyWith(
+                      style: CompanionTypography.titleMedium.copyWith(
+                        fontSize: 18,
                         color: ext?.textPrimary,
                         fontWeight: FontWeight.w700,
                       ),
@@ -818,8 +823,8 @@ class _MemoryTierStat extends StatelessWidget {
       children: [
         Text(
           '$count',
-          style: CompanionTypography.titleMedium.copyWith(
-            fontFamily: 'Consolas, monospace',
+          style: CompanionTypography.metricValue.copyWith(
+            fontSize: 26,
             color: ext?.textPrimary,
             fontWeight: FontWeight.w700,
           ),

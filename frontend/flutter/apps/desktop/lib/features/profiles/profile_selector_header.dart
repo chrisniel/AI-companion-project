@@ -44,7 +44,7 @@ class ProfileSelectorHeader extends StatelessWidget {
               : (ext?.accent ?? CompanionColors.lightAccent).withValues(alpha: 0.2),
           child: isSignedOut
               ? Icon(
-                  Icons.lock_outline_rounded,
+                  LucideIcons.lock,
                   size: 14,
                   color: ext?.textSecondary ?? Colors.grey,
                 )
@@ -135,7 +135,7 @@ class ProfileSelectorHeader extends StatelessWidget {
                         ),
                       ),
                       Icon(
-                        Icons.unfold_more_rounded,
+                        LucideIcons.chevronsUpDown,
                         size: 16,
                         color: ext?.textSecondary,
                       ),
@@ -214,7 +214,7 @@ class ProfileSelectorHeader extends StatelessWidget {
                   child: Row(
                     children: [
                       Icon(
-                        isActive ? Icons.check_circle_rounded : Icons.person_outline_rounded,
+                        isActive ? LucideIcons.circleCheck : LucideIcons.user,
                         size: 16,
                         color: isActive
                             ? (ext?.accent ?? CompanionColors.lightAccent)
@@ -252,7 +252,7 @@ class ProfileSelectorHeader extends StatelessWidget {
                 value: '__create__',
                 child: Row(
                   children: [
-                    Icon(Icons.add_rounded, size: 16),
+                    Icon(LucideIcons.plus, size: 16),
                     SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -271,7 +271,7 @@ class ProfileSelectorHeader extends StatelessWidget {
                   value: '__rename__',
                   child: Row(
                     children: [
-                      Icon(Icons.edit_outlined, size: 16),
+                      Icon(LucideIcons.pencil, size: 16),
                       SizedBox(width: 8),
                       Expanded(
                         child: Text(
@@ -288,7 +288,7 @@ class ProfileSelectorHeader extends StatelessWidget {
                   value: '__sign_out__',
                   child: Row(
                     children: [
-                      Icon(Icons.logout_rounded, size: 16),
+                      Icon(LucideIcons.logOut, size: 16),
                       SizedBox(width: 8),
                       Expanded(
                         child: Text(
@@ -308,7 +308,7 @@ class ProfileSelectorHeader extends StatelessWidget {
                   value: '__settings__',
                   child: Row(
                     children: [
-                      Icon(Icons.settings_outlined, size: 16),
+                      Icon(LucideIcons.settings, size: 16),
                       SizedBox(width: 8),
                       Expanded(
                         child: Text(

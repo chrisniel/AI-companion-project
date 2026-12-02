@@ -398,7 +398,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
-      expect(find.text('Profile access'), findsOneWidget);
+      expect(find.text('Profile Access'), findsOneWidget);
       expect(find.text('Create Profile'), findsOneWidget);
       expect(find.text('Rename Profile'), findsOneWidget);
       expect(find.text('Sign out'), findsOneWidget);

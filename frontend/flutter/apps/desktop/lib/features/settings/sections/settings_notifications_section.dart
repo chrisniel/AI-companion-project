@@ -27,7 +27,7 @@ class SettingsNotificationsSection extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.notifications_paused_rounded,
+              Icon(LucideIcons.bellOff,
                   size: 20, color: ext?.accent),
               const SizedBox(width: CompanionSpacing.sm),
               Expanded(

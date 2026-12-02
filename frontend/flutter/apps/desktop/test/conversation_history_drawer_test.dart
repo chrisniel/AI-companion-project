@@ -154,7 +154,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Find trash icons
-      final deleteIcons = find.byIcon(Icons.delete_outline_rounded);
+      final deleteIcons = find.byIcon(LucideIcons.trash2);
       expect(deleteIcons, findsNWidgets(2));
 
       await tester.tap(deleteIcons.first);

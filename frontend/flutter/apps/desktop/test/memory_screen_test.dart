@@ -243,7 +243,7 @@ void main() {
 
       expect(find.text('Memory & Knowledge'), findsOneWidget);
       expect(find.text('Auto-Extract Facts'), findsOneWidget);
-      expect(find.byType(Switch), findsOneWidget);
+      expect(find.byType(CompanionToggle), findsOneWidget);
       expect(find.text('No memories found'), findsOneWidget);
     });
 
@@ -355,7 +355,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final switchFinder = find.byType(Switch);
+      final switchFinder = find.byType(CompanionToggle);
       expect(switchFinder, findsOneWidget);
 
       await tester.tap(switchFinder);
@@ -536,7 +536,7 @@ void main() {
       expect(find.text('Add Context'), findsOneWidget);
       expect(find.text('User has a deadline tonight'), findsOneWidget);
       expect(find.text('Promote'), findsOneWidget);
-      expect(find.textContaining('TTL'), findsOneWidget);
+      expect(find.textContaining('Expires in'), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('promote_memory_st-1')));
       await tester.pumpAndSettle();

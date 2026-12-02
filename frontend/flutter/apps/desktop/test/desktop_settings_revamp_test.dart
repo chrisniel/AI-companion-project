@@ -291,7 +291,7 @@ void main() {
       expect(find.text('Exit Companion'), findsNothing);
 
       // Default tab is Appearance
-      expect(find.text('Appearance & Theme'), findsOneWidget);
+      expect(find.byKey(const Key('appearance_tab_theme')), findsOneWidget);
       expect(find.byKey(const Key('settings_search_input')), findsOneWidget);
 
       // Tap Voice & Audio (Available M4 Batch C; standalone fallback without controller)
@@ -307,13 +307,17 @@ void main() {
       expect(controller.selectedSettingsSection, equals(SettingsSectionId.tools));
       expect(find.textContaining('Tools & Safety Controls'), findsOneWidget);
 
-      // Tap Notifications & Profiles without wired controllers shows clean fallback
-      await tester.tap(find.byKey(const Key('settings_nav_notifications')));
+      // Tap Notifications & Profiles sub-tabs inside General without wired controllers
+      await tester.tap(find.byKey(const Key('settings_nav_general')));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('settings_subtab_notifications')));
+      await tester.pumpAndSettle();
+      expect(controller.selectedSettingsSection, equals(SettingsSectionId.notifications));
       expect(find.textContaining('Schedule service unavailable'), findsOneWidget);
 
-      await tester.tap(find.byKey(const Key('settings_nav_profiles')));
+      await tester.tap(find.byKey(const Key('settings_subtab_profiles')));
       await tester.pumpAndSettle();
+      expect(controller.selectedSettingsSection, equals(SettingsSectionId.profiles));
       expect(find.textContaining('Profile management unavailable'), findsOneWidget);
     });
 
@@ -337,13 +341,13 @@ void main() {
       expect(find.byKey(const Key('settings_nav_runtime')), findsOneWidget);
       expect(find.byKey(const Key('settings_nav_voice')), findsNothing);
       // Right active pane remains Appearance until switched
-      expect(find.text('Appearance & Theme'), findsOneWidget);
+      expect(find.byKey(const Key('appearance_tab_theme')), findsOneWidget);
 
       // Unmatched query -> empty sidebar state + Clear button + active pane preserved
       await tester.enterText(find.byKey(const Key('settings_search_input')), 'zzzz-no-match');
       await tester.pumpAndSettle();
       expect(find.text('No matching settings categories'), findsOneWidget);
-      expect(find.text('Appearance & Theme'), findsOneWidget);
+      expect(find.byKey(const Key('appearance_tab_theme')), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('settings_search_clear_button')));
       await tester.pumpAndSettle();
@@ -376,8 +380,10 @@ void main() {
       expect(controller.selectedSettingsSection, equals(SettingsSectionId.storage));
       expect(find.text('Storage Diagnostics'), findsOneWidget);
 
-      // Switch to Runtime, enter custom URL
+      // Switch to Runtime -> Connection & Logs sub-tab, enter custom URL
       await tester.tap(find.byKey(const Key('settings_nav_runtime')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('runtime_tab_connection')));
       await tester.pumpAndSettle();
       final urlField = find.byKey(const Key('runtime_host_url_input'));
       expect(urlField, findsOneWidget);
@@ -439,8 +445,9 @@ void main() {
 
       await tester.enterText(find.byKey(const Key('settings_search_input')), 'storage');
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('settings_nav_storage')));
+      await tester.tap(find.byKey(const Key('settings_nav_health')));
       await tester.pumpAndSettle();
+      expect(controller.selectedSettingsSection, equals(SettingsSectionId.storage));
 
       expect(reader.readCount, equals(1));
     });
@@ -474,10 +481,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(fakeClient.registryCalls, equals(initialCalls + 1));
 
-      // Expand Advanced diagnostics when connected before accessing pairing token field
-      final advToggle = find.byKey(const Key('runtime_advanced_toggle'));
-      await tester.ensureVisible(advToggle);
-      await tester.tap(advToggle);
+      // Switch to Connection & Logs sub-tab to access pairing token field
+      await tester.tap(find.byKey(const Key('runtime_tab_connection')));
       await tester.pumpAndSettle();
 
       // Clear pairing token (marks dirty), switch away and back -> cleared token is not overwritten

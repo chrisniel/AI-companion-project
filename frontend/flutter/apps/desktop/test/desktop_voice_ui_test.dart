@@ -351,10 +351,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('settings_voice_readiness_card')), findsOneWidget);
-      expect(find.textContaining('STT: Ready (faster_whisper · tiny)'), findsOneWidget);
-      expect(find.textContaining('VAD: Ready (silero)'), findsOneWidget);
-      expect(find.textContaining('TTS: Ready (kokoro)'), findsOneWidget);
-      expect(find.textContaining('CPU-First Local'), findsOneWidget);
+      expect(find.textContaining('Speech Recognition: Ready (faster_whisper · tiny)'), findsOneWidget);
+      expect(find.textContaining('Voice Detection: Ready (silero)'), findsOneWidget);
+      expect(find.textContaining('Voice Output: Ready (kokoro)'), findsOneWidget);
+      expect(find.textContaining('Runs Locally (CPU)'), findsOneWidget);
       expect(find.textContaining('temporary RAM only'), findsOneWidget);
 
       // Test Sound button
@@ -363,8 +363,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(audio.testToneCount, 1);
 
+      // Switch to Speech & Playback sub-tab
+      await tester.ensureVisible(find.byKey(const Key('voice_tab_speech')));
+      await tester.tap(find.byKey(const Key('voice_tab_speech')));
+      await tester.pumpAndSettle();
+
       // Proactive Speech opt-in defaults OFF
-      final proactiveSwitch = tester.widget<Switch>(
+      final proactiveSwitch = tester.widget<CompanionToggle>(
         find.byKey(const Key('settings_voice_proactive_switch')),
       );
       expect(proactiveSwitch.value, isFalse);
@@ -418,6 +423,9 @@ void main() {
           ),
         ),
       );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('voice_tab_shortcuts')));
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('settings_voice_hotkey_warning')), findsOneWidget);

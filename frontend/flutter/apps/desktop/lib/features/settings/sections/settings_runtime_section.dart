@@ -8,12 +8,16 @@ import 'package:flutter/material.dart';
 
 import '../../../controllers/desktop_settings_controller.dart';
 import '../../../coordinator/desktop_runtime_coordinator.dart';
+import '../../../platform/companion_error_formatter.dart';
 import '../../../platform/desktop_client_settings.dart';
 import '../../../platform/host_admin_secret_store.dart';
 import '../../../platform/windows_dpapi_credential_store.dart';
 import '../../../platform/windows_shell_adapter.dart';
 import '../../chat/desktop_chat_controller.dart';
 import '../settings_section.dart';
+import '../widgets/settings_sub_tab_bar.dart';
+
+enum _RuntimeSubTab { activeModel, library, connectionLogs }
 
 /// Consumer-first AI & Local Models section with top Refresh, PC-aware model
 /// recommendations, experimental >8K context override, native model file picker,
@@ -83,8 +87,7 @@ class _SettingsRuntimeSectionState extends State<SettingsRuntimeSection> {
   SettingsSectionId _lastSection = SettingsSectionId.appearance;
   int _lastStorageRevision = 0;
 
-  bool _advancedUserToggled = false;
-  bool _advancedExpanded = false;
+  _RuntimeSubTab _activeTab = _RuntimeSubTab.activeModel;
 
   void _handleControllerChange() {
     final dest = widget.controller.currentDestination;
@@ -143,9 +146,6 @@ class _SettingsRuntimeSectionState extends State<SettingsRuntimeSection> {
     _lastStorageRevision = widget.controller.storageRevision;
     _lastRuntimeOperational =
         widget.controller.runtimeProcessState?.isOperational ?? false;
-    if (widget.client == null) {
-      _advancedExpanded = true;
-    }
 
     _clientSettings.readHostUrl().then((saved) {
       if (mounted && !_urlDirty && saved.isNotEmpty) {
@@ -180,7 +180,7 @@ class _SettingsRuntimeSectionState extends State<SettingsRuntimeSection> {
     super.dispose();
   }
 
-  String _formatError(Object e) => e is CompanionApiException ? e.message : '$e';
+  String _formatError(Object e) => formatCompanionError(e);
 
   @override
   Widget build(BuildContext context) {
@@ -192,13 +192,53 @@ class _SettingsRuntimeSectionState extends State<SettingsRuntimeSection> {
       children: [
         _buildTopHeaderBar(ext),
         const SizedBox(height: CompanionSpacing.md),
-        _buildModelSelectionCard(context, ext, isDark),
+        SettingsSubTabBar<_RuntimeSubTab>(
+          selected: _activeTab,
+          onChanged: (tab) => setState(() => _activeTab = tab),
+          items: const [
+            SettingsSubTabItem(
+              value: _RuntimeSubTab.activeModel,
+              label: 'Active Model',
+              icon: LucideIcons.cpu,
+              buttonKey: Key('runtime_tab_active_model'),
+            ),
+            SettingsSubTabItem(
+              value: _RuntimeSubTab.library,
+              label: 'Model Library',
+              icon: LucideIcons.library,
+              buttonKey: Key('runtime_tab_library'),
+            ),
+            SettingsSubTabItem(
+              value: _RuntimeSubTab.connectionLogs,
+              label: 'Connection & Logs',
+              icon: LucideIcons.cable,
+              buttonKey: Key('runtime_tab_connection'),
+            ),
+          ],
+        ),
         const SizedBox(height: CompanionSpacing.lg),
-        _buildAddLocalModelsCard(context, ext, isDark),
-        const SizedBox(height: CompanionSpacing.lg),
-        _buildModelRegistryListCard(context, ext, isDark),
-        const SizedBox(height: CompanionSpacing.lg),
-        _buildAdvancedDiagnosticsAccordion(context, ext, isDark),
+        IndexedStack(
+          index: _activeTab.index,
+          children: [
+            _buildModelSelectionCard(context, ext, isDark),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildAddLocalModelsCard(context, ext, isDark),
+                const SizedBox(height: CompanionSpacing.lg),
+                _buildModelRegistryListCard(context, ext, isDark),
+              ],
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildRuntimeConnectionCard(context, ext, isDark),
+                const SizedBox(height: CompanionSpacing.lg),
+                _buildRuntimeSupervisionCard(context, ext, isDark),
+              ],
+            ),
+          ],
+        ),
       ],
     );
   }
@@ -318,7 +358,7 @@ class _SettingsRuntimeSectionState extends State<SettingsRuntimeSection> {
                           height: 14,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Icon(Icons.play_arrow_rounded, size: 16),
+                      : const Icon(LucideIcons.play, size: 16),
                   label: Text(
                     _isStartingRuntime
                         ? 'Starting...'
@@ -336,7 +376,7 @@ class _SettingsRuntimeSectionState extends State<SettingsRuntimeSection> {
                         height: 14,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Icon(Icons.refresh_rounded, size: 16),
+                    : const Icon(LucideIcons.refreshCw, size: 16),
                 label: Text(_isLoadingModelCatalog ? 'Refreshing...' : 'Refresh All'),
               ),
             ],
@@ -992,39 +1032,39 @@ class _SettingsRuntimeSectionState extends State<SettingsRuntimeSection> {
     switch (stateName) {
       case 'MODEL_READY':
         stateColor = ext?.success ?? CompanionColors.success;
-        stateIcon = Icons.check_circle_rounded;
+        stateIcon = LucideIcons.circleCheck;
         stateHeadline = 'Ready';
         stateDescription = 'Active model: ${status?.activeModel ?? "None"}';
         break;
       case 'MODEL_LOADING':
         stateColor = Colors.orange;
-        stateIcon = Icons.sync_rounded;
+        stateIcon = LucideIcons.refreshCw;
         stateHeadline = 'Loading';
         stateDescription = 'Loading model weights into memory...';
         break;
       case 'MODEL_SELECTION_REQUIRED':
         stateColor = Colors.amber;
-        stateIcon = Icons.warning_amber_rounded;
+        stateIcon = LucideIcons.triangleAlert;
         stateHeadline = 'Choose a Model';
         stateDescription = 'Select a model below to start chatting';
         break;
       case 'MODEL_SLEEPING':
         stateColor = Colors.purple;
-        stateIcon = Icons.bedtime_rounded;
+        stateIcon = LucideIcons.moon;
         stateHeadline = 'Sleeping';
         stateDescription = 'VRAM released while idle (wakes on next message)';
         break;
       case 'MODEL_ERROR':
       case 'SERVER_ERROR':
         stateColor = ext?.danger ?? CompanionColors.danger;
-        stateIcon = Icons.error_outline_rounded;
+        stateIcon = LucideIcons.circleAlert;
         stateHeadline = 'Needs Attention';
         stateDescription =
             status?.lastRuntimeError ?? 'Failed to load model. Model is NOT active.';
         break;
       case 'SERVER_STOPPED':
         stateColor = ext?.textMuted ?? Colors.grey;
-        stateIcon = Icons.stop_circle_outlined;
+        stateIcon = LucideIcons.circleStop;
         stateHeadline = 'Standing By';
         stateDescription = _selectedModelId != null
             ? 'Selected: $_selectedModelId (click Load Model to start)'
@@ -1032,7 +1072,7 @@ class _SettingsRuntimeSectionState extends State<SettingsRuntimeSection> {
         break;
       default:
         stateColor = ext?.accent ?? Colors.blue;
-        stateIcon = Icons.info_outline_rounded;
+        stateIcon = LucideIcons.info;
         stateHeadline = 'Unloaded';
         stateDescription =
             'Selected: ${status?.selectedModel ?? _selectedModelId ?? "None"}';
@@ -1047,7 +1087,7 @@ class _SettingsRuntimeSectionState extends State<SettingsRuntimeSection> {
         children: [
           Row(
             children: [
-              Icon(Icons.memory_rounded, size: 20, color: ext?.accent),
+              Icon(LucideIcons.cpu, size: 20, color: ext?.accent),
               const SizedBox(width: CompanionSpacing.sm),
               Expanded(
                 child: Wrap(
@@ -1135,7 +1175,7 @@ class _SettingsRuntimeSectionState extends State<SettingsRuntimeSection> {
                             widget.chatController?.isGenerating == true)
                         ? null
                         : _unloadModel,
-                    icon: const Icon(Icons.eject_rounded, size: 14),
+                    icon: const Icon(LucideIcons.logOut, size: 14),
                     label: const Text('Unload Model / Free VRAM'),
                   ),
               ],
@@ -1223,7 +1263,7 @@ class _SettingsRuntimeSectionState extends State<SettingsRuntimeSection> {
                     const SizedBox(width: CompanionSpacing.sm),
                     TextButton.icon(
                       onPressed: _refreshModelStatusOnly,
-                      icon: const Icon(Icons.refresh_rounded, size: 14),
+                      icon: const Icon(LucideIcons.refreshCw, size: 14),
                       label: const Text('Refresh Model Status'),
                     ),
                   ],
@@ -1262,7 +1302,7 @@ class _SettingsRuntimeSectionState extends State<SettingsRuntimeSection> {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.add_box_outlined, size: 20, color: ext?.accent),
+                  Icon(LucideIcons.folderPlus, size: 20, color: ext?.accent),
                   const SizedBox(width: CompanionSpacing.sm),
                   Flexible(
                     child: Text(
@@ -1307,14 +1347,14 @@ class _SettingsRuntimeSectionState extends State<SettingsRuntimeSection> {
                 onPressed: (_isScanningInbox || _installingRelativePath != null)
                     ? null
                     : _browseAndStageModelFiles,
-                icon: const Icon(Icons.file_open_rounded, size: 16),
+                icon: const Icon(LucideIcons.filePlus, size: 16),
                 label: const Text('Add Model Files...'),
               ),
               if (Platform.isWindows)
                 OutlinedButton.icon(
                   key: const Key('open_inbox_folder_button'),
                   onPressed: () => _openInboxInExplorer(inboxPath),
-                  icon: const Icon(Icons.folder_open_rounded, size: 16),
+                  icon: const Icon(LucideIcons.folderOpen, size: 16),
                   label: const Text('Open Inbox Folder'),
                 ),
               FilledButton.tonalIcon(
@@ -1326,19 +1366,19 @@ class _SettingsRuntimeSectionState extends State<SettingsRuntimeSection> {
                         height: 14,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Icon(Icons.search_rounded, size: 16),
+                    : const Icon(LucideIcons.search, size: 16),
                 label: const Text('Scan Inbox'),
               ),
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Switch(
+                  CompanionToggle(
                     key: const Key('import_transfer_mode_switch'),
                     value: _movePickedFiles,
-                    onChanged: (_isScanningInbox || _installingRelativePath != null)
-                        ? null
-                        : (v) => setState(() => _movePickedFiles = v),
+                    disabled: _isScanningInbox || _installingRelativePath != null,
+                    onChanged: (v) => setState(() => _movePickedFiles = v),
                   ),
+                  const SizedBox(width: CompanionSpacing.sm),
                   Flexible(
                     child: Text(
                       _movePickedFiles
@@ -1367,7 +1407,7 @@ class _SettingsRuntimeSectionState extends State<SettingsRuntimeSection> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Icon(
-                      Icons.info_outline_rounded,
+                      LucideIcons.info,
                       size: 16,
                       color: ext?.warning ?? CompanionColors.warning,
                     ),
@@ -1634,7 +1674,7 @@ class _SettingsRuntimeSectionState extends State<SettingsRuntimeSection> {
                                           );
                                         },
                                   icon: const Icon(
-                                      Icons.add_photo_alternate_outlined,
+                                      LucideIcons.imagePlus,
                                       size: 15),
                                   label: const Text('Attach mmproj...'),
                                 );
@@ -1660,7 +1700,7 @@ class _SettingsRuntimeSectionState extends State<SettingsRuntimeSection> {
                                       child: CircularProgressIndicator(
                                           strokeWidth: 2),
                                     )
-                                  : const Icon(Icons.download_done_rounded,
+                                  : const Icon(LucideIcons.download,
                                       size: 16),
                               label: const Text('Install Bundle'),
                             ),
@@ -1690,7 +1730,7 @@ class _SettingsRuntimeSectionState extends State<SettingsRuntimeSection> {
         children: [
           Row(
             children: [
-              Icon(Icons.auto_awesome_mosaic_outlined,
+              Icon(LucideIcons.layoutGrid,
                   size: 20, color: ext?.accent),
               const SizedBox(width: CompanionSpacing.sm),
               Expanded(
@@ -1829,19 +1869,19 @@ class _SettingsRuntimeSectionState extends State<SettingsRuntimeSection> {
             children: [
               _buildBadge(
                 label: 'Text',
-                icon: Icons.chat_bubble_outline_rounded,
+                icon: LucideIcons.messageSquare,
                 active: entry.hasChat,
                 ext: ext,
               ),
               _buildBadge(
                 label: 'Vision',
-                icon: Icons.image_outlined,
+                icon: LucideIcons.image,
                 active: entry.hasVision,
                 ext: ext,
               ),
               _buildBadge(
                 label: 'Reasoning',
-                icon: Icons.psychology_outlined,
+                icon: LucideIcons.brain,
                 active: entry.hasReasoning,
                 ext: ext,
               ),
@@ -1868,7 +1908,7 @@ class _SettingsRuntimeSectionState extends State<SettingsRuntimeSection> {
                         ? null
                         : () =>
                             _updateHardwareProfile(entry.recommendedProfiles.first),
-                    icon: const Icon(Icons.tune_rounded, size: 14),
+                    icon: const Icon(LucideIcons.slidersHorizontal, size: 14),
                     label: Text(
                         'Apply Recommended (${entry.recommendedProfiles.first})'),
                   ),
@@ -1880,25 +1920,14 @@ class _SettingsRuntimeSectionState extends State<SettingsRuntimeSection> {
                             _isExecutingModelAction)
                         ? null
                         : () => _deleteInstalledModel(entry),
-                    icon: const Icon(Icons.delete_outline_rounded, size: 14),
+                    icon: const Icon(LucideIcons.trash2, size: 14),
                     label: const Text('Uninstall'),
-                  ),
-                if (isReady)
-                  OutlinedButton.icon(
-                    key: Key('unload_model_entry_${entry.id}'),
-                    onPressed: (_isExecutingModelAction ||
-                            _isStillLoading ||
-                            widget.chatController?.isGenerating == true)
-                        ? null
-                        : _unloadModel,
-                    icon: const Icon(Icons.eject_rounded, size: 14),
-                    label: const Text('Unload Model / Free VRAM'),
                   ),
                 OutlinedButton.icon(
                   onPressed: (_isExecutingModelAction || _isStillLoading)
                       ? null
                       : () => _selectModel(entry.id, loadImmediately: false),
-                  icon: const Icon(Icons.bookmark_outline_rounded, size: 14),
+                  icon: const Icon(LucideIcons.bookmark, size: 14),
                   label: Text(isSelected ? 'Selected' : 'Select'),
                 ),
                 FilledButton.tonalIcon(
@@ -1907,73 +1936,12 @@ class _SettingsRuntimeSectionState extends State<SettingsRuntimeSection> {
                           !entry.primaryFileExists)
                       ? null
                       : () => _selectModel(entry.id, loadImmediately: true),
-                  icon: const Icon(Icons.play_arrow_rounded, size: 16),
+                  icon: const Icon(LucideIcons.play, size: 16),
                   label: Text(isReady ? 'Reload' : 'Load Model'),
                 ),
               ],
             ),
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAdvancedDiagnosticsAccordion(
-    BuildContext context,
-    CompanionThemeExtension? ext,
-    bool isDark,
-  ) {
-    final isDisconnected =
-        _modelStatus == null || _modelStatus!.provider == 'unknown';
-    final isExpanded =
-        _advancedUserToggled ? _advancedExpanded : isDisconnected;
-
-    return SoftGlassPanel(
-      padding: const EdgeInsets.all(CompanionSpacing.lg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          InkWell(
-            key: const Key('runtime_advanced_toggle'),
-            borderRadius: CompanionRadius.borderMd,
-            onTap: () {
-              setState(() {
-                _advancedUserToggled = true;
-                _advancedExpanded = !isExpanded;
-              });
-            },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(
-                children: [
-                  Icon(Icons.developer_mode_rounded,
-                      size: 18, color: ext?.textSecondary),
-                  const SizedBox(width: CompanionSpacing.sm),
-                  Expanded(
-                    child: Text(
-                      'Advanced: Runtime Connection & Process Diagnostics',
-                      style: CompanionTypography.bodyMedium.copyWith(
-                        color: ext?.textPrimary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  Icon(
-                    isExpanded
-                        ? Icons.expand_less_rounded
-                        : Icons.expand_more_rounded,
-                    color: ext?.textSecondary,
-                  ),
-                ],
-              ),
-            ),
-          ),
-          if (isExpanded) ...[
-            const SizedBox(height: CompanionSpacing.lg),
-            _buildRuntimeConnectionCard(context, ext, isDark),
-            const SizedBox(height: CompanionSpacing.lg),
-            _buildRuntimeSupervisionCard(context, ext, isDark),
-          ],
         ],
       ),
     );
@@ -2012,7 +1980,7 @@ class _SettingsRuntimeSectionState extends State<SettingsRuntimeSection> {
       children: [
         Row(
           children: [
-            Icon(Icons.developer_board_rounded, size: 18, color: ext?.accent),
+            Icon(LucideIcons.server, size: 18, color: ext?.accent),
             const SizedBox(width: CompanionSpacing.sm),
             Expanded(
               child: Text(
@@ -2078,7 +2046,7 @@ class _SettingsRuntimeSectionState extends State<SettingsRuntimeSection> {
                       height: 14,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Icon(Icons.play_arrow_rounded, size: 16),
+                  : const Icon(LucideIcons.play, size: 16),
               label: Text(
                 _isStartingRuntime
                     ? 'Starting Runtime...'
@@ -2144,7 +2112,7 @@ class _SettingsRuntimeSectionState extends State<SettingsRuntimeSection> {
       children: [
         Row(
           children: [
-            Icon(Icons.link_rounded, size: 18, color: ext?.accent),
+            Icon(LucideIcons.link, size: 18, color: ext?.accent),
             const SizedBox(width: CompanionSpacing.sm),
             Expanded(
               child: Text(
@@ -2226,8 +2194,8 @@ class _SettingsRuntimeSectionState extends State<SettingsRuntimeSection> {
               IconButton(
                 icon: Icon(
                   _obscureToken
-                      ? Icons.visibility_outlined
-                      : Icons.visibility_off_outlined,
+                      ? LucideIcons.eye
+                      : LucideIcons.eyeOff,
                   size: 18,
                   color: ext?.textSecondary,
                 ),
@@ -2249,7 +2217,7 @@ class _SettingsRuntimeSectionState extends State<SettingsRuntimeSection> {
           children: [
             NeumorphicButton(
               child: Text(_isTesting ? 'Testing...' : 'Test Connection'),
-              icon: const Icon(Icons.network_check_rounded, size: 16),
+              icon: const Icon(LucideIcons.activity, size: 16),
               size: NeumorphicButtonSize.sm,
               onPressed: _isTesting
                   ? null
@@ -2289,7 +2257,7 @@ class _SettingsRuntimeSectionState extends State<SettingsRuntimeSection> {
                               if (!mounted) return;
                               setState(() {
                                 _testConnectionResult =
-                                    'Reachable: Health OK (200), but authentication verification failed: $authErr';
+                                    'Connected, but pairing verification failed: ${formatCompanionError(authErr)}';
                               });
                             }
                           }
@@ -2302,7 +2270,7 @@ class _SettingsRuntimeSectionState extends State<SettingsRuntimeSection> {
                       } catch (e) {
                         if (!mounted) return;
                         setState(() {
-                          _testConnectionResult = 'Connection failed: $e';
+                          _testConnectionResult = 'Connection failed: ${formatCompanionError(e)}';
                         });
                       } finally {
                         probeClient?.close();
@@ -2316,7 +2284,7 @@ class _SettingsRuntimeSectionState extends State<SettingsRuntimeSection> {
             ),
             NeumorphicButton(
               child: const Text('Apply & Save'),
-              icon: const Icon(Icons.save_rounded, size: 16),
+              icon: const Icon(LucideIcons.save, size: 16),
               size: NeumorphicButtonSize.sm,
               onPressed: () async {
                 final candidateUrl = _urlController.text.trim();
@@ -2699,14 +2667,15 @@ class _SettingsRuntimeSectionState extends State<SettingsRuntimeSection> {
       Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Switch(
+          CompanionToggle(
             key: const Key('unsafe_ctx_toggle'),
             value: _allowUnsafeExperimentalCtx,
             onChanged: (v) => setState(() => _allowUnsafeExperimentalCtx = v),
           ),
+          const SizedBox(width: CompanionSpacing.sm),
           Flexible(
             child: Text(
-              'Allow unsafe experimental CTX (unlock VRAM overflow options)',
+              'Allow larger experimental memory window (may slow down on ≤ 8 GB GPUs)',
               style: CompanionTypography.caption
                   .copyWith(color: ext?.textSecondary),
             ),
@@ -2733,8 +2702,8 @@ class _SettingsRuntimeSectionState extends State<SettingsRuntimeSection> {
             children: [
               Icon(
                 isBlockedActive
-                    ? Icons.error_outline_rounded
-                    : Icons.warning_amber_rounded,
+                    ? LucideIcons.circleAlert
+                    : LucideIcons.triangleAlert,
                 size: 16,
                 color: isBlockedActive
                     ? (ext?.danger ?? CompanionColors.danger)
@@ -2763,7 +2732,7 @@ class _SettingsRuntimeSectionState extends State<SettingsRuntimeSection> {
                                       profile,
                                       contextMode: 'profile',
                                     ),
-                        icon: const Icon(Icons.restore_rounded, size: 14),
+                        icon: const Icon(LucideIcons.rotateCcw, size: 14),
                         label: const Text('Reset to Auto (Profile Default)'),
                       ),
                     ],

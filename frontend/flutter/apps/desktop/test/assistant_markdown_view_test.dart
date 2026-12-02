@@ -97,7 +97,7 @@ def add(a, b):
       expect(find.text('PYTHON'), findsOneWidget);
       expect(find.text('Copy'), findsOneWidget);
       expect(find.text('def add(a, b):\n    return a + b'), findsOneWidget);
-      expect(find.byIcon(Icons.terminal_rounded), findsOneWidget);
+      expect(find.byIcon(LucideIcons.terminal), findsOneWidget);
     });
 
     testWidgets('tapping copy button copies code to clipboard and shows Copied state', (tester) async {
@@ -129,7 +129,7 @@ def add(a, b):
 
       expect(clipboardText, code);
       expect(find.text('Copied'), findsOneWidget);
-      expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+      expect(find.byIcon(LucideIcons.check), findsOneWidget);
 
       // Advances past 2s timer
       await tester.pump(const Duration(seconds: 3));

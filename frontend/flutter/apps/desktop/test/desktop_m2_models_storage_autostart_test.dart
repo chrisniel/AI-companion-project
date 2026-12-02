@@ -408,7 +408,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(client.currentProfile, equals('eco'));
 
-    // Apply recommended profile from Qwen card ('maximum')
+    // Apply recommended profile from Qwen card ('maximum') — lives in Library tab
+    await tester.tap(find.byKey(const Key('runtime_tab_library')));
+    await tester.pumpAndSettle();
     final applyRecBtn = find.byKey(const Key('apply_recommended_profile_qwen3-vl-2b-instruct'));
     expect(applyRecBtn, findsOneWidget);
     await tester.ensureVisible(applyRecBtn);
@@ -558,12 +560,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(controller.storageRevision, equals(1));
 
-    // Switch to AI & Local Models -> updated library path synced automatically
+    // Switch to AI & Local Models -> updated library path synced automatically in Library tab
     await tester.tap(find.byKey(const Key('settings_nav_runtime')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('runtime_tab_library')));
     await tester.pumpAndSettle();
     expect(find.textContaining('Library: '), findsOneWidget);
 
-    // 2. Unified CTX dropdown blocks unsafe 16k/32k until unsafe toggle is enabled (32k stays blocked > model_max)
+    // 2. Unified CTX dropdown (in Active Model tab) blocks unsafe 16k/32k until unsafe toggle is enabled (32k stays blocked > model_max)
+    await tester.tap(find.byKey(const Key('runtime_tab_active_model')));
+    await tester.pumpAndSettle();
     final ctxDropdown = find.byKey(const Key('ctx_mode_dropdown'));
     await tester.ensureVisible(ctxDropdown);
     await tester.pumpAndSettle();
@@ -596,7 +602,9 @@ void main() {
     expect(client.currentContextMode, equals('16k'));
     expect(find.byKey(const Key('ctx_reset_auto_button')), findsOneWidget);
 
-    // 3. Add Model Files (with Move toggle) stages file into inbox & scans
+    // 3. Add Model Files (with Move toggle) stages file into inbox & scans (in Library tab)
+    await tester.tap(find.byKey(const Key('runtime_tab_library')));
+    await tester.pumpAndSettle();
     final moveSwitch = find.byKey(const Key('import_transfer_mode_switch'));
     await tester.ensureVisible(moveSwitch);
     await tester.tap(moveSwitch);
@@ -749,7 +757,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(client.currentContextMode, equals('profile'));
 
-    // 2. Scan inbox -> shows Reasoning badges, CTX Fit strip, mmproj override & missing Attach button
+    // 2. Scan inbox -> shows Reasoning badges, CTX Fit strip, mmproj override & missing Attach button (in Library tab)
+    await tester.tap(find.byKey(const Key('runtime_tab_library')));
+    await tester.pumpAndSettle();
     final scanBtn = find.byKey(const Key('d6_scan_inbox_button'));
     await tester.ensureVisible(scanBtn);
     await tester.pumpAndSettle();
@@ -859,6 +869,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('runtime_top_retry_button')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('runtime_tab_connection')));
+    await tester.pumpAndSettle();
     expect(find.text('Diagnostic Detail'), findsOneWidget);
     expect(
       find.textContaining('Process inspection query timed out after 3000ms'),
@@ -903,7 +915,7 @@ void main() {
     final tempMmproj = File('${tempInbox.path}${Platform.pathSeparator}mmproj-gemma3.gguf')
       ..writeAsBytesSync(const [1, 2, 3, 4]);
 
-    final statefulClient = _StatefulAttachMmprojClient();
+    final statefulClient = _StatefulAttachMmprojClient(inboxDir: tempInbox.path);
     final chatController = DesktopChatController(client: statefulClient);
     final fakeShell = _FakeDesktopShellAdapter(
       filesResult: [tempMmproj.path],
@@ -926,11 +938,13 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // _loadModelData() connects via statefulClient and keeps Advanced Diagnostics collapsed when connected
-    expect(find.byKey(const Key('runtime_advanced_toggle')), findsOneWidget);
+    // _loadModelData() connects via statefulClient and keeps Runtime Process Supervision in the Connection tab
+    expect(find.byKey(const Key('runtime_tab_connection')), findsOneWidget);
     expect(find.text('Runtime Process Supervision'), findsNothing);
 
-    // Scan #1: VL model missing mmproj
+    // Scan #1: VL model missing mmproj (in Library tab)
+    await tester.tap(find.byKey(const Key('runtime_tab_library')));
+    await tester.pumpAndSettle();
     final scanBtn = find.byKey(const Key('d6_scan_inbox_button'));
     await tester.ensureVisible(scanBtn);
     await tester.tap(scanBtn);
@@ -962,6 +976,9 @@ void main() {
 }
 
 class _StatefulAttachMmprojClient extends FakeM2DesktopClient {
+  _StatefulAttachMmprojClient({this.inboxDir = r'D:\CompanionLib\imports\inbox'});
+
+  final String inboxDir;
   bool _attached = false;
 
   @override
@@ -973,7 +990,7 @@ class _StatefulAttachMmprojClient extends FakeM2DesktopClient {
       _attached = true;
     }
     return ModelImportScanOut(
-      inboxDir: r'D:\CompanionLib\imports\inbox',
+      inboxDir: inboxDir,
       candidates: [
         ModelImportCandidateOut(
           relativePath: 'gemma3/gemma3.gguf',

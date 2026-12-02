@@ -68,9 +68,7 @@ class SettingsPlannedSection extends StatelessWidget {
                   border: Border.all(color: accent.withValues(alpha: 0.3)),
                 ),
                 child: Text(
-                  section.milestoneHint != null
-                      ? 'PLANNED • ${section.milestoneHint}'
-                      : 'PLANNED',
+                  section.milestoneHint ?? 'Coming Soon',
                   style: CompanionTypography.caption.copyWith(
                     color: accent,
                     fontWeight: FontWeight.w700,
@@ -87,14 +85,14 @@ class SettingsPlannedSection extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.info_outline_rounded, size: 18, color: accent),
+                Icon(LucideIcons.info, size: 18, color: accent),
                 const SizedBox(width: CompanionSpacing.sm),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Architecture Status',
+                        'What’s Planned',
                         style: CompanionTypography.bodySmall.copyWith(
                           color: ext?.textPrimary,
                           fontWeight: FontWeight.w600,
@@ -103,7 +101,7 @@ class SettingsPlannedSection extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text(
                         section.plannedSummary ??
-                            'This configuration domain is scheduled for an upcoming milestone.',
+                            'This feature is in development and will be unlocked in an upcoming update.',
                         style: CompanionTypography.bodySmall.copyWith(
                           color: ext?.textSecondary,
                         ),
@@ -116,7 +114,7 @@ class SettingsPlannedSection extends StatelessWidget {
           ),
           const SizedBox(height: CompanionSpacing.md),
           Text(
-            'Epistemic Truthfulness: Controls for this category are intentionally withheld until its local runtime service and Desktop hardware bindings are delivered.',
+            'Controls for this section will appear automatically once local network and companion sync support is ready.',
             style: CompanionTypography.caption.copyWith(color: ext?.textMuted),
           ),
         ],

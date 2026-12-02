@@ -20,6 +20,7 @@ import '../features/settings/sections/settings_tools_section.dart';
 import '../features/settings/sections/settings_voice_section.dart';
 import '../features/settings/settings_section.dart';
 import '../features/settings/settings_sidebar.dart';
+import '../features/settings/widgets/settings_sub_tab_bar.dart';
 import '../features/tools/desktop_tool_policy_controller.dart';
 import '../features/voice/desktop_voice_controller.dart';
 import '../lifecycle/desktop_lifecycle_coordinator.dart';
@@ -125,7 +126,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               const SizedBox(height: CompanionSpacing.xs),
               Text(
-                'Desktop preferences, runtime configuration, and capability roadmap',
+                'Customize appearance, AI models, voice, safety, and system performance',
                 style: CompanionTypography.bodySmall
                     .copyWith(color: ext?.textSecondary),
               ),
@@ -134,7 +135,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 child: LayoutBuilder(
                   builder: (context, constraints) {
                     final isWide = constraints.maxWidth >= _wideBreakpoint;
-                    final contentPane = _buildSectionStack(selectedSection);
+                    final subTabBar = _buildCategorySubTabBar(selectedSection);
+                    final contentPane = Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (subTabBar != null) ...[
+                          subTabBar,
+                          const SizedBox(height: CompanionSpacing.md),
+                        ],
+                        Expanded(child: _buildSectionStack(selectedSection)),
+                      ],
+                    );
 
                     if (isWide) {
                       return Row(
@@ -182,6 +193,68 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         );
       },
+    );
+  }
+
+  Widget? _buildCategorySubTabBar(SettingsSectionId selectedSection) {
+    final category = settingsCategoryForSection(selectedSection);
+    if (category.sections.length <= 1) return null;
+
+    final items = category.sections.map((id) {
+      return switch (id) {
+        SettingsSectionId.general => const SettingsSubTabItem(
+            value: SettingsSectionId.general,
+            label: 'Startup & Window',
+            icon: LucideIcons.slidersHorizontal,
+            buttonKey: Key('settings_subtab_general'),
+          ),
+        SettingsSectionId.notifications => const SettingsSubTabItem(
+            value: SettingsSectionId.notifications,
+            label: 'Notifications',
+            icon: LucideIcons.bell,
+            buttonKey: Key('settings_subtab_notifications'),
+          ),
+        SettingsSectionId.profiles => const SettingsSubTabItem(
+            value: SettingsSectionId.profiles,
+            label: 'Profiles',
+            icon: LucideIcons.userCheck,
+            buttonKey: Key('settings_subtab_profiles'),
+          ),
+        SettingsSectionId.health => const SettingsSubTabItem(
+            value: SettingsSectionId.health,
+            label: 'Performance & Gaming',
+            icon: LucideIcons.gauge,
+            buttonKey: Key('settings_subtab_health'),
+          ),
+        SettingsSectionId.storage => const SettingsSubTabItem(
+            value: SettingsSectionId.storage,
+            label: 'Storage & Folders',
+            icon: LucideIcons.hardDrive,
+            buttonKey: Key('settings_subtab_storage'),
+          ),
+        SettingsSectionId.network => const SettingsSubTabItem(
+            value: SettingsSectionId.network,
+            label: 'Network (Coming Soon)',
+            icon: LucideIcons.globe,
+            buttonKey: Key('settings_subtab_network'),
+          ),
+        _ => SettingsSubTabItem(
+            value: id,
+            label: settingsSectionMetaFor(id).label,
+          ),
+      };
+    }).toList(growable: false);
+
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1280),
+        child: SettingsSubTabBar<SettingsSectionId>(
+          selected: selectedSection,
+          items: items,
+          onChanged: widget.controller.setSettingsSection,
+        ),
+      ),
     );
   }
 

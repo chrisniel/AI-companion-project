@@ -4,7 +4,12 @@ import 'package:flutter/services.dart';
 
 import '../../../controllers/desktop_settings_controller.dart';
 import '../../../platform/windows_shell_adapter.dart';
+import '../../../shell/companion_toast_overlay.dart';
+import '../widgets/companion_color_wheel_picker.dart';
+import '../widgets/settings_sub_tab_bar.dart';
 import 'live_appearance_preview.dart';
+
+enum _AppearanceSubTab { theme, backdrop, text, motion }
 
 /// Full 8-section Web-parity Appearance & Visual Styling configuration view.
 class SettingsAppearanceSection extends StatefulWidget {
@@ -23,6 +28,7 @@ class SettingsAppearanceSection extends StatefulWidget {
 }
 
 class _SettingsAppearanceSectionState extends State<SettingsAppearanceSection> {
+  _AppearanceSubTab _activeTab = _AppearanceSubTab.theme;
   String _presetCategory = 'dark';
   bool _categoryInitialized = false;
   bool _customAccentExpanded = false;
@@ -141,112 +147,189 @@ class _SettingsAppearanceSectionState extends State<SettingsAppearanceSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const CompanionSectionHeader(
-          title: 'Appearance & Theme',
-          description:
-              'Customize wallpaper depth, frosted glass diffusion, motion dynamics, and accent palettes.',
-          icon: Icon(LucideIcons.palette),
-          showDivider: false,
+        // 1. Top Appearance Sub-Tabs + Right-Aligned Reset to Defaults (Option A)
+        Wrap(
+          spacing: CompanionSpacing.md,
+          runSpacing: CompanionSpacing.sm,
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            SettingsSubTabBar<_AppearanceSubTab>(
+              selected: _activeTab,
+              onChanged: (tab) => setState(() => _activeTab = tab),
+              items: const [
+                SettingsSubTabItem(
+                  value: _AppearanceSubTab.theme,
+                  label: 'Theme',
+                  icon: LucideIcons.palette,
+                  buttonKey: Key('appearance_tab_theme'),
+                ),
+                SettingsSubTabItem(
+                  value: _AppearanceSubTab.backdrop,
+                  label: 'Backdrop & Glass',
+                  icon: LucideIcons.layers,
+                  buttonKey: Key('appearance_tab_backdrop'),
+                ),
+                SettingsSubTabItem(
+                  value: _AppearanceSubTab.text,
+                  label: 'Text & Layout',
+                  icon: LucideIcons.type,
+                  buttonKey: Key('appearance_tab_text'),
+                ),
+                SettingsSubTabItem(
+                  value: _AppearanceSubTab.motion,
+                  label: 'Motion & Effects',
+                  icon: LucideIcons.sparkles,
+                  buttonKey: Key('appearance_tab_motion'),
+                ),
+              ],
+            ),
+            CompanionButton(
+              key: const Key('appearance_reset_button'),
+              variant: CompanionButtonVariant.ghost,
+              size: CompanionButtonSize.sm,
+              leftIcon: const Icon(LucideIcons.rotateCcw, size: 14),
+              onPressed: () => _confirmResetAppearance(context, ctrl),
+              child: const Text('Reset to Defaults'),
+            ),
+          ],
         ),
         const SizedBox(height: CompanionSpacing.md),
 
-        // 1. Live Appearance & Glass Preview Card
+        // 2. Live Appearance & Glass Preview (collapsed 1-row summary bar by default)
         LiveAppearancePreview(controller: ctrl),
         const SizedBox(height: CompanionSpacing.lg),
 
-        // 2. Color Mode Selection (System / Light / Dark)
-        CompanionCard(
-          variant: CompanionCardVariant.raised,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(
-                    isDark ? LucideIcons.moon : LucideIcons.sun,
-                    size: 16,
-                    color: accent,
-                  ),
-                  const SizedBox(width: CompanionSpacing.sm),
-                  Expanded(
-                    child: Text(
-                      'Color Mode',
-                      style: CompanionTypography.titleSmall.copyWith(
-                        color: ext?.textPrimary,
-                        fontWeight: FontWeight.w600,
+        if (_activeTab == _AppearanceSubTab.theme) ...[
+          // Color Mode Selection (System / Light / Dark)
+          CompanionCard(
+            variant: CompanionCardVariant.raised,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      isDark ? LucideIcons.moon : LucideIcons.sun,
+                      size: 16,
+                      color: accent,
+                    ),
+                    const SizedBox(width: CompanionSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        'Color Mode',
+                        style: CompanionTypography.titleSmall.copyWith(
+                          color: ext?.textPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: CompanionSpacing.xs),
-              Text(
-                'Switch between Light high-contrast neutrals, Dark OLED slate, or automatic OS synchronization.',
-                style: CompanionTypography.caption.copyWith(
-                  color: ext?.textSecondary,
+                  ],
                 ),
-              ),
-              const SizedBox(height: CompanionSpacing.md),
-              NeumorphicSegmentedControl<ThemeMode>(
-                selected: ctrl.themeMode,
-                onChanged: (mode) {
-                  ctrl.setThemeMode(mode);
-                  if (mode == ThemeMode.light) {
-                    setState(() => _presetCategory = 'light');
-                  } else if (mode == ThemeMode.dark) {
-                    setState(() => _presetCategory = 'dark');
-                  }
-                },
-                segments: const [
-                  NeumorphicSegment(
-                    value: ThemeMode.system,
-                    label: 'System',
-                    icon: LucideIcons.laptop,
+                const SizedBox(height: CompanionSpacing.xs),
+                Text(
+                  'Switch between Light high-contrast neutrals, Dark OLED slate, or automatic OS synchronization.',
+                  style: CompanionTypography.caption.copyWith(
+                    color: ext?.textSecondary,
                   ),
-                  NeumorphicSegment(
-                    value: ThemeMode.light,
-                    label: 'Light',
-                    icon: LucideIcons.sun,
-                  ),
-                  NeumorphicSegment(
-                    value: ThemeMode.dark,
-                    label: 'Dark',
-                    icon: LucideIcons.moon,
-                  ),
-                ],
-              ),
-            ],
+                ),
+                const SizedBox(height: CompanionSpacing.md),
+                NeumorphicSegmentedControl<ThemeMode>(
+                  selected: ctrl.themeMode,
+                  onChanged: (mode) {
+                    ctrl.setThemeMode(mode);
+                    if (mode == ThemeMode.light) {
+                      setState(() => _presetCategory = 'light');
+                    } else if (mode == ThemeMode.dark) {
+                      setState(() => _presetCategory = 'dark');
+                    }
+                  },
+                  segments: const [
+                    NeumorphicSegment(
+                      value: ThemeMode.system,
+                      label: 'System',
+                      icon: LucideIcons.laptop,
+                    ),
+                    NeumorphicSegment(
+                      value: ThemeMode.light,
+                      label: 'Light',
+                      icon: LucideIcons.sun,
+                    ),
+                    NeumorphicSegment(
+                      value: ThemeMode.dark,
+                      label: 'Dark',
+                      icon: LucideIcons.moon,
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
-        ),
-        const SizedBox(height: CompanionSpacing.lg),
-
-        // 3. Application Background & Optical Adjustments
-        _buildBackgroundSection(context, ext, isDark, ctrl, bg, accent),
-        const SizedBox(height: CompanionSpacing.lg),
-
-        // 4. Glass Appearance & Frosted Diffusion
-        _buildGlassSection(context, ext, isDark, ctrl, glass, accent),
-        const SizedBox(height: CompanionSpacing.lg),
-
-        // 5. Accent Color Preset & Custom Hex
-        _buildAccentSection(context, ext, isDark, ctrl, cfg, accent),
-        const SizedBox(height: CompanionSpacing.lg),
-
-        // 6. Tactile Effect Intensity
-        _buildEffectIntensitySection(context, ext, ctrl, cfg, accent),
-        const SizedBox(height: CompanionSpacing.lg),
-
-        // 7. Animations & Motion Dynamics
-        _buildAnimationsSection(context, ext, ctrl, cfg, accent),
-        const SizedBox(height: CompanionSpacing.lg),
-
-        // 8. Interface Density & Text Size
-        _buildDensitySection(context, ext, ctrl, cfg, accent),
-        const SizedBox(height: CompanionSpacing.lg),
-
-        // 9. Preset-Only Text Size Selector
-        _buildTextSizeSection(context, ext, ctrl, cfg, accent),
+          const SizedBox(height: CompanionSpacing.lg),
+          _buildAccentSection(context, ext, isDark, ctrl, cfg, accent),
+        ] else if (_activeTab == _AppearanceSubTab.backdrop) ...[
+          _buildBackgroundSection(context, ext, isDark, ctrl, bg, accent),
+          const SizedBox(height: CompanionSpacing.lg),
+          _buildGlassSection(context, ext, isDark, ctrl, glass, accent),
+        ] else if (_activeTab == _AppearanceSubTab.text) ...[
+          _buildTextSizeSection(context, ext, ctrl, cfg, accent),
+          const SizedBox(height: CompanionSpacing.lg),
+          _buildDensitySection(context, ext, ctrl, cfg, accent),
+        ] else ...[
+          _buildEffectIntensitySection(context, ext, ctrl, cfg, accent),
+          const SizedBox(height: CompanionSpacing.lg),
+          _buildAnimationsSection(context, ext, ctrl, cfg, accent),
+        ],
       ],
+    );
+  }
+
+  Future<void> _confirmResetAppearance(
+    BuildContext context,
+    DesktopSettingsController ctrl,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Reset Appearance?'),
+        content: const Text(
+          'Restore theme, accent color, wallpaper, frosted glass, text size, and motion settings back to their defaults.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const Key('appearance_reset_confirm_button'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Reset'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    ctrl.resetAppearanceSettings();
+    final defaults = ctrl.appearanceConfig;
+    _accentHexController.text = _toHex(
+      defaults.customAccentColor ?? defaults.accentPreset.primary,
+    );
+    _solidHexController.text = _toHex(defaults.backgroundSettings.solidColor);
+    _gradPrimaryController.text =
+        _toHex(defaults.backgroundSettings.gradientPrimary);
+    _gradSecondaryController.text =
+        _toHex(defaults.backgroundSettings.gradientSecondary);
+    _gradTertiaryController.text =
+        _toHex(defaults.backgroundSettings.gradientTertiary);
+    setState(() {
+      _imageErrorText = null;
+      _customAccentExpanded = false;
+    });
+    if (!context.mounted) return;
+    CompanionToastScope.maybeOf(context)?.show(
+      title: 'Appearance reset',
+      message: 'Appearance settings restored to defaults.',
+      severity: CompanionToastSeverity.success,
     );
   }
 
@@ -297,6 +380,13 @@ class _SettingsAppearanceSectionState extends State<SettingsAppearanceSection> {
                 leftIcon: const Icon(LucideIcons.refreshCw),
                 onPressed: () {
                   ctrl.resetBackgroundSettings(isDark: isDark);
+                  final resetBg = ctrl.backgroundSettings;
+                  _solidHexController.text = _toHex(resetBg.solidColor);
+                  _gradPrimaryController.text = _toHex(resetBg.gradientPrimary);
+                  _gradSecondaryController.text =
+                      _toHex(resetBg.gradientSecondary);
+                  _gradTertiaryController.text =
+                      _toHex(resetBg.gradientTertiary);
                   setState(() => _imageErrorText = null);
                 },
                 child: const Text('Reset Background'),
@@ -774,21 +864,58 @@ class _SettingsAppearanceSectionState extends State<SettingsAppearanceSection> {
               }).toList(),
             ),
             const SizedBox(height: CompanionSpacing.md),
-            SizedBox(
-              width: 240,
-              child: CompanionTextField(
-                controller: _solidHexController,
-                labelText: 'Custom Solid Hex',
-                hintText: '#0B0F17',
-                onChanged: (raw) {
-                  final parsed = _parseHex(raw);
-                  if (parsed != null) {
-                    ctrl.updateBackgroundSettings(
-                      bg.copyWith(solidColor: parsed),
+            Wrap(
+              spacing: CompanionSpacing.sm,
+              runSpacing: CompanionSpacing.sm,
+              crossAxisAlignment: WrapCrossAlignment.end,
+              children: [
+                SizedBox(
+                  width: 200,
+                  child: CompanionTextField(
+                    controller: _solidHexController,
+                    labelText: 'Custom Solid Hex',
+                    hintText: '#0B0F17',
+                    onChanged: (raw) {
+                      final parsed = _parseHex(raw);
+                      if (parsed != null) {
+                        ctrl.updateBackgroundSettings(
+                          bg.copyWith(solidColor: parsed),
+                        );
+                      }
+                    },
+                  ),
+                ),
+                CompanionButton(
+                  key: const Key('solid_color_wheel_button'),
+                  variant: CompanionButtonVariant.secondary,
+                  size: CompanionButtonSize.sm,
+                  leftIcon: Container(
+                    width: 14,
+                    height: 14,
+                    decoration: BoxDecoration(
+                      color: bg.solidColor,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: ext?.borderSubtle ?? Colors.white30,
+                      ),
+                    ),
+                  ),
+                  onPressed: () async {
+                    final picked = await showCompanionColorWheelDialog(
+                      context,
+                      initialColor: bg.solidColor,
+                      title: 'Pick Solid Background Color',
                     );
-                  }
-                },
-              ),
+                    if (picked != null && mounted) {
+                      _solidHexController.text = _toHex(picked);
+                      ctrl.updateBackgroundSettings(
+                        bg.copyWith(solidColor: picked),
+                      );
+                    }
+                  },
+                  child: const Text('Pick Color'),
+                ),
+              ],
             ),
           ],
 
@@ -1105,52 +1232,100 @@ class _SettingsAppearanceSectionState extends State<SettingsAppearanceSection> {
             NeumorphicSurface(
               surfaceType: NeumorphicSurfaceType.recessed,
               padding: const EdgeInsets.all(CompanionSpacing.md),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: Wrap(
+                spacing: CompanionSpacing.lg,
+                runSpacing: CompanionSpacing.md,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      for (final swatch
-                          in CompanionBackgroundSwatches.customAccentSwatches)
-                        InkWell(
-                          onTap: () {
-                            _accentHexController.text = _toHex(swatch);
-                            ctrl.setCustomAccentColor(swatch);
-                          },
-                          borderRadius: CompanionRadius.borderFull,
-                          child: Container(
-                            width: 26,
-                            height: 26,
-                            decoration: BoxDecoration(
-                              color: swatch,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: cfg.customAccentColor?.toARGB32() ==
-                                        swatch.toARGB32()
-                                    ? (ext?.textPrimary ?? Colors.white)
-                                    : Colors.white30,
-                                width: 2,
-                              ),
-                            ),
+                  CompanionColorWheelPicker(
+                    wheelKey: const Key('custom_accent_color_wheel'),
+                    color: cfg.customAccentColor ?? cfg.accentPreset.primary,
+                    wheelSize: 148,
+                    onColorChanged: (picked) {
+                      _accentHexController.text = _toHex(picked);
+                      ctrl.setCustomAccentColor(picked);
+                    },
+                  ),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 320),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Quick Swatches & Hex',
+                          style: CompanionTypography.caption.copyWith(
+                            color: ext?.textSecondary,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
-                      SizedBox(
-                        width: 170,
-                        child: CompanionTextField(
-                          controller: _accentHexController,
-                          hintText: '#2563EB',
-                          onChanged: (raw) {
-                            final parsed = _parseHex(raw);
-                            if (parsed != null) {
-                              ctrl.setCustomAccentColor(parsed);
-                            }
-                          },
+                        const SizedBox(height: CompanionSpacing.xs),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            for (final swatch
+                                in CompanionBackgroundSwatches.customAccentSwatches)
+                              InkWell(
+                                onTap: () {
+                                  _accentHexController.text = _toHex(swatch);
+                                  ctrl.setCustomAccentColor(swatch);
+                                },
+                                borderRadius: CompanionRadius.borderFull,
+                                child: Container(
+                                  width: 26,
+                                  height: 26,
+                                  decoration: BoxDecoration(
+                                    color: swatch,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: cfg.customAccentColor?.toARGB32() ==
+                                              swatch.toARGB32()
+                                          ? (ext?.textPrimary ?? Colors.white)
+                                          : Colors.white30,
+                                      width: 2,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: CompanionSpacing.md),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 32,
+                              height: 32,
+                              decoration: BoxDecoration(
+                                color: cfg.customAccentColor ??
+                                    cfg.accentPreset.primary,
+                                borderRadius: CompanionRadius.borderMd,
+                                border: Border.all(
+                                  color: ext?.borderSubtle ?? Colors.white24,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: CompanionSpacing.sm),
+                            SizedBox(
+                              width: 156,
+                              child: CompanionTextField(
+                                key: const Key('custom_accent_hex_field'),
+                                controller: _accentHexController,
+                                hintText: '#2563EB',
+                                onChanged: (raw) {
+                                  final parsed = _parseHex(raw);
+                                  if (parsed != null) {
+                                    ctrl.setCustomAccentColor(parsed);
+                                  }
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -1653,6 +1828,17 @@ class _ColorHexFieldCard extends StatelessWidget {
   final Widget? trailing;
   final bool enabled;
 
+  Future<void> _pickColor(BuildContext context) async {
+    final picked = await showCompanionColorWheelDialog(
+      context,
+      initialColor: color,
+      title: 'Pick $label Color',
+    );
+    if (picked == null || !context.mounted) return;
+    controller.text = _SettingsAppearanceSectionState._toHex(picked);
+    onColorChanged(picked);
+  }
+
   @override
   Widget build(BuildContext context) {
     final ext = Theme.of(context).extension<CompanionThemeExtension>();
@@ -1666,14 +1852,18 @@ class _ColorHexFieldCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Container(
-                  width: 18,
-                  height: 18,
-                  decoration: BoxDecoration(
-                    color: color,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: ext?.borderSubtle ?? Colors.black26,
+                InkWell(
+                  borderRadius: CompanionRadius.borderFull,
+                  onTap: enabled ? () => _pickColor(context) : null,
+                  child: Container(
+                    width: 20,
+                    height: 20,
+                    decoration: BoxDecoration(
+                      color: color,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: ext?.borderSubtle ?? Colors.black26,
+                      ),
                     ),
                   ),
                 ),
@@ -1687,6 +1877,19 @@ class _ColorHexFieldCard extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (enabled)
+                  IconButton(
+                    icon: Icon(
+                      LucideIcons.palette,
+                      size: 14,
+                      color: ext?.textMuted,
+                    ),
+                    tooltip: 'Pick color from wheel',
+                    padding: EdgeInsets.zero,
+                    constraints:
+                        const BoxConstraints(minWidth: 26, minHeight: 26),
+                    onPressed: () => _pickColor(context),
+                  ),
                 if (trailing != null) trailing!,
               ],
             ),

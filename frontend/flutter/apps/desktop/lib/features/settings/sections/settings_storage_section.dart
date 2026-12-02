@@ -7,10 +7,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../controllers/desktop_settings_controller.dart';
+import '../../../platform/companion_error_formatter.dart';
 import '../../../platform/desktop_client_settings.dart';
 import '../../../platform/host_admin_secret_store.dart';
 import '../../../platform/windows_dpapi_credential_store.dart';
 import '../../../platform/windows_shell_adapter.dart';
+import '../widgets/resource_ring_gauge.dart';
 
 /// Consumer-first Model & Voice Library Folder selector + collapsible
 /// fail-closed five-root diagnostics.
@@ -82,7 +84,7 @@ class _SettingsStorageSectionState extends State<SettingsStorageSection> {
     super.dispose();
   }
 
-  String _formatError(Object e) => e is CompanionApiException ? e.message : '$e';
+  String _formatError(Object e) => formatCompanionError(e);
 
   Future<CompanionClient> _resolveClient() async {
     if (widget.client != null) return widget.client!;
@@ -231,7 +233,7 @@ class _SettingsStorageSectionState extends State<SettingsStorageSection> {
         children: [
           Row(
             children: [
-              Icon(Icons.folder_copy_outlined, size: 20, color: ext?.accent),
+              Icon(LucideIcons.folderKanban, size: 20, color: ext?.accent),
               const SizedBox(width: CompanionSpacing.sm),
               Expanded(
                 child: Text(
@@ -249,7 +251,7 @@ class _SettingsStorageSectionState extends State<SettingsStorageSection> {
                         height: 14,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Icon(Icons.refresh_rounded, size: 16),
+                    : const Icon(LucideIcons.refreshCw, size: 16),
                 label: const Text('Refresh'),
               ),
             ],
@@ -262,6 +264,29 @@ class _SettingsStorageSectionState extends State<SettingsStorageSection> {
           ),
           const SizedBox(height: CompanionSpacing.md),
           if (backend != null) ...[
+            if (libRoot?.freeBytes != null &&
+                libRoot?.totalBytes != null &&
+                libRoot!.totalBytes! > 0) ...[
+              Builder(
+                builder: (context) {
+                  final total = libRoot.totalBytes!;
+                  final free = libRoot.freeBytes!.clamp(0, total);
+                  final used = total - free;
+                  final usedFrac = used / total;
+                  final usedPct = (usedFrac * 100).round();
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: CompanionSpacing.md),
+                    child: ResourceRingGauge(
+                      title: 'Library Drive Space',
+                      centerValue: '$usedPct%',
+                      subtitle:
+                          '${_formatBytes(free)} free of ${_formatBytes(total)}',
+                      fraction: usedFrac,
+                    ),
+                  );
+                },
+              ),
+            ],
             NeumorphicSurface(
               surfaceType: NeumorphicSurfaceType.recessed,
               borderRadius: CompanionRadius.borderMd,
@@ -305,12 +330,12 @@ class _SettingsStorageSectionState extends State<SettingsStorageSection> {
                       if (Platform.isWindows)
                         TextButton.icon(
                           onPressed: () => _openInExplorer(backend.libraryRoot),
-                          icon: const Icon(Icons.folder_open_rounded, size: 14),
+                          icon: const Icon(LucideIcons.folderOpen, size: 14),
                           label: const Text('Open Folder'),
                         ),
                       TextButton.icon(
                         onPressed: () => _copyPath(backend.libraryRoot),
-                        icon: const Icon(Icons.copy_rounded, size: 14),
+                        icon: const Icon(LucideIcons.copy, size: 14),
                         label: const Text('Copy Path'),
                       ),
                     ],
@@ -348,7 +373,7 @@ class _SettingsStorageSectionState extends State<SettingsStorageSection> {
                   onPressed: (!backend.libraryRelocatable || _isRelocating)
                       ? null
                       : _pickLibraryFolder,
-                  icon: const Icon(Icons.folder_open_rounded, size: 16),
+                  icon: const Icon(LucideIcons.folderOpen, size: 16),
                   label: const Text('Choose Folder...'),
                 ),
               ],
@@ -363,12 +388,12 @@ class _SettingsStorageSectionState extends State<SettingsStorageSection> {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Switch(
+                    CompanionToggle(
                       value: _migrateAssets,
-                      onChanged: backend.libraryRelocatable && !_isRelocating
-                          ? (v) => setState(() => _migrateAssets = v)
-                          : null,
+                      disabled: !backend.libraryRelocatable || _isRelocating,
+                      onChanged: (v) => setState(() => _migrateAssets = v),
                     ),
+                    const SizedBox(width: CompanionSpacing.sm),
                     Flexible(
                       child: Text(
                         'Copy existing models, voices & inbox files to the new folder',
@@ -389,7 +414,7 @@ class _SettingsStorageSectionState extends State<SettingsStorageSection> {
                           height: 14,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Icon(Icons.drive_file_move_rounded, size: 16),
+                      : const Icon(LucideIcons.folderInput, size: 16),
                   label: const Text('Move Library'),
                 ),
               ],
@@ -461,14 +486,14 @@ class _SettingsStorageSectionState extends State<SettingsStorageSection> {
                   child: Row(
                     children: [
                       Icon(
-                        Icons.tune_rounded,
+                        LucideIcons.slidersHorizontal,
                         size: 18,
                         color: ext?.textSecondary,
                       ),
                       const SizedBox(width: CompanionSpacing.sm),
                       Expanded(
                         child: Text(
-                          'Advanced Storage & Developer Diagnostics',
+                          'Technical Details & System Folders',
                           style: CompanionTypography.bodyMedium.copyWith(
                             color: ext?.textPrimary,
                             fontWeight: FontWeight.w600,
@@ -477,8 +502,8 @@ class _SettingsStorageSectionState extends State<SettingsStorageSection> {
                       ),
                       Icon(
                         isExpanded
-                            ? Icons.expand_less_rounded
-                            : Icons.expand_more_rounded,
+                            ? LucideIcons.chevronUp
+                            : LucideIcons.chevronDown,
                         color: ext?.textSecondary,
                       ),
                     ],
@@ -497,7 +522,7 @@ class _SettingsStorageSectionState extends State<SettingsStorageSection> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
-                          Icons.folder_special_outlined,
+                          LucideIcons.folderSearch,
                           size: 18,
                           color: ext?.accent,
                         ),
@@ -523,7 +548,7 @@ class _SettingsStorageSectionState extends State<SettingsStorageSection> {
                         borderRadius: CompanionRadius.borderSm,
                       ),
                       child: Text(
-                        'Client Fail-Closed Inspection',
+                        'Local Path Check',
                         style: CompanionTypography.caption
                             .copyWith(color: ext?.textSecondary),
                       ),
@@ -563,7 +588,7 @@ class _SettingsStorageSectionState extends State<SettingsStorageSection> {
                 ],
                 if (backend != null) ...[
                   Text(
-                    'All Five Canonical Storage Roots (Host Telemetry)',
+                    'App & System Folders',
                     style: CompanionTypography.bodySmall.copyWith(
                       color: ext?.textPrimary,
                       fontWeight: FontWeight.w600,
@@ -597,7 +622,7 @@ class _SettingsStorageSectionState extends State<SettingsStorageSection> {
                                   borderRadius: CompanionRadius.borderSm,
                                 ),
                                 child: Text(
-                                  'Source: ${root.source}',
+                                  'Mode: ${root.source}',
                                   style: CompanionTypography.caption.copyWith(
                                     color: ext?.accent,
                                     fontWeight: FontWeight.w600,
@@ -623,7 +648,7 @@ class _SettingsStorageSectionState extends State<SettingsStorageSection> {
                               Text(
                                 root.exists
                                     ? 'On Disk'
-                                    : 'Created Lazily on First Use',
+                                    : 'Created when needed',
                                 style: CompanionTypography.caption.copyWith(
                                   color: root.exists
                                       ? (ext?.success ?? CompanionColors.success)
@@ -638,14 +663,14 @@ class _SettingsStorageSectionState extends State<SettingsStorageSection> {
                                 ),
                               TextButton.icon(
                                 onPressed: () => _copyPath(root.path),
-                                icon: const Icon(Icons.copy_rounded, size: 14),
+                                icon: const Icon(LucideIcons.copy, size: 14),
                                 label: const Text('Copy Path'),
                               ),
                               if (Platform.isWindows)
                                 TextButton.icon(
                                   onPressed: () => _openInExplorer(root.path),
                                   icon: const Icon(
-                                      Icons.folder_open_rounded,
+                                      LucideIcons.folderOpen,
                                       size: 14),
                                   label: const Text('Open Folder'),
                                 ),

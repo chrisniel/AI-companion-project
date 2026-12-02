@@ -229,7 +229,7 @@ class _ConversationHistoryDrawerState extends State<ConversationHistoryDrawer> {
                     ),
                   ),
                   child: Icon(
-                    Icons.history_rounded,
+                    LucideIcons.history,
                     size: 18,
                     color: ext?.accent ?? CompanionColors.lightAccent,
                   ),
@@ -269,7 +269,7 @@ class _ConversationHistoryDrawerState extends State<ConversationHistoryDrawer> {
           const SizedBox(width: CompanionSpacing.xs),
           NeumorphicButton(
             size: NeumorphicButtonSize.sm,
-            icon: const Icon(Icons.close_rounded, size: 16),
+            icon: const Icon(LucideIcons.x, size: 16),
             tooltip: 'Close (Esc)',
             onPressed: widget.onClose,
           ),
@@ -300,7 +300,7 @@ class _ConversationHistoryDrawerState extends State<ConversationHistoryDrawer> {
             width: double.infinity,
             child: NeumorphicButton(
               size: NeumorphicButtonSize.md,
-              icon: const Icon(Icons.add_rounded, size: 16),
+              icon: const Icon(LucideIcons.plus, size: 16),
               tooltip: 'Start a new conversation',
               onPressed: widget.isActionsDisabled
                   ? null
@@ -336,13 +336,13 @@ class _ConversationHistoryDrawerState extends State<ConversationHistoryDrawer> {
                   fontSize: 12,
                 ),
                 prefixIcon: Icon(
-                  Icons.search_rounded,
+                  LucideIcons.search,
                   size: 16,
                   color: ext?.textMuted,
                 ),
                 suffixIcon: _searchQuery.isNotEmpty
                     ? IconButton(
-                        icon: const Icon(Icons.clear_rounded, size: 14),
+                        icon: const Icon(LucideIcons.x, size: 14),
                         onPressed: () {
                           _searchController.clear();
                         },
@@ -385,7 +385,7 @@ class _ConversationHistoryDrawerState extends State<ConversationHistoryDrawer> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
-                Icons.error_outline_rounded,
+                LucideIcons.circleAlert,
                 size: 28,
                 color: ext?.textMuted,
               ),
@@ -529,7 +529,7 @@ class _ConversationHistoryDrawerState extends State<ConversationHistoryDrawer> {
                           child: Row(
                             children: [
                               Icon(
-                                Icons.access_time_rounded,
+                                LucideIcons.clock,
                                 size: 11,
                                 color: ext?.textMuted,
                               ),
@@ -570,7 +570,7 @@ class _ConversationHistoryDrawerState extends State<ConversationHistoryDrawer> {
                         if (widget.onDeleteConversation != null)
                           IconButton(
                             icon: Icon(
-                              Icons.delete_outline_rounded,
+                              LucideIcons.trash2,
                               size: 14,
                               color: ext?.textMuted,
                             ),

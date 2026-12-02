@@ -6,10 +6,12 @@ import 'package:companion_design/companion_design.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../../../platform/companion_error_formatter.dart';
 import '../../../platform/desktop_client_settings.dart';
 import '../../../platform/host_admin_secret_store.dart';
 import '../../../platform/windows_dpapi_credential_store.dart';
 import '../../../platform/windows_shell_adapter.dart';
+import '../widgets/resource_ring_gauge.dart';
 
 /// Settings -> Performance & Gaming (`SettingsSectionId.health`, PC-RESOURCE-001..004).
 class SettingsPerformanceSection extends StatefulWidget {
@@ -238,7 +240,7 @@ class _SettingsPerformanceSectionState extends State<SettingsPerformanceSection>
     });
   }
 
-  String _formatError(Object e) => e is CompanionApiException ? e.message : '$e';
+  String _formatError(Object e) => formatCompanionError(e);
 
   Future<CompanionClient> _resolveClient() async {
     if (widget.client != null) return widget.client!;
@@ -402,7 +404,7 @@ class _SettingsPerformanceSectionState extends State<SettingsPerformanceSection>
   }
 
   String _formatProfileLabel(String? profile) {
-    if (profile == null || profile.isEmpty) return 'Stopped (Lazy)';
+    if (profile == null || profile.isEmpty) return 'Idle (Unloaded)';
     switch (profile) {
       case 'eco':
         return 'Eco';
@@ -433,7 +435,7 @@ class _SettingsPerformanceSectionState extends State<SettingsPerformanceSection>
     if (status.lowImpactStrategy == 'unload_when_idle') {
       return 'Active: Unload When Idle (60s)';
     }
-    return 'Active: CPU Eco (0 GPU Layers)';
+    return 'Active: CPU Eco (Save GPU)';
   }
 
   @override
@@ -449,7 +451,7 @@ class _SettingsPerformanceSectionState extends State<SettingsPerformanceSection>
           children: [
             Row(
               children: [
-                Icon(Icons.speed_rounded, size: 20, color: ext?.accent),
+                Icon(LucideIcons.gauge, size: 20, color: ext?.accent),
                 const SizedBox(width: CompanionSpacing.sm),
                 Expanded(
                   child: Text(
@@ -467,7 +469,7 @@ class _SettingsPerformanceSectionState extends State<SettingsPerformanceSection>
                           height: 14,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Icon(Icons.refresh_rounded, size: 16),
+                      : const Icon(LucideIcons.refreshCw, size: 16),
                   label: const Text('Refresh'),
                 ),
               ],
@@ -548,7 +550,7 @@ class _SettingsPerformanceSectionState extends State<SettingsPerformanceSection>
             children: [
               Row(
                 children: [
-                  Icon(Icons.speed_rounded, size: 20, color: ext?.accent),
+                  Icon(LucideIcons.gauge, size: 20, color: ext?.accent),
                   const SizedBox(width: CompanionSpacing.sm),
                   Expanded(
                     child: Text(
@@ -566,17 +568,19 @@ class _SettingsPerformanceSectionState extends State<SettingsPerformanceSection>
                             height: 14,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Icon(Icons.refresh_rounded, size: 16),
+                        : const Icon(LucideIcons.refreshCw, size: 16),
                     label: const Text('Refresh'),
                   ),
                 ],
               ),
               const SizedBox(height: CompanionSpacing.xs),
               Text(
-                'Conserve GPU VRAM and CPU when gaming or multitasking. Local-only policy — cloud inference is never triggered automatically.',
+                'Conserve GPU and system memory when gaming or multitasking. Everything stays local on your PC.',
                 style: CompanionTypography.bodySmall
                     .copyWith(color: ext?.textSecondary),
               ),
+              const SizedBox(height: CompanionSpacing.md),
+              _buildResourceRingsRow(status, ext),
               const SizedBox(height: CompanionSpacing.md),
               NeumorphicSurface(
                 surfaceType: NeumorphicSurfaceType.recessed,
@@ -647,7 +651,7 @@ class _SettingsPerformanceSectionState extends State<SettingsPerformanceSection>
                     borderRadius: CompanionRadius.borderSm,
                   ),
                   child: Text(
-                    'Fallback active (${status.degradationReason}): using CPU Eco until a lightweight GGUF model is installed.',
+                    'Low-impact fallback active: running on CPU until a smaller model is installed.',
                     style: CompanionTypography.caption.copyWith(
                       color: ext?.warning ?? CompanionColors.warning,
                     ),
@@ -731,7 +735,7 @@ class _SettingsPerformanceSectionState extends State<SettingsPerformanceSection>
                 children: [
                   ChoiceChip(
                     key: const Key('resource_strategy_chip_cpu_eco'),
-                    label: const Text('CPU Eco (0 GPU Layers)'),
+                    label: const Text('CPU Eco (Save GPU)'),
                     selected: status.lowImpactStrategy == 'cpu_eco',
                     onSelected: _isSaving
                         ? null
@@ -783,7 +787,7 @@ class _SettingsPerformanceSectionState extends State<SettingsPerformanceSection>
                       items: <DropdownMenuItem<String?>>[
                         const DropdownMenuItem<String?>(
                           value: null,
-                          child: Text('None (Degrade to CPU Eco)'),
+                          child: Text('None (Use CPU Eco)'),
                         ),
                         ...installedChoices.map(
                           (m) => DropdownMenuItem<String?>(
@@ -886,7 +890,7 @@ class _SettingsPerformanceSectionState extends State<SettingsPerformanceSection>
                   OutlinedButton.icon(
                     key: const Key('resource_browse_exe_button'),
                     onPressed: _isSaving ? null : _browseExecutableFiles,
-                    icon: const Icon(Icons.folder_open_rounded, size: 16),
+                    icon: const Icon(LucideIcons.folderOpen, size: 16),
                     label: const Text('Browse .exe...'),
                   ),
                 ],
@@ -924,6 +928,96 @@ class _SettingsPerformanceSectionState extends State<SettingsPerformanceSection>
           ),
         ),
       ],
+    );
+  }
+  Widget _buildResourceRingsRow(
+    ResourcePolicyStatusOut status,
+    CompanionThemeExtension? ext,
+  ) {
+    final totalRam = status.hostRamGb;
+    final availRam = status.availableRamGb;
+    double? ramFrac;
+    String ramCenter = '—';
+    String ramSub = 'Unavailable';
+    if (totalRam != null && totalRam > 0 && availRam != null) {
+      final used = (totalRam - availRam).clamp(0.0, totalRam);
+      ramFrac = used / totalRam;
+      ramCenter = '${(ramFrac * 100).round()}%';
+      ramSub = '${used.toStringAsFixed(1)} / ${totalRam.toStringAsFixed(1)} GiB used';
+    }
+
+    final totalVram = status.hostVramGb;
+    double? vramFrac;
+    String vramCenter = '—';
+    String vramSub = status.hostGpuName ?? 'No dedicated GPU detected';
+    String? vramBadge;
+    if (totalVram != null && totalVram > 0) {
+      final estModel = _registryModels
+          .where((m) =>
+              m.primaryFileExists &&
+              m.estimatedVramGb > 0 &&
+              (m.id == status.lowImpactModelId || m.primaryFile == status.lowImpactModelId))
+          .firstOrNull;
+      if (status.appliedProfile != null &&
+          status.appliedProfile!.isNotEmpty &&
+          estModel != null) {
+        vramFrac = (estModel.estimatedVramGb / totalVram).clamp(0.0, 1.0);
+        vramCenter = '${estModel.estimatedVramGb.toStringAsFixed(1)}G';
+        vramSub = 'of ${totalVram.toStringAsFixed(1)} GiB · ${status.hostGpuName ?? "GPU"}';
+        vramBadge = 'Est.';
+      } else {
+        vramCenter = '${totalVram.toStringAsFixed(1)}G';
+        vramSub = status.appliedProfile != null && status.appliedProfile!.isNotEmpty
+            ? '${status.hostGpuName ?? "GPU"} · Active'
+            : '${status.hostGpuName ?? "GPU"} · Standby';
+      }
+    }
+
+    final ramRing = ResourceRingGauge(
+      title: 'System RAM',
+      centerValue: ramCenter,
+      subtitle: ramSub,
+      fraction: ramFrac,
+    );
+    final vramRing = ResourceRingGauge(
+      title: 'GPU VRAM',
+      centerValue: vramCenter,
+      subtitle: vramSub,
+      fraction: vramFrac,
+      badgeText: vramBadge,
+    );
+    final modeTile = ResourceStatTile(
+      icon: LucideIcons.cpu,
+      title: 'Hardware Profile',
+      primaryValue: _formatProfileLabel(status.appliedProfile),
+      subtitle: '${_formatModeLabel(status.effectiveMode)} mode',
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 520) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ramRing,
+              const SizedBox(height: CompanionSpacing.sm),
+              vramRing,
+              const SizedBox(height: CompanionSpacing.sm),
+              modeTile,
+            ],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: ramRing),
+            const SizedBox(width: CompanionSpacing.sm),
+            Expanded(child: vramRing),
+            const SizedBox(width: CompanionSpacing.sm),
+            Expanded(child: modeTile),
+          ],
+        );
+      },
     );
   }
 }

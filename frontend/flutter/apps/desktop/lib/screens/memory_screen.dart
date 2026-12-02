@@ -90,7 +90,7 @@ class _MemoryScreenState extends State<MemoryScreen> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
-                          Icons.auto_awesome_rounded,
+                          LucideIcons.sparkles,
                           size: 16,
                           color: ext?.accent ?? CompanionColors.lightAccent,
                         ),
@@ -103,7 +103,7 @@ class _MemoryScreenState extends State<MemoryScreen> {
                           ),
                         ),
                         const SizedBox(width: CompanionSpacing.sm),
-                        Switch(
+                        CompanionToggle(
                           value: controller.memoryExtractionEnabled,
                           onChanged: (val) => controller.toggleProfileExtraction(val),
                         ),
@@ -131,7 +131,9 @@ class _MemoryScreenState extends State<MemoryScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                MemoryFilterBar(controller: controller),
+                                MemoryFilterBar(
+                                  controller: controller,
+                                ),
                                 const SizedBox(height: CompanionSpacing.md),
                                 Expanded(
                                   child: _buildListContent(context, ext, controller),
@@ -148,7 +150,9 @@ class _MemoryScreenState extends State<MemoryScreen> {
                       children: [
                         MemoryTierSidebar(controller: controller, compact: true),
                         const SizedBox(height: CompanionSpacing.md),
-                        MemoryFilterBar(controller: controller),
+                        MemoryFilterBar(
+                          controller: controller,
+                        ),
                         const SizedBox(height: CompanionSpacing.md),
                         Expanded(
                           child: _buildListContent(context, ext, controller),
@@ -179,7 +183,7 @@ class _MemoryScreenState extends State<MemoryScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.error_outline_rounded, color: Colors.redAccent, size: 36),
+            const Icon(LucideIcons.circleAlert, color: Colors.redAccent, size: 36),
             const SizedBox(height: CompanionSpacing.sm),
             Text(
               'Failed to load memories',
@@ -193,7 +197,7 @@ class _MemoryScreenState extends State<MemoryScreen> {
             ),
             const SizedBox(height: CompanionSpacing.md),
             OutlinedButton.icon(
-              icon: const Icon(Icons.refresh_rounded, size: 16),
+              icon: const Icon(LucideIcons.refreshCw, size: 16),
               label: const Text('Retry'),
               onPressed: () => controller.loadMemories(),
             ),
@@ -210,7 +214,7 @@ class _MemoryScreenState extends State<MemoryScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
-                Icons.psychology_outlined,
+                LucideIcons.brain,
                 size: 48,
                 color: ext?.textSecondary,
               ),

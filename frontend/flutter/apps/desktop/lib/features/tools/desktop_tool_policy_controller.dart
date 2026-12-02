@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:companion_api/companion_api.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../platform/companion_error_formatter.dart';
+
 /// Manages D9 deterministic tool policy, global Kill Switch, Web info config,
 /// and redacted tool audit logs for the desktop application.
 class DesktopToolPolicyController extends ChangeNotifier {
@@ -98,7 +100,7 @@ class DesktopToolPolicyController extends ChangeNotifier {
       _error = e.message;
     } catch (e) {
       if (_isDisposed) return;
-      _error = e.toString();
+      _error = formatCompanionError(e);
     } finally {
       if (!_isDisposed) {
         _isLoading = false;
@@ -136,7 +138,7 @@ class DesktopToolPolicyController extends ChangeNotifier {
       _error = e.message;
       return false;
     } catch (e) {
-      _error = e.toString();
+      _error = formatCompanionError(e);
       return false;
     } finally {
       if (!_isDisposed) {
@@ -195,7 +197,7 @@ class DesktopToolPolicyController extends ChangeNotifier {
       _error = e.message;
       return false;
     } catch (e) {
-      _error = e.toString();
+      _error = formatCompanionError(e);
       return false;
     } finally {
       if (!_isDisposed) {
@@ -244,7 +246,7 @@ class DesktopToolPolicyController extends ChangeNotifier {
       _error = e.message;
       return false;
     } catch (e) {
-      _error = e.toString();
+      _error = formatCompanionError(e);
       return false;
     } finally {
       if (!_isDisposed) {
@@ -293,7 +295,7 @@ class DesktopToolPolicyController extends ChangeNotifier {
       _error = e.message;
       return false;
     } catch (e) {
-      _error = e.toString();
+      _error = formatCompanionError(e);
       return false;
     } finally {
       if (!_isDisposed) {

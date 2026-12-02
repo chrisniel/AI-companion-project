@@ -5,6 +5,7 @@ import 'package:companion_design/companion_design.dart';
 import 'package:flutter/material.dart';
 
 import '../../../lifecycle/desktop_lifecycle_coordinator.dart';
+import '../../../platform/companion_error_formatter.dart';
 import '../../../platform/desktop_client_settings.dart';
 import '../../../platform/host_admin_secret_store.dart';
 import '../../../platform/windows_dpapi_credential_store.dart';
@@ -32,6 +33,7 @@ class _SettingsGeneralSectionState extends State<SettingsGeneralSection> {
   AutostartStatusOut? _autostartStatus;
   bool _isLoadingAutostart = false;
   bool _isUpdatingAutostart = false;
+  bool _technicalDetailsExpanded = false;
   String? _autostartMessage;
 
   @override
@@ -62,7 +64,7 @@ class _SettingsGeneralSectionState extends State<SettingsGeneralSection> {
     );
   }
 
-  String _formatError(Object e) => e is CompanionApiException ? e.message : '$e';
+  String _formatError(Object e) => formatCompanionError(e);
 
   Future<void> _loadAutostartStatus() async {
     if (_isLoadingAutostart) return;
@@ -149,7 +151,7 @@ class _SettingsGeneralSectionState extends State<SettingsGeneralSection> {
             children: [
               Row(
                 children: [
-                  Icon(Icons.desktop_windows_outlined, size: 20, color: ext?.accent),
+                  Icon(LucideIcons.monitor, size: 20, color: ext?.accent),
                   const SizedBox(width: CompanionSpacing.sm),
                   Expanded(
                     child: Text(
@@ -162,15 +164,15 @@ class _SettingsGeneralSectionState extends State<SettingsGeneralSection> {
               ),
               const SizedBox(height: CompanionSpacing.md),
               Text(
-                'Window Constraints: 1280x800 (1024x640 min)',
+                'Default window size: 1280×800 (minimum 1024×640)',
                 style: CompanionTypography.bodySmall
                     .copyWith(color: ext?.textSecondary),
               ),
               const SizedBox(height: CompanionSpacing.xs),
               Text(
                 isTrayAvailable
-                    ? 'System Tray: Active (Close-to-Tray Active)'
-                    : 'System Tray: Unavailable (Close Exits App)',
+                    ? 'System Tray: Active (closing the window minimizes to tray)'
+                    : 'System Tray: Unavailable (closing the window exits the app)',
                 style: CompanionTypography.bodySmall.copyWith(
                   color: isTrayAvailable
                       ? (ext?.success ?? CompanionColors.success)
@@ -186,7 +188,7 @@ class _SettingsGeneralSectionState extends State<SettingsGeneralSection> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Icon(
-                      Icons.power_settings_new_rounded,
+                      LucideIcons.power,
                       size: 18,
                       color: ext?.accent,
                     ),
@@ -213,7 +215,7 @@ class _SettingsGeneralSectionState extends State<SettingsGeneralSection> {
             children: [
               Row(
                 children: [
-                  Icon(Icons.rocket_launch_outlined, size: 18, color: ext?.accent),
+                  Icon(LucideIcons.rocket, size: 18, color: ext?.accent),
                   const SizedBox(width: CompanionSpacing.sm),
                   Expanded(
                     child: Text(
@@ -265,18 +267,18 @@ class _SettingsGeneralSectionState extends State<SettingsGeneralSection> {
                       ),
                     ),
                   ),
-                  Switch(
+                  CompanionToggle(
                     key: const Key('autostart_enabled_switch'),
                     value: enabled,
-                    onChanged: (!supported || _isUpdatingAutostart)
-                        ? null
-                        : (v) => _updateAutostart(
-                              enabled: v,
-                              minimizedToTray: minimized,
-                            ),
+                    disabled: !supported || _isUpdatingAutostart,
+                    onChanged: (v) => _updateAutostart(
+                      enabled: v,
+                      minimizedToTray: minimized,
+                    ),
                   ),
                 ],
               ),
+              const SizedBox(height: CompanionSpacing.xs),
               Row(
                 children: [
                   Expanded(
@@ -287,27 +289,60 @@ class _SettingsGeneralSectionState extends State<SettingsGeneralSection> {
                       ),
                     ),
                   ),
-                  Switch(
+                  CompanionToggle(
                     key: const Key('autostart_minimized_switch'),
                     value: minimized,
-                    onChanged: (!supported || _isUpdatingAutostart || !enabled)
-                        ? null
-                        : (v) => _updateAutostart(
-                              enabled: enabled,
-                              minimizedToTray: v,
-                            ),
+                    disabled: !supported || _isUpdatingAutostart || !enabled,
+                    onChanged: (v) => _updateAutostart(
+                      enabled: enabled,
+                      minimizedToTray: v,
+                    ),
                   ),
                 ],
               ),
               if (autostart?.command != null) ...[
                 const SizedBox(height: CompanionSpacing.xs),
-                SelectableText(
-                  'Command: ${autostart!.command}',
-                  style: CompanionTypography.caption.copyWith(
-                    color: ext?.textMuted,
-                    fontFamily: 'monospace',
+                InkWell(
+                  borderRadius: BorderRadius.circular(CompanionRadius.sm),
+                  onTap: () => setState(
+                    () => _technicalDetailsExpanded = !_technicalDetailsExpanded,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Row(
+                      children: [
+                        Text(
+                          'Technical Details',
+                          style: CompanionTypography.caption.copyWith(
+                            color: ext?.textSecondary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const Spacer(),
+                        Icon(
+                          _technicalDetailsExpanded
+                              ? LucideIcons.chevronUp
+                              : LucideIcons.chevronDown,
+                          size: 15,
+                          color: ext?.textMuted,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
+                if (_technicalDetailsExpanded) ...[
+                  const SizedBox(height: 4),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: SelectableText(
+                      'Startup command: ${autostart!.command}',
+                      style: CompanionTypography.caption.copyWith(
+                        color: ext?.textMuted,
+                        fontFamily: 'monospace',
+                      ),
+                    ),
+                  ),
+                ],
               ],
               if (_autostartMessage != null) ...[
                 const SizedBox(height: CompanionSpacing.xs),

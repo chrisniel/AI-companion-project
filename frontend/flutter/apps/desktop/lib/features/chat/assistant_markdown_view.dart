@@ -918,7 +918,7 @@ class _CodeBlockWidgetState extends State<_CodeBlockWidget> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      Icons.terminal_rounded,
+                      LucideIcons.terminal,
                       size: 14,
                       color: ext?.accent ?? CompanionColors.lightAccent,
                     ),
@@ -946,7 +946,7 @@ class _CodeBlockWidgetState extends State<_CodeBlockWidget> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
-                          _copied ? Icons.check_rounded : Icons.copy_rounded,
+                          _copied ? LucideIcons.check : LucideIcons.copy,
                           size: 12,
                           color: _copied
                               ? (ext?.success ?? CompanionColors.success)
@@ -1246,7 +1246,7 @@ class _DisplayMathWidgetState extends State<_DisplayMathWidget> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
-                          _copied ? Icons.check_rounded : Icons.copy_rounded,
+                          _copied ? LucideIcons.check : LucideIcons.copy,
                           size: 12,
                           color: _copied
                               ? (ext?.success ?? CompanionColors.success)
